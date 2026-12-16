@@ -142,6 +142,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "col_valor": "Valor",
         "fuente_al_dia": "al día",
         "fuente_congelada": "sin actualizar",
+        "fuente_sin_fecha": "sin fecha",
 
         # --- Avisos ---
         "aviso_top10": (
@@ -314,6 +315,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "col_valor": "Value",
         "fuente_al_dia": "current",
         "fuente_congelada": "not updating",
+        "fuente_sin_fecha": "undated",
 
         # --- Caveats ---
         "aviso_top10": (

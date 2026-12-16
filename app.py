@@ -569,23 +569,27 @@ def server(input, output, session):
             if not isinstance(paso, dict):
                 continue
             publicado = paso.get("publicado_en") or paso.get("obtenido_en")
-            fecha, vieja = "—", False
+            fecha, estado, vieja = "—", None, False
             if publicado:
                 d = _fecha_http(publicado)
                 if d is None:
                     fecha = str(publicado)[:10]
+                    estado = "fuente_al_dia"
                 else:
                     fecha = d.strftime("%d/%m/%Y")
                     vieja = (dt.date.today() - d).days > config.SENAL_FUENTE_VIEJA_DIAS
+                    estado = "fuente_congelada" if vieja else "fuente_al_dia"
+            # Sin fecha no hay estado: un chip que dice "al día" junto a una
+            # raya es una afirmación sin nada que la respalde, que es
+            # exactamente lo que esta barra existe para no hacer.
             chips.append(
                 ui.span(
                     ui.span(str(paso.get("fuente", clave)).split(" - ")[0],
                             class_="fuente-nombre"),
                     ui.span(fecha, class_="fuente-fecha"),
-                    ui.span(
-                        t("fuente_congelada" if vieja else "fuente_al_dia", lg),
-                        class_="fuente-estado",
-                    ),
+                    ui.span(t(estado, lg), class_="fuente-estado")
+                    if estado
+                    else ui.span(t("fuente_sin_fecha", lg), class_="fuente-estado"),
                     class_="fuente-chip" + (" fuente-chip-vieja" if vieja else ""),
                 )
             )
