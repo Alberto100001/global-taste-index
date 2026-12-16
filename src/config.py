@@ -1,0 +1,94 @@
+"""Configuración central: rutas, endpoints y credenciales.
+
+Las credenciales se leen de `.env` (que no se versiona). La app funciona sin
+ninguna credencial: TMDB y Gemini son capas opcionales de enriquecimiento. La
+espina dorsal — el Top 10 de Netflix — es pública y no pide nada.
+"""
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+APP_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = APP_DIR / "data"
+RAW_DIR = DATA_DIR / "raw"
+PROCESSED_DIR = DATA_DIR / "processed"
+TMDB_CACHE_DIR = RAW_DIR / "tmdb"
+
+for _d in (RAW_DIR, PROCESSED_DIR, TMDB_CACHE_DIR):
+    _d.mkdir(parents=True, exist_ok=True)
+
+load_dotenv(APP_DIR / ".env")
+
+TMDB_API_KEY = (os.getenv("TMDB_API_KEY") or "").strip()
+GEMINI_API_KEY = (os.getenv("GEMINI_API_KEY") or "").strip()
+GEMINI_MODEL = (os.getenv("GEMINI_MODEL") or "gemini-3.6-flash").strip()
+GEMINI_THINKING_LEVEL = (os.getenv("GEMINI_THINKING_LEVEL") or "MEDIUM").strip().upper()
+GEMINI_MAX_TOKENS = int(os.getenv("GEMINI_MAX_TOKENS") or 6000)
+
+
+def tmdb_disponible() -> bool:
+    return bool(TMDB_API_KEY)
+
+
+def ia_disponible() -> bool:
+    return bool(GEMINI_API_KEY)
+
+
+# --- La espina dorsal: Top 10 oficial de Netflix ---------------------------
+# Netflix publica estos TSV en Tudum. No es un scrape: es el dato de la empresa,
+# abierto. Son tres archivos y entre los tres traen 94 países, 285 semanas de
+# historia y las horas vistas a nivel global.
+NETFLIX_BASE = "https://www.netflix.com/tudum/top10/data"
+NETFLIX_PAISES_TSV = f"{NETFLIX_BASE}/all-weeks-countries.tsv"
+NETFLIX_GLOBAL_TSV = f"{NETFLIX_BASE}/all-weeks-global.tsv"
+NETFLIX_POPULARES_TSV = f"{NETFLIX_BASE}/most-popular.tsv"
+
+TMDB_BASE_URL = "https://api.themoviedb.org/3"
+
+# --- Archivos derivados ----------------------------------------------------
+RANKING_PARQUET = PROCESSED_DIR / "ranking_paises.parquet"
+GLOBAL_PARQUET = PROCESSED_DIR / "ranking_global.parquet"
+TITULOS_PARQUET = PROCESSED_DIR / "titulos.parquet"
+MANIFEST_JSON = PROCESSED_DIR / "manifest.json"
+
+# --- Red --------------------------------------------------------------------
+HTTP_TIMEOUT = int(os.getenv("HTTP_TIMEOUT") or 60)
+HTTP_RETRIES = int(os.getenv("HTTP_RETRIES") or 3)
+USER_AGENT = os.getenv("USER_AGENT") or "global-taste-index/1.0 (portafolio)"
+
+
+def _flag(nombre: str, por_defecto: bool = False) -> bool:
+    crudo = os.getenv(nombre)
+    if crudo is None:
+        return por_defecto
+    return crudo.strip().lower() in {"1", "true", "si", "sí", "yes", "on"}
+
+
+# En shinyapps.io no hay credenciales ni conviene bajar 33 MB al arrancar: el
+# bundle viaja con los parquet ya construidos.
+ETL_EN_VIVO = _flag("GTI_ETL_EN_VIVO", por_defecto=True)
+
+MARCA_AGUA = os.getenv("GTI_MARCA_AGUA") or "Alberto Franco Prusza"
+
+# --- Umbrales de las señales ------------------------------------------------
+# Ninguno es un número de industria inventado: o sale del propio dato, o es una
+# convención declarada en la portada del tablero.
+
+# Un título que estuvo en el Top 10 de al menos esta proporción de los países
+# con datos esa semana se considera "global".
+SENAL_ALCANCE_GLOBAL = float(os.getenv("GTI_ALCANCE_GLOBAL") or 0.50)
+# Por debajo de esta proporción, el título es "local": casi nadie más lo vio.
+SENAL_ALCANCE_LOCAL = float(os.getenv("GTI_ALCANCE_LOCAL") or 0.05)
+# Semanas mínimas con datos para que un país entre en los rankings comparativos.
+SENAL_MIN_SEMANAS_PAIS = int(os.getenv("GTI_MIN_SEMANAS_PAIS") or 12)
+# Un título con esta cantidad de semanas acumuladas en el Top 10 es un "ancla".
+SENAL_SEMANAS_ANCLA = int(os.getenv("GTI_SEMANAS_ANCLA") or 8)
+# Cobertura mínima del cruce con TMDB para que las lecturas por género se
+# muestren sin advertencia.
+SENAL_COBERTURA_MINIMA = float(os.getenv("GTI_COBERTURA_MINIMA") or 60.0)
+# Días sin que Netflix publique una semana nueva antes de avisar que la fuente
+# se atrasó. Publica los martes, así que 10 días ya es anomalía.
+SENAL_FUENTE_VIEJA_DIAS = int(os.getenv("GTI_FUENTE_VIEJA_DIAS") or 10)

@@ -1,0 +1,23 @@
+# Secretos
+.env
+
+# Entorno
+.venv/
+__pycache__/
+*.py[cod]
+
+# Datos generados por el ETL (se reconstruyen con `python -m src.etl.pipeline --force`)
+data/raw/
+data/processed/
+data/snapshots/
+
+# Varios
+.pytest_cache/
+.DS_Store
+rsconnect-python/
+
+# Entorno aparte para rsconnect (no contamina el venv de la app)
+.venv-deploy/
+
+# Log de corridas manuales del ETL
+*.log

@@ -1,0 +1,98 @@
+# Dependencias de cine-ar-insights, con TODO el arbol fijado.
+#
+# El 2026-12-16 dos deploys seguidos quedaron en "The application failed to
+# start. exit status 1" con el bundle completo, la app importando bien en
+# local y Posit reportando todos sus sistemas operativos. El codigo anterior,
+# publicado con los mismos datos, fallo igual: lo unico que habia cambiado era
+# el indice de paquetes del que instala shinyapps.io, actualizado ese mismo
+# dia. Fijar solo las directas no alcanza: pip resuelve las transitivas en el
+# momento del build, asi que la imagen no era reproducible.
+#
+# Sale de `pip freeze` del venv que corre la app en esta maquina
+# (Python 3.12.10), menos pytest y psutil, que son de desarrollo. Para
+# regenerarlo despues de cambiar una dependencia:
+#
+#   .venv\Scripts\python.exe -m pip freeze
+#
+# `google-genai` solo hace falta para la narrativa con IA; la app funciona sin
+# ella.
+annotated-types==0.8.0
+anyio==4.16.0
+anywidget==0.11.0
+asgiref==3.13.0
+asttokens==3.0.2
+certifi==2026.10.23
+cffi==2.1.1
+charset-normalizer==3.5.2
+click==8.5.1
+colorama==0.4.6
+comm==0.2.3
+cryptography==50.0.2
+distro==1.9.0
+docstring_parser==0.18.0
+executing==2.3.0
+faicons==0.2.2
+google-auth==2.62.2
+google-genai==3.6.1
+h11==0.16.0
+htmltools==0.7.0
+httpcore2==2.16.0
+httpx2==2.16.0
+idna==3.20
+ipython==9.18.1
+ipython_pygments_lexers==1.1.1
+ipywidgets==8.1.9
+jedi==0.20.1
+jiter==0.19.0
+jupyter_core==5.9.1
+jupyterlab_widgets==3.0.17
+libsass==0.23.0
+linkify-it-py==2.2.0
+markdown-it-py==4.3.0
+matplotlib-inline==0.2.2
+mdit-py-plugins==0.7.0
+mdurl==0.1.2
+narwhals==2.28.0
+numpy==2.5.4
+opentelemetry-api==1.45.2
+orjson==3.13.0
+packaging==26.3
+pandas==3.1.1
+parso==0.8.7
+platformdirs==4.14.5
+plotly==7.1.0
+prompt_toolkit==3.0.53
+psygnal==0.16.1
+pure_eval==0.2.4
+pyarrow==26.0.1
+pyasn1==0.6.5
+pyasn1_modules==0.4.2
+pycparser==3.12
+pydantic==2.14.3
+pydantic_core==2.50.4
+Pygments==2.21.0
+python-dateutil==4.0.0
+python-dotenv==1.2.4
+python-multipart==0.0.33
+questionary==2.1.1
+requests==2.34.2
+setuptools==84.2.1
+shiny==1.9.0
+shinychat==0.7.2
+shinywidgets==0.8.2
+sniffio==1.3.1
+stack-data==0.6.3
+starlette==1.10.0
+tenacity==9.1.4
+traitlets==5.16.1
+truststore==0.10.5
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+tzdata==2026.6
+urllib3==2.8.0
+uvicorn==0.54.0
+vaderSentiment==3.3.2
+watchfiles==1.3.0
+wcwidth==0.9.4
+websockets==17.4
+widgetsnbextension==4.0.16
