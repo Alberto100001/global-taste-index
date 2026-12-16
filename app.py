@@ -221,6 +221,97 @@ _REGLAS_CSS = """
           --bs-btn-hover-color: #ffffff;
         }
 
+        /* ================================================================= *
+         * ROUND 2 - "Pieza ejecutiva"
+         * "Si yo comparto esta pantalla en una reunion, lo primero que ve el
+         * cliente es la cocina." La cocina se esconde; lo que queda es una
+         * pieza con jerarquia, aire y escala de presentacion.
+         * ================================================================= */
+        body { background: var(--bs-body-bg); }
+        .bslib-page-sidebar > .bslib-sidebar-layout > .main { padding-top: 0; }
+
+        /* --- La banda de apertura ---------------------------------------- */
+        .banda { background: #1F3864; color: #f3f5f9;
+                 margin: -1rem -1rem 0; padding: 1.5rem 2rem 1.7rem;
+                 border-radius: 0 0 .9rem .9rem; }
+        :root[data-bs-theme="dark"] .banda { background: #16233d; }
+        .banda-fila { display: flex; align-items: flex-start; gap: 1.5rem;
+                      flex-wrap: wrap; }
+        .banda-marca { display: flex; align-items: center; gap: .8rem; }
+        .banda-marca .marca-logo { width: 40px; height: 40px; flex: 0 0 40px; }
+        /* El logo lleva el navy de marca adentro: sobre la banda navy
+           desaparece. Se le saca el fondo y queda el dibujo. */
+        .banda-marca .marca-logo rect:first-child { fill: rgba(255,255,255,.10); }
+        .banda-titulo { font-size: 1.3rem; font-weight: 600;
+                        letter-spacing: -.02em; line-height: 1.15; }
+        .banda-sub { font-size: .8rem; opacity: .68; margin-top: .12rem; }
+        .banda-meta { display: flex; gap: 1.8rem; margin-left: auto;
+                      flex-wrap: wrap; }
+        .banda-dato { line-height: 1.25; white-space: nowrap; }
+        .banda-dato b { display: block; font-size: 1rem; font-weight: 600;
+                        font-variant-numeric: tabular-nums; }
+        .banda-dato span { font-size: .68rem; opacity: .6;
+                           text-transform: uppercase; letter-spacing: .07em; }
+        /* La frase: una sola linea, tamanio de titular. Es lo que el CRO dice
+           en voz alta cuando comparte la pantalla. */
+        .banda-frase { font-size: 1.35rem; font-weight: 300; line-height: 1.45;
+                       letter-spacing: -.012em; margin-top: 1.1rem;
+                       max-width: 78ch; opacity: .95; }
+        @media (max-width: 767px) {
+          .banda { margin: -1rem -.6rem 0; padding: 1.1rem 1rem 1.3rem; }
+          .banda-meta { margin-left: 0; gap: 1.1rem; }
+          .banda-frase { font-size: 1.05rem; }
+        }
+
+        /* --- La barra de controles --------------------------------------- */
+        .barra { padding: .9rem 0 .2rem; }
+        .barra-controles { display: flex; align-items: flex-end; gap: .9rem;
+                           flex-wrap: wrap; margin-bottom: .55rem; }
+        .barra-controles .form-group,
+        .barra-controles .shiny-input-container { margin-bottom: 0; }
+        .barra-controles label { font-size: .66rem; font-weight: 600;
+                                 text-transform: uppercase; letter-spacing: .07em;
+                                 opacity: .55; margin-bottom: .2rem; }
+        .barra-controles select.form-select { font-size: .88rem;
+                                              padding: .32rem 2rem .32rem .6rem; }
+        .barra-controles .selectize-input { font-size: .88rem;
+                                            padding: .3rem .6rem; }
+
+        /* --- Escala de presentacion -------------------------------------- */
+        /* "En un proyector o en un Meet con pantalla compartida, los nombres
+           de los titulos y los ejes no se leen." */
+        .card-header { font-size: 1rem; font-weight: 600; }
+        .grafico-sub { font-size: .8rem; }
+        .kpi-valor { font-size: 1.75rem; }
+        .bslib-value-box .value-box-title { font-size: .72rem;
+                                            text-transform: uppercase;
+                                            letter-spacing: .07em; opacity: .6; }
+        .kpi-delta { font-size: .75rem; }
+        .vineta-lista li { font-size: .95rem; line-height: 1.55;
+                           margin-bottom: .75rem; }
+        .narrativa-texto { font-size: 1rem; padding: .7rem 1.1rem .4rem; }
+
+        /* El puntero de pestania deja de gritar. "Leias el gris de los chips
+           antes que el texto negro de las vinietas, que es lo que importa." */
+        .vineta-pestana { border: none; padding: 0; margin-left: .45rem;
+                          text-transform: none; letter-spacing: 0;
+                          font-size: .76rem; font-weight: 400; opacity: .45;
+                          border-bottom: 1px dotted currentColor;
+                          border-radius: 0; }
+
+        /* --- Aire entre bloques ------------------------------------------- */
+        .narrativa-card { margin-top: 1.1rem; }
+        .medidores-card { margin-top: 1.1rem !important; margin-bottom: 1.1rem; }
+        .bslib-value-box { margin-bottom: 0; }
+        .card { box-shadow: 0 1px 2px rgba(11,11,11,.04); }
+        .nav-tabs .nav-link { padding: .7rem 1.1rem; }
+
+        /* El sello, discreto y sin nombre propio. */
+        .sello-draft { font-size: .58rem; opacity: .75; margin-left: .75rem;
+                       color: #f3f5f9; border-color: rgba(255,255,255,.4);
+                       background: rgba(255,255,255,.10); align-self: flex-start;
+                       margin-top: .2rem; }
+
         @media (max-width: 575px) { .kpi-valor { font-size: 1.25rem; } }
 """
 
@@ -276,16 +367,16 @@ _LOGO = ui.HTML(
 
 
 def _sello_draft():
-    """Chapa de borrador al lado del título. Vacía `GTI_MARCA_AGUA` la saca."""
+    """Chapa de borrador al lado del título. Vacía `GTI_MARCA_AGUA` la saca.
+
+    Sin el nombre propio. El CRO fue claro: "si esto se muestra a un cliente,
+    «ALBERTO FRANCO PRUSZA» no va; en pantalla compartida se lee como una
+    marca de agua rara". El sello sigue avisando que es un borrador, que es
+    para lo que está, y deja de nombrar a una persona delante de un tercero.
+    """
     if not config.MARCA_AGUA:
         return None
-    partes = [p.strip() for p in config.MARCA_AGUA.split("\n") if p.strip()]
-    etiqueta = partes[0] if partes else "Draft"
-    autor = " ".join(partes[1:])
-    hijos = [ui.span(etiqueta)]
-    if autor:
-        hijos.append(ui.span(autor, class_="sello-autor"))
-    return ui.span(*hijos, class_="sello-draft")
+    return ui.span("Borrador", class_="sello-draft")
 
 
 def _bilingue(clave: str) -> str:
@@ -337,78 +428,90 @@ PAISES = sorted(RANKING["pais"].unique()) if not RANKING.empty else []
 # --------------------------------------------------------------------------- #
 # UI
 # --------------------------------------------------------------------------- #
+# Períodos en lenguaje llano, no un deslizador de 4 a 285.
+#
+# El Key Account Manager fue directo: "«Semanas / Weeks», un deslizador de 4 a
+# 285 — eso es la cocina". Nadie en una reunión piensa "quiero 52 semanas":
+# piensa "el último año". Los valores son los mismos; lo que cambia es que el
+# control ahora habla el idioma de quien decide.
+PERIODOS = {
+    "4": ("Último mes", "Last month"),
+    "13": ("Último trimestre", "Last quarter"),
+    "26": ("Últimos 6 meses", "Last 6 months"),
+    "52": ("Último año", "Last year"),
+    "0": ("Toda la serie", "Full history"),
+}
+
 app_ui = ui.page_sidebar(
+    # La barra lateral deja de ser el tablero de control y pasa a ser el
+    # cajón de herramientas: nace cerrada y sólo tiene lo que nadie necesita
+    # tocar delante de un cliente.
     ui.sidebar(
         ui.input_select("lang", _bilingue("idioma"), choices=IDIOMAS, selected="es"),
         ui.input_switch("oscuro", _bilingue("modo_oscuro"), value=False),
-        ui.hr(),
-        ui.input_slider(
-            "ventana",
-            _bilingue("f_periodo"),
-            min=4,
-            max=max(len(SEMANAS), 4),
-            # 52 semanas: un año móvil. Es la ventana que se reconoce sin que
-            # haya que explicarla, y suaviza la estacionalidad de los estrenos
-            # sin diluir la tendencia.
-            value=min(52, len(SEMANAS)) or 4,
-            step=4,
-        ),
-        ui.input_checkbox_group(
-            "categorias",
-            _bilingue("f_categoria"),
-            choices={"Films": _bilingue("cat_films"), "TV": _bilingue("cat_tv")},
-            selected=["Films", "TV"],
-        ),
-        ui.input_select(
-            "grupo",
-            _bilingue("f_region"),
-            choices={
-                "todos": _bilingue("f_paises_todos"),
-                "hispano": "Hispano",
-                "latam": "LATAM",
-                "g7": "G7",
-                "asia": "Asia-Pacífico / Asia-Pacific",
-            },
-            selected="todos",
-        ),
-        ui.input_selectize(
-            "paises",
-            _bilingue("f_paises"),
-            choices=PAISES,
-            multiple=True,
-            options={"placeholder": _bilingue("f_paises_todos")},
-        ),
         ui.hr(),
         ui.input_task_button(
             "refrescar", _bilingue("actualizar"), icon=icon_svg("rotate", height="0.8em")
         ),
         ui.output_ui("pie_sidebar"),
-        width=272,
-        open="desktop",
+        width=250,
+        open="closed",
+        title=_bilingue("ajustes"),
     ),
     ui.tags.script(_JS_TEMA),
+    # Round 2 — "Pieza ejecutiva". La banda es lo primero que ve el cliente
+    # cuando se comparte la pantalla: marca, período y la frase de la semana.
+    ui.output_ui("banda"),
+    # Los filtros son estáticos y el servidor les retraduce la etiqueta cuando
+    # cambia el idioma (`ui.update_select(label=...)`). Si se armaran dentro de
+    # un `render.ui` quedarían bilingües o, peor, se volverían a crear en cada
+    # cambio de idioma y perderían lo que el usuario había elegido.
     ui.div(
-        ui.output_ui("cab_marca"),
-        ui.output_ui("cab_meta"),
-        class_="marca mb-2",
+        ui.div(
+            ui.input_select(
+                "ventana", "Período",
+                choices={k: v[0] for k, v in PERIODOS.items()},
+                selected="52",
+            ),
+            ui.input_select(
+                "categorias_sel", "Contenido",
+                choices={"ambos": "Películas y series", "Films": "Sólo películas",
+                         "TV": "Sólo series"},
+                selected="ambos",
+            ),
+            ui.input_select(
+                "grupo", "Mercados",
+                choices={"todos": "Todos los países", "hispano": "Habla hispana",
+                         "latam": "LATAM", "g7": "G7", "asia": "Asia-Pacífico"},
+                selected="todos",
+            ),
+            ui.input_selectize(
+                "paises", "",
+                choices=PAISES, multiple=True,
+                options={"placeholder": "Agregar un país…"},
+                width="22rem",
+            ),
+            class_="barra-controles",
+        ),
+        ui.output_ui("fuentes"),
+        class_="barra",
     ),
-    ui.output_ui("fuentes"),
+    narrativa_ui("narrativa"),
     kpis_ui("kpis"),
     ui.card(
         ui.card_header(ui.output_text("titulo_medidores")),
         ui.layout_column_wrap(
-            output_widget("med_gusto", height="170px"),
-            output_widget("med_alcance", height="170px"),
-            output_widget("med_rotacion", height="170px"),
-            output_widget("med_cobertura", height="170px"),
-            width="13rem",
-            gap="0.3rem",
+            output_widget("med_gusto", height="190px"),
+            output_widget("med_alcance", height="190px"),
+            output_widget("med_rotacion", height="190px"),
+            output_widget("med_cobertura", height="190px"),
+            width="15rem",
+            gap="0.5rem",
             heights_equal="row",
         ),
         ui.div(ui.output_text("pie_medidores"), class_="medidores-pie"),
-        class_="medidores-card mt-2",
+        class_="medidores-card mt-3",
     ),
-    narrativa_ui("narrativa"),
     ui.output_ui("actos"),
     title=ui.output_text("titulo_pagina"),
     theme=TEMA,
@@ -462,10 +565,28 @@ def server(input, output, session):
         ui.update_selectize("paises", selected=disponibles)
 
     @reactive.calc
+    def ventana_semanas() -> int:
+        """Cuántas semanas pide el período elegido. 0 significa toda la serie."""
+        pedido = int(input.ventana() or 52)
+        return len(SEMANAS) if pedido == 0 else min(pedido, len(SEMANAS))
+
+    @reactive.calc
     def semanas_filtro() -> list:
         if not SEMANAS:
             return []
-        return SEMANAS[-int(input.ventana()):]
+        return SEMANAS[-ventana_semanas():]
+
+    @reactive.calc
+    def categorias_filtro() -> list[str]:
+        """El selector de uno se traduce a la lista que esperan los filtros.
+
+        Tres casillas de verificación son tres decisiones; un selector con
+        "Películas y series / Sólo películas / Sólo series" es una. Y no
+        existe el estado sin sentido de las dos casillas desmarcadas, que
+        vaciaba el tablero entero sin explicar por qué.
+        """
+        elegido = input.categorias_sel() or "ambos"
+        return [] if elegido == "ambos" else [elegido]
 
     @reactive.calc
     def ranking_filtrado() -> pd.DataFrame:
@@ -473,7 +594,7 @@ def server(input, output, session):
         if ranking.empty:
             return ranking
         df = ranking[ranking["semana"].isin(semanas_filtro())]
-        cats = list(input.categorias() or [])
+        cats = categorias_filtro()
         if cats:
             df = df[df["categoria"].isin(cats)]
         elegidos = list(input.paises() or [])
@@ -492,12 +613,12 @@ def server(input, output, session):
         ranking = datos()[0]
         if ranking.empty:
             return ranking
-        n = int(input.ventana())
+        n = ventana_semanas()
         if len(SEMANAS) < 2 * n:
             return ranking.iloc[0:0]
         sem = SEMANAS[-2 * n:-n]
         df = ranking[ranking["semana"].isin(sem)]
-        cats = list(input.categorias() or [])
+        cats = categorias_filtro()
         if cats:
             df = df[df["categoria"].isin(cats)]
         elegidos = list(input.paises() or [])
@@ -511,7 +632,7 @@ def server(input, output, session):
         if glob.empty:
             return glob
         df = glob[glob["semana"].isin(semanas_filtro())]
-        cats = list(input.categorias() or [])
+        cats = categorias_filtro()
         if cats:
             df = df[df["tipo"].isin(cats)]
         return df
@@ -523,35 +644,85 @@ def server(input, output, session):
     def titulo_pagina():
         return t("app_titulo", lang())
 
-    @render.ui
-    def cab_marca():
+    # Las etiquetas de los filtros se retraducen en vez de volver a crearse.
+    # Armarlas dentro de un `render.ui` las dejaría bilingües o, peor, las
+    # recrearía en cada cambio de idioma perdiendo la selección del usuario.
+    @reactive.effect
+    def _retraducir_filtros():
         lg = lang()
-        return ui.div(
-            _LOGO,
-            ui.div(
-                ui.div(t("app_titulo", lg), _sello_draft(), class_="app-titulo"),
-                ui.div(t("app_subtitulo", lg), class_="app-sub"),
-            ),
-            class_="marca",
-        )
+        ui.update_select("ventana", label=t("barra_periodo", lg),
+                         choices={k: v[0 if lg == "es" else 1]
+                                  for k, v in PERIODOS.items()},
+                         selected=input.ventana())
+        ui.update_select("categorias_sel", label=t("barra_contenido", lg),
+                         choices={"ambos": t("cat_ambos", lg),
+                                  "Films": t("cat_solo_films", lg),
+                                  "TV": t("cat_solo_tv", lg)},
+                         selected=input.categorias_sel())
+        ui.update_select("grupo", label=t("barra_mercados", lg),
+                         choices={"todos": t("f_paises_todos", lg),
+                                  "hispano": t("grupo_hispano", lg),
+                                  "latam": "LATAM", "g7": "G7",
+                                  "asia": t("grupo_asia", lg)},
+                         selected=input.grupo())
+        ui.update_selectize("paises", label="", choices=PAISES,
+                            selected=list(input.paises() or []),
+                            options={"placeholder": t("f_paises_agregar", lg)})
 
     @render.ui
-    def cab_meta():
+    def banda():
+        """La banda de apertura: marca, período y la frase de la semana.
+
+        El CRO lo dijo sin vueltas: "Toda esta pantalla está diciendo algo y
+        nadie lo dice en una oración". La frase es eso — una sola línea, en
+        tipografía de titular, armada con las cifras que ya están calculadas.
+        """
         lg = lang()
         ranking = ranking_filtrado()
-        if ranking.empty:
-            return ui.div()
         sem = semanas_filtro()
-        piezas = [
-            (t("meta_periodo", lg),
-             f"{min(sem).strftime('%m/%Y')} – {max(sem).strftime('%m/%Y')}"),
-            (t("meta_paises", lg), metrics.fmt_entero(ranking["pais"].nunique(), lg)),
-            (t("meta_semanas", lg), metrics.fmt_entero(len(sem), lg)),
-            (t("meta_datos_al", lg), max(sem).strftime("%d/%m/%Y")),
-        ]
+
+        periodo = (
+            f"{min(sem).strftime('%m/%Y')} – {max(sem).strftime('%m/%Y')}"
+            if sem else "—"
+        )
+        meta = []
+        if sem and not ranking.empty:
+            meta = [
+                (metrics.fmt_entero(ranking["pais"].nunique(), lg),
+                 t("meta_paises", lg)),
+                (metrics.fmt_entero(len(sem), lg), t("meta_semanas", lg)),
+                (max(sem).strftime("%d/%m/%Y"), t("meta_datos_al", lg)),
+            ]
+
+        lider = metrics.lider_de_la_semana(ranking) if not ranking.empty else None
+        frase = (
+            t("banda_frase", lg, titulo=lider["titulo"], paises=lider["paises"],
+              total=lider["de"], pct=metrics.fmt_pct(lider["alcance"] * 100, 0, lg))
+            if lider else t("sin_datos", lg)
+        )
+
         return ui.div(
-            *[ui.div(ui.tags.b(v), ui.span(k), class_="cab-dato") for k, v in piezas],
-            class_="cab-meta",
+            ui.div(
+                ui.div(
+                    _LOGO,
+                    ui.div(
+                        ui.div(t("app_titulo", lg), class_="banda-titulo"),
+                        ui.div(t("app_subtitulo", lg), class_="banda-sub"),
+                    ),
+                    _sello_draft(),
+                    class_="banda-marca",
+                ),
+                ui.div(
+                    ui.div(ui.tags.b(periodo), ui.span(t("meta_periodo", lg)),
+                           class_="banda-dato"),
+                    *[ui.div(ui.tags.b(v), ui.span(k), class_="banda-dato")
+                      for v, k in meta],
+                    class_="banda-meta",
+                ),
+                class_="banda-fila",
+            ),
+            ui.div(frase, class_="banda-frase"),
+            class_="banda",
         )
 
     @render.ui
@@ -850,7 +1021,7 @@ def server(input, output, session):
         if ranking.empty:
             return ranking
         df = ranking[ranking["semana"].isin(semanas_filtro())]
-        cats = list(input.categorias() or [])
+        cats = categorias_filtro()
         if cats:
             df = df[df["categoria"].isin(cats)]
         return df

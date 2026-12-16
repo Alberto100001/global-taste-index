@@ -314,3 +314,42 @@ def kpis(
             _direccion(gusto, prev_gusto), "fingerprint",
             ayuda=t("aviso_indice", lang)),
     ]
+
+
+def lider_de_la_semana(ranking: pd.DataFrame, semana=None) -> dict | None:
+    """El título más extendido de una semana, con un desempate declarado.
+
+    Dos lugares del tablero afirman este mismo hecho. Con un empate, cada
+    agregación lo resolvía a su manera —`idxmax()` se queda con el primero,
+    `sort_values().index[-1]` con el último— y la pantalla nombraba dos
+    títulos distintos para la misma cifra. El desempate se declara acá:
+
+    1. más países,
+    2. mejor puesto promedio (un título que lidera pesa más que uno décimo),
+    3. orden alfabético, para que el resultado sea reproducible.
+    """
+    if ranking.empty:
+        return None
+    semana = ranking["semana"].max() if semana is None else semana
+    foto = ranking[ranking["semana"] == semana]
+    if foto.empty:
+        return None
+
+    por_titulo = (
+        foto.groupby("titulo", observed=True)
+        .agg(paises=("pais", "nunique"), puesto_medio=("puesto", "mean"))
+        .reset_index()
+        .sort_values(
+            ["paises", "puesto_medio", "titulo"], ascending=[False, True, True]
+        )
+    )
+    fila = por_titulo.iloc[0]
+    total = int(foto["pais"].nunique())
+    return {
+        "titulo": str(fila["titulo"]),
+        "paises": int(fila["paises"]),
+        "de": total,
+        "alcance": round(float(fila["paises"]) / total, 4) if total else None,
+        "puesto_medio": round(float(fila["puesto_medio"]), 2),
+        "semana": semana,
+    }

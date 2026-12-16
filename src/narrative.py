@@ -83,17 +83,12 @@ def hallazgos(
     # --- El título más extendido de la última semana ----------------------
     foto = ranking[ranking["semana"] == ultima]
     if not foto.empty:
-        paises_semana = foto["pais"].nunique()
-        extension = (
-            foto.groupby("titulo", observed=True)["pais"].nunique().sort_values()
-        )
-        lider = extension.index[-1]
-        h["lider"] = {
-            "titulo": str(lider),
-            "paises": int(extension.iloc[-1]),
-            "de": int(paises_semana),
-            "alcance": round(float(extension.iloc[-1]) / paises_semana, 4),
-        }
+        # El desempate vive en metrics: la banda de apertura y esta viñeta
+        # afirman el mismo hecho, y antes cada una lo resolvía a su manera y
+        # nombraba un título distinto para la misma cifra.
+        lider = metrics.lider_de_la_semana(ranking, ultima)
+        if lider:
+            h["lider"] = {k: lider[k] for k in ("titulo", "paises", "de", "alcance")}
         # Los que fueron #1 en un solo país: la cola local de la semana.
         numeros_uno = foto[foto["puesto"] == 1]
         conteo_uno = numeros_uno.groupby("titulo", observed=True)["pais"].nunique()
