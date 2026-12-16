@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "gti",
+      "runtimeExecutable": "E:/Proyectos Claude/06-portafolio/cine-ar-insights/.venv/Scripts/python.exe",
+      "runtimeArgs": ["-m", "shiny", "run", "app.py", "--port", "8010"],
+      "port": 8010
+    }
+  ]
+}

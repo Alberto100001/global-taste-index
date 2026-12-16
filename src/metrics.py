@@ -10,6 +10,8 @@ que poder reproducirla con el parquet y una planilla.
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import pandas as pd
 
 from src import config
@@ -33,12 +35,21 @@ def fmt_entero(valor, lang: str = "es") -> str:
     return _miles(valor, 0, lang)
 
 
+# "MM" y "mil" son abreviaturas castellanas: en modo inglés hay que decir "B"
+# y "K". Tenerlas cableadas era el mismo tipo de fuga de idioma que ya se
+# arrastró en el proyecto anterior, y encima en la cifra más grande del tablero.
+_SUFIJOS = {
+    "es": ((1e9, " MM"), (1e6, " M"), (1e3, " mil")),
+    "en": ((1e9, "B"), (1e6, "M"), (1e3, "K")),
+}
+
+
 def fmt_compacto(valor, lang: str = "es") -> str:
     """1.234.567 -> "1,2 M". Para ejes y tarjetas, donde el dígito 7 no aporta."""
     if valor is None or pd.isna(valor):
         return "—"
     valor = float(valor)
-    for corte, sufijo in ((1e9, " MM"), (1e6, " M"), (1e3, " mil")):
+    for corte, sufijo in _SUFIJOS.get(lang, _SUFIJOS["es"]):
         if abs(valor) >= corte:
             return _miles(valor / corte, 1, lang) + sufijo
     return _miles(valor, 0, lang)
@@ -204,3 +215,102 @@ def cobertura_enriquecimiento(ranking: pd.DataFrame, titulos: pd.DataFrame) -> f
         return 0.0
     marcadas = ranking.merge(cruzados, on=["titulo", "categoria"], how="inner")
     return 100.0 * len(marcadas) / len(ranking)
+
+
+# --------------------------------------------------------------------------- #
+# KPIs
+# --------------------------------------------------------------------------- #
+@dataclass(frozen=True)
+class Kpi:
+    """Una tarjeta del encabezado.
+
+    `delta_texto` y `direccion` van juntos a propósito: la variación nunca se
+    comunica sólo con color. Cada delta lleva flecha y texto, para que el signo
+    se lea sin distinguir verde de rojo.
+    """
+
+    etiqueta: str
+    valor: str
+    delta_texto: str
+    direccion: str  # "sube" | "baja" | "neutro"
+    icono: str
+    ayuda: str | None = None
+
+
+def _direccion(actual, previo, mejor_si_sube: bool = True) -> str:
+    if previo is None or pd.isna(previo) or pd.isna(actual) or previo == 0:
+        return "neutro"
+    if actual == previo:
+        return "neutro"
+    sube = actual > previo
+    return "sube" if sube == mejor_si_sube else "baja"
+
+
+def _delta_texto(actual, previo, lang: str, sufijo: str = "") -> str:
+    if previo is None or pd.isna(previo) or pd.isna(actual) or previo == 0:
+        from src.i18n import t
+
+        return t("sin_comparable", lang)
+    from src.i18n import t
+
+    var = 100 * (float(actual) - float(previo)) / abs(float(previo))
+    # Un "+0,0%" promete un movimiento que no hubo: el signo invita a leer una
+    # tendencia donde el valor se repitió. Mismo criterio que el "▲ 0" que los
+    # medidores tampoco dibujan.
+    if round(var, 1) == 0:
+        return t("sin_cambios", lang)
+    signo = "+" if var > 0 else "−"
+    return f"{signo}{_miles(abs(var), 1, lang)}% {t('vs_previo', lang)}"
+
+
+def kpis(
+    ranking: pd.DataFrame,
+    glob: pd.DataFrame,
+    previo: pd.DataFrame | None = None,
+    lang: str = "es",
+) -> list[Kpi]:
+    """Las cinco tarjetas del encabezado, con variación contra la ventana previa."""
+    from src.i18n import t
+
+    if ranking.empty:
+        return []
+
+    prev = previo if previo is not None and not previo.empty else None
+
+    def _val(df, fn):
+        return None if df is None else fn(df)
+
+    paises = ranking["pais"].nunique()
+    titulos = ranking["titulo"].nunique()
+    semanas = ranking["semana"].nunique()
+    horas = glob["horas_vistas"].sum(skipna=True) if not glob.empty else None
+    idx = indice_gusto_local(ranking)
+    gusto = float(idx["indice_local"].mean()) if not idx.empty else None
+
+    prev_paises = _val(prev, lambda d: d["pais"].nunique())
+    prev_titulos = _val(prev, lambda d: d["titulo"].nunique())
+    prev_idx = _val(prev, lambda d: indice_gusto_local(d))
+    prev_gusto = (
+        float(prev_idx["indice_local"].mean())
+        if prev_idx is not None and not prev_idx.empty
+        else None
+    )
+
+    return [
+        Kpi(t("kpi_paises", lang), fmt_entero(paises, lang),
+            _delta_texto(paises, prev_paises, lang), _direccion(paises, prev_paises),
+            "earth-americas"),
+        Kpi(t("kpi_semanas", lang), fmt_entero(semanas, lang),
+            t("sin_comparable", lang), "neutro", "calendar-week"),
+        Kpi(t("kpi_titulos", lang), fmt_entero(titulos, lang),
+            _delta_texto(titulos, prev_titulos, lang),
+            _direccion(titulos, prev_titulos), "film"),
+        Kpi(t("kpi_horas", lang),
+            fmt_compacto(horas, lang) if horas is not None else "—",
+            t("sin_comparable", lang), "neutro", "clock"),
+        Kpi(t("kpi_gusto", lang),
+            _miles(gusto, 3, lang) if gusto is not None else "—",
+            _delta_texto(gusto, prev_gusto, lang),
+            _direccion(gusto, prev_gusto), "fingerprint",
+            ayuda=t("aviso_indice", lang)),
+    ]

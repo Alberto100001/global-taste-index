@@ -198,6 +198,10 @@ def _correr(force: bool = False, limite_tmdb: int | None = None) -> dict:
 
     # --- 3. Los adjetivos. Degradable por diseño. --------------------------
     titulos, stats = _enriquecer_titulos(ranking, limite_tmdb)
+    # Sin esto, la tabla de trazabilidad mostraba "—" en la fecha del cruce:
+    # el único paso del ETL cuyo dato no se podía fechar era justamente el que
+    # más envejece, porque TMDB sigue editando fichas después del estreno.
+    stats["obtenido_en"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     manifest["pasos"]["enriquecimiento"] = stats
     _guardar(titulos, config.TITULOS_PARQUET)
 

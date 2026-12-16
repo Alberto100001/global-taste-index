@@ -73,18 +73,20 @@ OSCURO = {
 # Color de marca, sólo para el cromado de la interfaz.
 MARCA_NAVY = "#1F3864"
 
-# Orden fijo de las categorías de origen. El color sigue a la entidad.
-ORDEN_ORIGEN = ("Nacional", "Extranjera", "Festival", "Sin dato")
+# Orden fijo de las categorías de contenido. El color sigue a la entidad, no a
+# su posición en el ranking: filtrar no repinta lo que queda.
+ORDEN_CATEGORIA = ("Films", "TV")
+# Lo mismo para la procedencia de un título respecto del país que lo mira.
+ORDEN_PROCEDENCIA = ("Local", "Importado", "Sin dato")
 
 
 def tema(oscuro: bool = False) -> dict:
     return OSCURO if oscuro else CLARO
 
 
-def color_origen(origen: str, tk: dict) -> str:
-    """Color fijo por categoría de origen, independiente del filtro aplicado."""
+def _color_fijo(valor: str, orden: tuple[str, ...], tk: dict) -> str:
     try:
-        idx = ORDEN_ORIGEN.index(origen)
+        idx = orden.index(valor)
     except ValueError:
         return tk["muted"]
     if idx >= len(tk["series"]):
@@ -92,5 +94,17 @@ def color_origen(origen: str, tk: dict) -> str:
     return tk["series"][idx]
 
 
-def mapa_origen(tk: dict) -> dict[str, str]:
-    return {o: color_origen(o, tk) for o in ORDEN_ORIGEN}
+def color_categoria(categoria: str, tk: dict) -> str:
+    return _color_fijo(categoria, ORDEN_CATEGORIA, tk)
+
+
+def color_procedencia(procedencia: str, tk: dict) -> str:
+    return _color_fijo(procedencia, ORDEN_PROCEDENCIA, tk)
+
+
+def mapa_categoria(tk: dict) -> dict[str, str]:
+    return {c: color_categoria(c, tk) for c in ORDEN_CATEGORIA}
+
+
+def mapa_procedencia(tk: dict) -> dict[str, str]:
+    return {p: color_procedencia(p, tk) for p in ORDEN_PROCEDENCIA}

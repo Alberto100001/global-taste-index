@@ -86,6 +86,11 @@ SENAL_ALCANCE_LOCAL = float(os.getenv("GTI_ALCANCE_LOCAL") or 0.05)
 SENAL_MIN_SEMANAS_PAIS = int(os.getenv("GTI_MIN_SEMANAS_PAIS") or 12)
 # Un título con esta cantidad de semanas acumuladas en el Top 10 es un "ancla".
 SENAL_SEMANAS_ANCLA = int(os.getenv("GTI_SEMANAS_ANCLA") or 8)
+# Un título "ancla" tiene que haber durado Y viajado. Sin el piso de países, el
+# resumen levantaba como titular un título que aguantó 51 semanas en el Top 10
+# de UN solo país: una rareza local contada como fenómeno global. Diez países es
+# aproximadamente el 10% de los 94 que publica Netflix.
+SENAL_PAISES_ANCLA = int(os.getenv("GTI_PAISES_ANCLA") or 10)
 # Cobertura mínima del cruce con TMDB para que las lecturas por género se
 # muestren sin advertencia.
 SENAL_COBERTURA_MINIMA = float(os.getenv("GTI_COBERTURA_MINIMA") or 60.0)

@@ -1,0 +1,444 @@
+"""Figuras Plotly con un tema compartido.
+
+Reglas que se aplican en todas:
+
+* **Un solo eje.** Nunca dos escalas en un gráfico. Dos magnitudes distintas
+  van en dos gráficos.
+* **Orden de color fijo** por entidad: filtrar no repinta las series que
+  sobreviven.
+* **Leyenda sólo con dos o más series**; con una, el título la nombra.
+* **Marcas finas y cromado recesivo**: grilla de un hairline, sin borde, ejes
+  apagados.
+* **Tooltip siempre**, unificado en las series temporales.
+* La tinta de los textos usa tokens de texto, nunca el color de la serie.
+"""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+
+from src.i18n import categoria_label, pais_label, t
+from src.metrics import _miles, fmt_compacto
+from src.theme import ORDEN_CATEGORIA, color_categoria
+
+FUENTE = "Inter, 'Segoe UI', system-ui, sans-serif"
+
+
+# --------------------------------------------------------------------------- #
+# Base
+# --------------------------------------------------------------------------- #
+def _base(tk: dict, alto: int = 360, mostrar_leyenda: bool = False) -> go.Figure:
+    fig = go.Figure()
+    fig.update_layout(
+        height=alto,
+        margin=dict(l=8, r=8, t=8, b=8),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family=FUENTE, size=12, color=tk["ink2"]),
+        showlegend=mostrar_leyenda,
+        legend=dict(
+            # Plotly invierte la leyenda en barras apiladas: se fija al orden
+            # de la paleta para que el color siga a la entidad.
+            traceorder="normal",
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            x=0,
+            title_text="",
+            font=dict(color=tk["ink2"], size=11),
+            bgcolor="rgba(0,0,0,0)",
+        ),
+        hoverlabel=dict(
+            bgcolor=tk["surface"],
+            bordercolor=tk["axis"],
+            font=dict(family=FUENTE, size=12, color=tk["ink"]),
+        ),
+        dragmode=False,
+    )
+    ejes = dict(
+        showgrid=True,
+        gridcolor=tk["grid"],
+        gridwidth=1,
+        zeroline=False,
+        linecolor=tk["axis"],
+        tickfont=dict(color=tk["muted"], size=11),
+        title_font=dict(color=tk["ink2"], size=11),
+        automargin=True,
+    )
+    fig.update_xaxes(**ejes, showline=True)
+    fig.update_yaxes(**ejes, showline=False)
+    return fig
+
+
+def vacio(tk: dict, lang: str, alto: int = 360) -> go.Figure:
+    fig = _base(tk, alto)
+    fig.add_annotation(
+        text=t("sin_datos", lang),
+        showarrow=False,
+        font=dict(family=FUENTE, size=13, color=tk["muted"]),
+        xref="paper", yref="paper", x=0.5, y=0.5,
+    )
+    fig.update_xaxes(visible=False)
+    fig.update_yaxes(visible=False)
+    return fig
+
+
+def _num(serie: pd.Series) -> pd.Series:
+    """Serie numérica con NaN en vez de pd.NA.
+
+    Los tipos nullable de pandas (Int64, Float64) llevan `pd.NA`, que no es
+    serializable a JSON. shinywidgets manda la figura por ese canal, así que un
+    solo `<NA>` tira abajo el gráfico entero con un error que no aparece en la
+    página, sólo en el log: la tarjeta queda en blanco para siempre.
+    """
+    return pd.to_numeric(serie, errors="coerce").astype("float64")
+
+
+def _customdata(df: pd.DataFrame, columnas: list[str]):
+    """customdata con `None` en los huecos, nunca pd.NA ni NaN.
+
+    customdata viaja como array de objetos, o sea por JSON y no como buffer
+    binario, y shinywidgets empaqueta con `allow_nan=False`: ahí dentro tanto
+    `pd.NA` (TypeError) como `NaN` (ValueError) matan la sesión entera. `None`
+    es lo único que sobrevive, porque se serializa como `null`.
+    """
+    salida = []
+    for _, fila in df[columnas].iterrows():
+        salida.append([
+            None
+            if (v is pd.NA or v is None or (isinstance(v, float) and pd.isna(v)))
+            else v
+            for v in fila
+        ])
+    return np.array(salida, dtype=object)
+
+
+def _categorias_presentes(df: pd.DataFrame, col: str = "categoria") -> list[str]:
+    presentes = set(df[col].dropna().unique())
+    return [c for c in ORDEN_CATEGORIA if c in presentes]
+
+
+# --------------------------------------------------------------------------- #
+# Medidor
+# --------------------------------------------------------------------------- #
+def medidor(
+    valor,
+    titulo: str,
+    tk: dict,
+    *,
+    rango: tuple[float, float],
+    referencia=None,
+    bandas: list[tuple[float, float, str]] | None = None,
+    sufijo: str = "",
+    decimales: int = 2,
+    lang: str = "es",
+) -> go.Figure:
+    """Una aguja con su contexto.
+
+    Regla: **ninguna zona de color sale de un umbral de industria inventado.**
+    O la referencia es el período anterior, o las bandas son la escala natural
+    de la métrica. Una aguja con zona roja arbitraria es decoración que parece
+    análisis.
+    """
+    if valor is None or pd.isna(valor):
+        fig = _base(tk, 170)
+        fig.add_annotation(
+            text=f"{titulo}<br><span style='font-size:11px'>—</span>",
+            showarrow=False,
+            font=dict(family=FUENTE, size=12, color=tk["muted"]),
+            xref="paper", yref="paper", x=0.5, y=0.5,
+        )
+        fig.update_xaxes(visible=False)
+        fig.update_yaxes(visible=False)
+        return fig
+
+    pasos = [{"range": [d, h], "color": c} for d, h, c in (bandas or [])]
+
+    fig = go.Figure(go.Indicator(**{
+        # Sólo el arco. El número y el delta se dibujan como anotaciones en
+        # coordenadas de papel: con `mode="gauge+number"`, Plotly fija la
+        # posición de la cifra en el primer dibujado y en este tablero la
+        # dejaba fuera del recuadro. Una anotación en papel se recalcula.
+        "mode": "gauge",
+        "value": float(valor),
+        "gauge": {
+            "axis": {
+                "range": list(rango),
+                "tickcolor": tk["muted"],
+                "tickfont": {"size": 9, "color": tk["muted"], "family": FUENTE},
+                "tickwidth": 1,
+            },
+            "bar": {"color": tk["series"][0], "thickness": 0.68},
+            # La pista gris tiene que verse aunque esté casi vacía: es lo que
+            # convierte el valor en proporción. Con fondo transparente, un
+            # valor chico queda como una astilla suelta en el aire.
+            "bgcolor": tk["grid"],
+            "borderwidth": 0,
+            "steps": pasos,
+        },
+        "domain": {"x": [0, 1], "y": [0, 0.86]},
+    }))
+
+    hay_delta = (
+        referencia is not None
+        and not pd.isna(referencia)
+        # Un "▲ 0" es ruido con forma de dato: promete un cambio que no hubo.
+        and round(float(valor) - float(referencia), decimales) != 0
+    )
+    fig.add_annotation(
+        text=f"{_miles(float(valor), decimales, lang)}{sufijo}",
+        showarrow=False, xref="paper", yref="paper",
+        x=0.5, y=0.20 if hay_delta else 0.13,
+        xanchor="center", yanchor="bottom",
+        font=dict(family=FUENTE, size=26, color=tk["ink"]),
+    )
+    if hay_delta:
+        salto = float(valor) - float(referencia)
+        fig.add_annotation(
+            text=f"{'▲' if salto >= 0 else '▼'} "
+                 f"{_miles(abs(salto), decimales, lang)}{sufijo}",
+            showarrow=False, xref="paper", yref="paper",
+            x=0.5, y=0.04, xanchor="center", yanchor="bottom",
+            font=dict(family=FUENTE, size=12,
+                      color=tk["bueno"] if salto >= 0 else tk["malo"]),
+        )
+    fig.update_layout(
+        height=170,
+        margin=dict(l=12, r=12, t=26, b=4),
+        paper_bgcolor="rgba(0,0,0,0)",
+        title=dict(text=titulo, x=0.5, xanchor="center", y=0.97, yanchor="top",
+                   font=dict(family=FUENTE, size=12, color=tk["ink2"])),
+    )
+    return fig
+
+
+# --------------------------------------------------------------------------- #
+# Acto 1 — Qué se está viendo
+# --------------------------------------------------------------------------- #
+def top_global(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
+    """Barras horizontales del Top 10 global con horas vistas."""
+    if df.empty:
+        return vacio(tk, lang)
+
+    datos = df.sort_values("horas_vistas", ascending=True).tail(10)
+    fig = _base(tk, 380)
+    fig.add_bar(
+        x=_num(datos["horas_vistas"]),
+        y=datos["titulo"].astype(str),
+        orientation="h",
+        marker=dict(color=[color_categoria(c, tk) for c in datos["tipo"]]),
+        customdata=_customdata(datos, ["vistas", "tipo"]),
+        hovertemplate=(
+            f"<b>%{{y}}</b><br>{t('eje_horas', lang)}: %{{x:,.0f}}"
+            f"<br>{t('eje_vistas', lang)}: %{{customdata[0]:,.0f}}<extra></extra>"
+        ),
+        text=[fmt_compacto(v, lang) for v in datos["horas_vistas"]],
+        textposition="auto",
+        insidetextfont=dict(color=tk["label_en_relleno"], size=11),
+        outsidetextfont=dict(color=tk["ink2"], size=11),
+    )
+    fig.update_xaxes(title_text=t("eje_horas", lang), tickformat="~s")
+    fig.update_yaxes(title_text="", showgrid=False)
+    return fig
+
+
+def lideres_por_pais(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
+    """En cuántos países fue #1 cada título de la semana.
+
+    Es el gráfico que muestra de un vistazo si el mundo vio lo mismo: una
+    barra larguísima y una cola de barras de uno.
+    """
+    if df.empty:
+        return vacio(tk, lang)
+
+    conteo = (
+        df.groupby("titulo", observed=True)
+        .agg(paises=("pais", "nunique"))
+        .reset_index()
+        .sort_values("paises", ascending=True)
+        .tail(14)
+    )
+    fig = _base(tk, 380)
+    fig.add_bar(
+        x=_num(conteo["paises"]),
+        y=conteo["titulo"].astype(str),
+        orientation="h",
+        marker=dict(color=tk["series"][0]),
+        hovertemplate=f"<b>%{{y}}</b><br>{t('eje_paises', lang)}: %{{x}}<extra></extra>",
+        text=conteo["paises"].astype(str),
+        textposition="auto",
+        insidetextfont=dict(color=tk["label_en_relleno"], size=11),
+        outsidetextfont=dict(color=tk["ink2"], size=11),
+    )
+    fig.update_xaxes(title_text=t("eje_paises", lang))
+    fig.update_yaxes(title_text="", showgrid=False)
+    return fig
+
+
+# --------------------------------------------------------------------------- #
+# Acto 2 — Gusto global y gusto local
+# --------------------------------------------------------------------------- #
+def ranking_gusto(
+    df: pd.DataFrame, tk: dict, lang: str = "es", destacados: set[str] | None = None
+) -> go.Figure:
+    """Países ordenados por índice de gusto propio.
+
+    Con 94 países no entran todos: se muestran los extremos, que es donde está
+    la información. Los países destacados (los que el usuario filtró) se pintan
+    con el color de acento aunque caigan en el medio.
+    """
+    if df.empty:
+        return vacio(tk, lang, 460)
+
+    if len(df) > 24:
+        # Los 12 de arriba y los 12 de abajo. El medio de una distribución
+        # ordenada no dice nada que los extremos no digan mejor.
+        datos = pd.concat([df.head(12), df.tail(12)])
+    else:
+        datos = df
+    datos = datos.sort_values("indice_local")
+
+    destacados = destacados or set()
+    colores = [
+        tk["series"][1] if p in destacados else tk["series"][0]
+        for p in datos["pais"]
+    ]
+
+    fig = _base(tk, max(360, 18 * len(datos)))
+    fig.add_bar(
+        x=_num(datos["indice_local"]),
+        y=[pais_label(p, lang) for p in datos["pais"]],
+        orientation="h",
+        marker=dict(color=colores),
+        customdata=_customdata(datos, ["semanas"]),
+        hovertemplate=(
+            f"<b>%{{y}}</b><br>{t('eje_indice', lang)}: %{{x:.3f}}"
+            f"<br>{t('eje_semanas', lang)}: %{{customdata[0]}}<extra></extra>"
+        ),
+    )
+    fig.update_xaxes(title_text=t("eje_indice", lang), range=[0, 1])
+    fig.update_yaxes(title_text="", showgrid=False)
+    return fig
+
+
+def evolucion_gusto(
+    df: pd.DataFrame, tk: dict, lang: str = "es", ventana: int = 8
+) -> go.Figure:
+    """Una línea por país: cómo se movió el índice en el tiempo.
+
+    Se suaviza con media móvil porque la serie semanal cruda es ruido: un
+    estreno grande mueve el índice de todos los países a la vez y tapa la
+    tendencia, que es lo que el gráfico quiere mostrar.
+    """
+    if df.empty:
+        return vacio(tk, lang)
+
+    fig = _base(tk, 380, mostrar_leyenda=df["pais"].nunique() > 1)
+    paleta = tk["series"] + (tk["ink2"], tk["muted"])
+    for i, (pais, grupo) in enumerate(df.groupby("pais", observed=True)):
+        serie = grupo.sort_values("semana")
+        suave = serie["indice_local"].rolling(ventana, min_periods=1).mean()
+        fig.add_scatter(
+            x=serie["semana"],
+            y=_num(suave),
+            mode="lines",
+            name=pais_label(pais, lang),
+            line=dict(color=paleta[i % len(paleta)], width=2),
+            hovertemplate=(
+                f"<b>{pais_label(pais, lang)}</b><br>%{{x|%d/%m/%Y}}"
+                f"<br>{t('eje_indice', lang)}: %{{y:.3f}}<extra></extra>"
+            ),
+        )
+    fig.update_layout(hovermode="x unified")
+    fig.update_xaxes(title_text=t("eje_semana", lang), tickformat="%m/%Y")
+    fig.update_yaxes(title_text=t("eje_indice", lang), range=[0, 1])
+    return fig
+
+
+def cuota_local(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
+    if df.empty:
+        return vacio(tk, lang)
+
+    datos = df.sort_values("cuota_local", ascending=True).tail(20)
+    fig = _base(tk, max(320, 20 * len(datos)))
+    fig.add_bar(
+        x=_num(datos["cuota_local"]),
+        y=[pais_label(p, lang) for p in datos["pais"]],
+        orientation="h",
+        marker=dict(color=tk["series"][2]),
+        customdata=_customdata(datos, ["cubiertos"]),
+        hovertemplate=(
+            f"<b>%{{y}}</b><br>{t('eje_cuota', lang)}: %{{x:.1f}}%"
+            f"<br>n = %{{customdata[0]:,.0f}}<extra></extra>"
+        ),
+    )
+    fig.update_xaxes(title_text=t("eje_cuota", lang))
+    fig.update_yaxes(title_text="", showgrid=False)
+    return fig
+
+
+# --------------------------------------------------------------------------- #
+# Acto 3 — Vida de los títulos
+# --------------------------------------------------------------------------- #
+def permanencia(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
+    if df.empty:
+        return vacio(tk, lang, 420)
+
+    datos = df.sort_values("semanas", ascending=True).tail(18)
+    fig = _base(tk, 460, mostrar_leyenda=len(_categorias_presentes(datos)) > 1)
+    for cat in _categorias_presentes(datos):
+        sub = datos[datos["categoria"] == cat]
+        fig.add_bar(
+            x=_num(sub["semanas"]),
+            y=sub["titulo"].astype(str),
+            orientation="h",
+            name=categoria_label(cat, lang),
+            marker=dict(color=color_categoria(cat, tk)),
+            customdata=_customdata(sub, ["paises", "mejor_puesto"]),
+            hovertemplate=(
+                f"<b>%{{y}}</b><br>{t('eje_semanas', lang)}: %{{x}}"
+                f"<br>{t('eje_paises', lang)}: %{{customdata[0]}}"
+                f"<br>{t('eje_puesto', lang)}: %{{customdata[1]}}<extra></extra>"
+            ),
+        )
+    fig.update_xaxes(title_text=t("eje_semanas", lang))
+    fig.update_yaxes(title_text="", showgrid=False)
+    return fig
+
+
+def alcance_vs_horas(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
+    """Dispersión: hasta dónde llegó un título contra cuánto se vio.
+
+    La diagonal no se dibuja porque acá no hay punto de equilibrio: son dos
+    magnitudes sin relación contable. Lo interesante son los outliers — mucho
+    alcance con pocas horas, o al revés.
+    """
+    if df.empty or "horas_vistas" not in df.columns:
+        return vacio(tk, lang)
+
+    datos = df.dropna(subset=["horas_vistas", "alcance"])
+    datos = datos[datos["horas_vistas"] > 0]
+    if datos.empty:
+        return vacio(tk, lang)
+
+    fig = _base(tk, 420, mostrar_leyenda=len(_categorias_presentes(datos)) > 1)
+    for cat in _categorias_presentes(datos):
+        sub = datos[datos["categoria"] == cat]
+        fig.add_scatter(
+            x=_num(sub["horas_vistas"]),
+            y=_num(sub["alcance"] * 100),
+            mode="markers",
+            name=categoria_label(cat, lang),
+            marker=dict(color=color_categoria(cat, tk), size=8, opacity=0.65,
+                        line=dict(width=0)),
+            customdata=_customdata(sub, ["titulo"]),
+            hovertemplate=(
+                "<b>%{customdata[0]}</b><br>"
+                f"{t('eje_horas', lang)}: %{{x:,.0f}}"
+                f"<br>{t('eje_alcance', lang)}: %{{y:.1f}}%<extra></extra>"
+            ),
+        )
+    fig.update_xaxes(title_text=t("eje_horas", lang), type="log", tickformat="~s")
+    fig.update_yaxes(title_text=t("eje_alcance", lang), range=[0, 100])
+    return fig

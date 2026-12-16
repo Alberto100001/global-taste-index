@@ -202,7 +202,13 @@ def test_los_numeros_respetan_la_convencion_del_idioma():
     assert metrics.fmt_pct(12.345, 1, "es") == "12,3%"
     assert metrics.fmt_pct(12.345, 1, "en") == "12.3%"
     assert metrics.fmt_compacto(40_400_000, "es") == "40,4 M"
-    assert metrics.fmt_compacto(199_852_920_000, "en") == "199.9 MM"
+    # "MM" y "mil" son abreviaturas castellanas; en inglés son "B" y "K". Este
+    # test afirmaba lo contrario y así dejaba pasar la fuga de idioma en la
+    # cifra más grande del tablero, que son las horas vistas.
+    assert metrics.fmt_compacto(199_852_920_000, "es") == "199,9 MM"
+    assert metrics.fmt_compacto(199_852_920_000, "en") == "199.9B"
+    assert metrics.fmt_compacto(2_500, "es") == "2,5 mil"
+    assert metrics.fmt_compacto(2_500, "en") == "2.5K"
 
 
 def test_un_nulo_no_se_imprime_como_cero():
@@ -257,3 +263,47 @@ def test_el_parquet_real_tiene_la_forma_esperada():
     assert df["puesto"].between(1, 10).all(), "el Top 10 no puede tener un puesto 11"
     assert df["semana"].max().date() <= dt.date.today()
     assert not df["titulo"].isna().any()
+
+
+# --------------------------------------------------------------------------- #
+# Idioma: lo que se rompió en el proyecto anterior
+# --------------------------------------------------------------------------- #
+def test_los_94_paises_tienen_nombre_en_castellano():
+    """El tablero mostraba "United Arab Emirates" al lado de "Japón".
+
+    Netflix publica 94 países y `PAIS_ES` tiene que cubrirlos a todos, no a los
+    que uno se acuerda. Si el parquet todavía no existe, el test no aplica.
+    """
+    from src import config
+    from src.i18n import PAIS_ES
+
+    if not config.RANKING_PARQUET.exists():
+        pytest.skip("todavía no corrió el ETL")
+    paises = set(pd.read_parquet(config.RANKING_PARQUET, columns=["pais"])["pais"])
+    faltan = sorted(p for p in paises if p not in PAIS_ES)
+    assert not faltan, f"sin traducir: {faltan}"
+
+
+def test_las_dos_tablas_de_texto_tienen_las_mismas_claves():
+    from src.i18n import TEXTOS
+
+    es, en = set(TEXTOS["es"]), set(TEXTOS["en"])
+    assert es == en, f"desbalance: {es ^ en}"
+
+
+def test_ningun_texto_quedo_sin_traducir():
+    """Una clave idéntica en los dos idiomas casi siempre es un olvido.
+
+    Las excepciones son reales y se listan: nombres propios y siglas que no se
+    traducen. Cualquier otra coincidencia es un texto que quedó en castellano
+    dentro del modo inglés.
+    """
+    from src.i18n import TEXTOS
+
+    permitidas = {"draft", "cat_films", "eje_titulo", "eje_pais", "eje_semana",
+                  "eje_genero", "proc_local"}
+    iguales = {
+        k for k, v in TEXTOS["es"].items()
+        if TEXTOS["en"].get(k) == v and k not in permitidas
+    }
+    assert not iguales, f"sin traducir: {sorted(iguales)}"
