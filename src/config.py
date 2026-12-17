@@ -97,3 +97,9 @@ SENAL_COBERTURA_MINIMA = float(os.getenv("GTI_COBERTURA_MINIMA") or 60.0)
 # Días sin que Netflix publique una semana nueva antes de avisar que la fuente
 # se atrasó. Publica los martes, así que 10 días ya es anomalía.
 SENAL_FUENTE_VIEJA_DIAS = int(os.getenv("GTI_FUENTE_VIEJA_DIAS") or 10)
+
+# Pisos de la métrica de afinidad (round 4). Sin piso, un título con dos
+# apariciones en un solo país da un múltiplo enorme y vacío; con estos, ningún
+# mercado de los 93 baja de 32 títulos, así que el gráfico nunca sale vacío.
+AFINIDAD_PISO_GLOBAL = int(os.getenv("GTI_AFINIDAD_PISO_GLOBAL") or 20)
+AFINIDAD_PISO_LOCAL = int(os.getenv("GTI_AFINIDAD_PISO_LOCAL") or 4)

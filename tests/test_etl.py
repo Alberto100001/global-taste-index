@@ -307,3 +307,97 @@ def test_ningun_texto_quedo_sin_traducir():
         if TEXTOS["en"].get(k) == v and k not in permitidas
     }
     assert not iguales, f"sin traducir: {sorted(iguales)}"
+
+
+# --------------------------------------------------------------------------- #
+# Mesa de catálogo (round 4)
+# --------------------------------------------------------------------------- #
+
+def _ranking_de_juguete() -> pd.DataFrame:
+    """Dos países, tres títulos, con un reparto desparejo a propósito.
+
+    `local` sólo aparece en A; `global` aparece en los dos por igual; `tibio`
+    aparece más en B. Así cada afirmación del test tiene un motivo visible en
+    el dato y no hay que confiar en un número mágico.
+    """
+    filas = []
+    for i in range(1, 11):
+        filas.append(("A", "local", i, i))
+        filas.append(("A", "global", i, i))
+        filas.append(("B", "global", i, i))
+    for i in range(1, 7):
+        filas.append(("B", "tibio", i, i))
+    for i in range(1, 3):
+        filas.append(("A", "tibio", i, i))
+    return pd.DataFrame(
+        [
+            {
+                "pais": p,
+                "clave": c,
+                "titulo": c.capitalize(),
+                "semana": pd.Timestamp("2026-01-05") + pd.Timedelta(weeks=w - 1),
+                "semanas_en_top10": edad,
+                "puesto": 1,
+                "categoria": "Films",
+            }
+            for p, c, w, edad in filas
+        ]
+    )
+
+
+def test_la_afinidad_separa_lo_local_de_lo_global():
+    r = _ranking_de_juguete()
+    a = metrics.afinidad_por_titulo(r, "A", piso_global=1, piso_local=1)
+    por_titulo = dict(zip(a["clave"], a["afinidad"]))
+
+    # `global` está repartido parejo entre los dos países: afinidad 1.
+    assert por_titulo["global"] == pytest.approx(1.0)
+    # `local` existe sólo en A: le toca el doble de lo esperable.
+    assert por_titulo["local"] == pytest.approx(2.0)
+    # `tibio` está sobre todo en B, así que en A rinde de menos.
+    assert por_titulo["tibio"] < 1.0
+
+
+def test_el_piso_de_la_afinidad_saca_los_titulos_sin_respaldo():
+    """Un título con dos apariciones da un múltiplo enorme y vacío."""
+    r = _ranking_de_juguete()
+    con_piso = metrics.afinidad_por_titulo(r, "A", piso_global=5, piso_local=5)
+    assert "tibio" not in set(con_piso["clave"])
+    assert "local" in set(con_piso["clave"])
+
+
+def test_el_solapamiento_es_simetrico_y_se_lee_como_porcentaje():
+    r = _ranking_de_juguete()
+    de_a = metrics.mercados_gemelos(r, "A")
+    de_b = metrics.mercados_gemelos(r, "B")
+    v_ab = float(de_a[de_a["pais"] == "B"].iloc[0]["solapamiento"])
+    v_ba = float(de_b[de_b["pais"] == "A"].iloc[0]["solapamiento"])
+    assert v_ab == pytest.approx(v_ba)
+    # A tiene {local, global, tibio}, B tiene {global, tibio}: 2 de 3.
+    assert v_ab == pytest.approx(200 / 3, abs=0.01)
+    assert 0 <= v_ab <= 100
+
+
+def test_la_curva_de_vida_arranca_en_cien_y_no_sube():
+    r = _ranking_de_juguete()
+    c = metrics.curva_de_vida(r)
+    assert float(c.iloc[0]["supervivencia"]) == pytest.approx(100.0)
+    assert int(c.iloc[0]["semana_de_vida"]) == 1
+    # La supervivencia es una cuenta de títulos vivos: no puede crecer.
+    valores = list(c["supervivencia"])
+    assert valores == sorted(valores, reverse=True)
+
+
+def test_las_metricas_nuevas_no_rompen_con_una_tabla_vacia():
+    """Un filtro puede dejar el ranking en cero y la página no debe caerse."""
+    vacio = pd.DataFrame(
+        columns=["pais", "clave", "titulo", "semana", "semanas_en_top10",
+                 "puesto", "categoria"]
+    )
+    assert metrics.afinidad_por_titulo(vacio, "A").empty
+    assert metrics.mercados_gemelos(vacio, "A").empty
+    assert metrics.curva_de_vida(vacio).empty
+    # Y con un país que no existe en el dato.
+    r = _ranking_de_juguete()
+    assert metrics.afinidad_por_titulo(r, "Narnia").empty
+    assert metrics.mercados_gemelos(r, "Narnia").empty

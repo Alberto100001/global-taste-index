@@ -305,9 +305,14 @@ def kpis(
         Kpi(t("kpi_titulos", lang), fmt_entero(titulos, lang),
             _delta_texto(titulos, prev_titulos, lang),
             _direccion(titulos, prev_titulos), "film"),
+        # Las horas son el único número de esta fila que NO responde al
+        # filtro: Netflix las publica sólo para el Top 10 global. Puesta al
+        # lado de cuatro KPIs que sí filtran, la cifra se lee como si fuera
+        # de los mercados elegidos. El título lo dice y la ayuda lo explica.
         Kpi(t("kpi_horas", lang),
             fmt_compacto(horas, lang) if horas is not None else "—",
-            t("sin_comparable", lang), "neutro", "clock"),
+            t("sin_comparable", lang), "neutro", "clock",
+            ayuda=t("aviso_horas_globales", lang)),
         Kpi(t("kpi_gusto", lang),
             _miles(gusto, 3, lang) if gusto is not None else "—",
             _delta_texto(gusto, prev_gusto, lang),
@@ -353,3 +358,162 @@ def lider_de_la_semana(ranking: pd.DataFrame, semana=None) -> dict | None:
         "puesto_medio": round(float(fila["puesto_medio"]), 2),
         "semana": semana,
     }
+
+
+# --------------------------------------------------------------------------- #
+# Round 4 — "Mesa de catálogo"
+#
+# Las tres de abajo contestan preguntas de la industria, no del mundo. La
+# diferencia es la unidad de análisis: el resto del archivo razona en países,
+# y acá se razona en **títulos** y en **bloques de mercados**, que es como
+# compra, programa y vende quien trabaja en esto.
+# --------------------------------------------------------------------------- #
+
+def afinidad_por_titulo(
+    ranking: pd.DataFrame,
+    pais: str,
+    piso_global: int | None = None,
+    piso_local: int | None = None,
+) -> pd.DataFrame:
+    """Qué títulos rinden en este mercado por encima de lo esperable.
+
+    La pregunta de la VP de Contenido: *"¿qué funciona acá que no funciona
+    afuera?"*. La cuenta es un **lift** contra un modelo nulo explícito: si el
+    éxito de un título se repartiera parejo entre los países con datos, le
+    tocarían `semanas_totales / n_países` semanas acá. La afinidad es cuántas
+    veces eso se cumplió o se superó.
+
+    Dos cosas que conviene no perder de vista al leerla:
+
+    - **El modelo nulo es una convención, no una ley.** "Parejo entre países"
+      ignora que los países no son del mismo tamaño. Es el único reparto que
+      el dato sostiene, porque el Top 10 no trae volumen por país, y por eso
+      se dice en la etiqueta del gráfico en vez de esconderlo.
+    - **Sin piso, la métrica es ruido.** Un título con dos apariciones en un
+      solo país da un múltiplo enorme y vacío. Con 20 semanas globales y 4
+      locales ningún mercado baja de 32 títulos, así que el piso no vacía el
+      gráfico de nadie.
+    """
+    if ranking.empty or not pais:
+        return pd.DataFrame(
+            columns=["clave", "titulo", "semanas_pais", "semanas_total", "afinidad"]
+        )
+
+    piso_global = config.AFINIDAD_PISO_GLOBAL if piso_global is None else piso_global
+    piso_local = config.AFINIDAD_PISO_LOCAL if piso_local is None else piso_local
+
+    n_paises = ranking["pais"].nunique()
+    if not n_paises:
+        return pd.DataFrame(
+            columns=["clave", "titulo", "semanas_pais", "semanas_total", "afinidad"]
+        )
+
+    por_pais = (
+        ranking[ranking["pais"] == pais]
+        .groupby("clave", observed=True)
+        .size()
+        .rename("semanas_pais")
+        .reset_index()
+    )
+    total = (
+        ranking.groupby("clave", observed=True)
+        .size()
+        .rename("semanas_total")
+        .reset_index()
+    )
+    nombres = ranking[["clave", "titulo"]].drop_duplicates("clave")
+
+    d = por_pais.merge(total, on="clave").merge(nombres, on="clave")
+    d = d[(d["semanas_total"] >= piso_global) & (d["semanas_pais"] >= piso_local)]
+    if d.empty:
+        return d.assign(afinidad=pd.Series(dtype="float64"))
+
+    esperado = d["semanas_total"] / n_paises
+    d["afinidad"] = (d["semanas_pais"] / esperado).round(3)
+    return d.sort_values("afinidad", ascending=False).reset_index(drop=True)
+
+
+def mercados_gemelos(ranking: pd.DataFrame, pais: str) -> pd.DataFrame:
+    """Cuánto se parece el Top 10 de este mercado al de cada otro.
+
+    La pregunta de Adquisiciones: *"¿qué territorios negocio juntos?"*. Se
+    mide con Jaccard sobre el conjunto de títulos de la ventana — la parte
+    compartida sobre la parte total— porque es simétrico y se lee como
+    porcentaje sin explicación.
+
+    Deliberadamente **no** pondera por puesto. Para decidir una licencia
+    importa si el título estuvo o no estuvo en los dos mercados, no si en uno
+    fue cuarto y en el otro sexto.
+    """
+    if ranking.empty or not pais:
+        return pd.DataFrame(columns=["pais", "solapamiento", "compartidos"])
+
+    por_pais = ranking.groupby("pais", observed=True)["clave"].apply(
+        lambda s: set(s.dropna())
+    )
+    if pais not in por_pais.index:
+        return pd.DataFrame(columns=["pais", "solapamiento", "compartidos"])
+
+    propio = por_pais[pais]
+    filas = []
+    for otro, claves in por_pais.items():
+        if otro == pais:
+            continue
+        union = propio | claves
+        if not union:
+            continue
+        compartidos = propio & claves
+        filas.append(
+            {
+                "pais": otro,
+                "solapamiento": round(100.0 * len(compartidos) / len(union), 2),
+                "compartidos": len(compartidos),
+            }
+        )
+    if not filas:
+        return pd.DataFrame(columns=["pais", "solapamiento", "compartidos"])
+    return (
+        pd.DataFrame(filas)
+        .sort_values(["solapamiento", "pais"], ascending=[False, True])
+        .reset_index(drop=True)
+    )
+
+
+def curva_de_vida(ranking: pd.DataFrame, semanas: int = 12) -> pd.DataFrame:
+    """Cuántos títulos siguen vivos en la semana N desde que entraron.
+
+    La corrección de Programación: *"mi eje X nunca es el calendario, es
+    semana 1, semana 2, semana 3 desde el estreno"*. El eje deja de ser el
+    almanaque y pasa a ser la edad del título dentro del Top 10.
+
+    `semanas_en_top10` viene de la fuente, así que esto es un conteo y no una
+    reconstrucción: no hay que adivinar cuándo debutó nada.
+
+    Ojo con el borde: un título que ya estaba en el Top 10 cuando arranca la
+    ventana entra con su edad real, no con 1. Es lo correcto —su edad no se
+    reinicia porque nosotros hayamos empezado a mirar— pero significa que la
+    semana 1 no son "los estrenos de la ventana".
+    """
+    if ranking.empty or "semanas_en_top10" not in ranking.columns:
+        return pd.DataFrame(columns=["semana_de_vida", "titulos", "supervivencia"])
+
+    edad = pd.to_numeric(ranking["semanas_en_top10"], errors="coerce")
+    base = ranking.assign(_edad=edad).dropna(subset=["_edad"])
+    base = base[(base["_edad"] >= 1) & (base["_edad"] <= semanas)]
+    if base.empty:
+        return pd.DataFrame(columns=["semana_de_vida", "titulos", "supervivencia"])
+
+    conteo = (
+        base.groupby("_edad", observed=True)["clave"]
+        .nunique()
+        .rename("titulos")
+        .reset_index()
+        .rename(columns={"_edad": "semana_de_vida"})
+        .sort_values("semana_de_vida")
+    )
+    conteo["semana_de_vida"] = conteo["semana_de_vida"].astype(int)
+    primera = float(conteo.iloc[0]["titulos"]) if len(conteo) else 0.0
+    conteo["supervivencia"] = (
+        (100.0 * conteo["titulos"] / primera).round(2) if primera else 0.0
+    )
+    return conteo.reset_index(drop=True)

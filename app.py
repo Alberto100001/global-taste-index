@@ -18,6 +18,7 @@ import datetime as dt
 import hashlib
 import json
 import logging
+import os
 
 import pandas as pd
 from faicons import icon_svg
@@ -27,7 +28,7 @@ from shinywidgets import output_widget, render_plotly
 
 from src import charts, config, metrics, narrative
 from src.etl import pipeline
-from src.i18n import IDIOMAS, categoria_label, genero_label, t
+from src.i18n import IDIOMAS, categoria_label, genero_label, pais_label, t
 from src.modules.data_quality import _fecha_http, calidad_server, calidad_ui
 from src.modules.kpis import kpis_server, kpis_ui
 from src.modules.narrative_panel import narrativa_server, narrativa_ui
@@ -101,6 +102,12 @@ _REGLAS_CSS = """
         .narrativa-card .card-header { font-weight: 600; }
         .grafico-sub { font-size: .78rem; opacity: .65; font-weight: 400;
                        display: block; margin-top: .1rem; }
+        /* El card-header de bslib es flex sin wrap, asi que un subtitulo
+           largo le come el ancho al titulo y lo parte en tres lineas
+           ("Que rinde / aca y que / no"). El titulo no se achica; el
+           subtitulo, que si puede romper, absorbe lo que sobra. */
+        .card-header > div:first-child { flex: 0 0 auto; }
+        .card-header > .grafico-sub { flex: 1 1 auto; min-width: 0; }
 
         /* --- Medidores ---------------------------------------------------- */
         .medidores-card { margin-bottom: .7rem; }
@@ -442,6 +449,13 @@ PERIODOS = {
     "0": ("Toda la serie", "Full history"),
 }
 
+# El mercado en foco. El Round 4 lo pidió por su cuenta —dos de los seis
+# panelistas, sin conocer el Round 3— y es lo que vuelve contestable la
+# afinidad: "qué rinde acá" no significa nada sin un "acá".
+MERCADO_POR_DEFECTO = os.getenv("GTI_MERCADO") or "Argentina"
+if MERCADO_POR_DEFECTO not in PAISES:
+    MERCADO_POR_DEFECTO = PAISES[0] if PAISES else ""
+
 app_ui = ui.page_sidebar(
     # La barra lateral deja de ser el tablero de control y pasa a ser el
     # cajón de herramientas: nace cerrada y sólo tiene lo que nadie necesita
@@ -468,6 +482,10 @@ app_ui = ui.page_sidebar(
     # cambio de idioma y perderían lo que el usuario había elegido.
     ui.div(
         ui.div(
+            ui.input_select(
+                "pais_foco", "Mi mercado",
+                choices=PAISES, selected=MERCADO_POR_DEFECTO, width="13rem",
+            ),
             ui.input_select(
                 "ventana", "Período",
                 choices={k: v[0] for k, v in PERIODOS.items()},
@@ -650,6 +668,9 @@ def server(input, output, session):
     @reactive.effect
     def _retraducir_filtros():
         lg = lang()
+        ui.update_select("pais_foco", label=t("f_mercado", lg),
+                         choices={p: pais_label(p, lg) for p in PAISES},
+                         selected=input.pais_foco())
         ui.update_select("ventana", label=t("barra_periodo", lg),
                          choices={k: v[0 if lg == "es" else 1]
                                   for k, v in PERIODOS.items()},
@@ -691,7 +712,12 @@ def server(input, output, session):
                 (metrics.fmt_entero(ranking["pais"].nunique(), lg),
                  t("meta_paises", lg)),
                 (metrics.fmt_entero(len(sem), lg), t("meta_semanas", lg)),
-                (max(sem).strftime("%d/%m/%Y"), t("meta_datos_al", lg)),
+                # Dos fechas, no una. "Datos al" es la última semana medida;
+                # el chip de la fuente dice cuándo Netflix la publicó, y son
+                # unos diez días después. Verlas juntas sin distinguirlas
+                # hacía pensar que el tablero estaba atrasado.
+                (max(sem).strftime("%d/%m/%Y"),
+                 f"{t('meta_datos_al', lg)} · {t('meta_cierre_semana', lg)}"),
             ]
 
         lider = metrics.lider_de_la_semana(ranking) if not ranking.empty else None
@@ -707,7 +733,10 @@ def server(input, output, session):
                     _LOGO,
                     ui.div(
                         ui.div(t("app_titulo", lg), class_="banda-titulo"),
-                        ui.div(t("app_subtitulo", lg), class_="banda-sub"),
+                        # "Dice «qué mira cada país en Netflix». Mira en
+                        # Netflix. No es el mercado." Va arriba y visible, no
+                        # en una nota al pie.
+                        ui.div(t("banda_sub_honesta", lg), class_="banda-sub"),
                     ),
                     _sello_draft(lg),
                     class_="banda-marca",
@@ -956,6 +985,22 @@ def server(input, output, session):
                     ),
                     col_widths={"md": 12, "xl": 6},
                 ),
+                # Round 4: la unidad de análisis baja de país a título y sube
+                # a bloque de mercados, que es como compra y programa quien
+                # trabaja en esto.
+                ui.layout_columns(
+                    ui.card(
+                        ui.output_ui("cab_afinidad"),
+                        output_widget("g_afinidad", height="480px"),
+                        full_screen=True,
+                    ),
+                    ui.card(
+                        ui.output_ui("cab_gemelos"),
+                        output_widget("g_gemelos", height="480px"),
+                        full_screen=True,
+                    ),
+                    col_widths={"md": 12, "xl": 6},
+                ),
                 value="gusto",
             ),
             ui.nav_panel(
@@ -974,6 +1019,12 @@ def server(input, output, session):
                         full_screen=True,
                     ),
                     col_widths={"md": 12, "xl": 6},
+                ),
+                ui.card(
+                    _cabecera_grafico(t("g_curva_vida", lg),
+                                      t("g_curva_vida_sub", lg)),
+                    output_widget("g_curva_vida", height="340px"),
+                    full_screen=True,
                 ),
                 ui.card(
                     ui.card_header(t("g_tabla_titulos", lg)),
@@ -1063,6 +1114,61 @@ def server(input, output, session):
         if ranking.empty:
             return charts.vacio(tk(), lang(), 380)
         return charts.cuota_local(metrics.cuota_local(ranking, datos()[2]), tk(), lang())
+
+    # ----------------------------------------------------------------- #
+    # Mesa de catálogo (round 4)
+    #
+    # Las tres se calculan sobre `ranking_sin_filtro_pais()`: el denominador
+    # es el mundo entero. Una afinidad medida contra cinco países elegidos a
+    # mano, o un solapamiento contra una lista filtrada, serían otro número
+    # con el mismo nombre.
+    # ----------------------------------------------------------------- #
+    @reactive.calc
+    def mercado() -> str:
+        return input.pais_foco() or MERCADO_POR_DEFECTO
+
+    @render.ui
+    def cab_afinidad():
+        lg = lang()
+        base = ranking_sin_filtro_pais()
+        return _cabecera_grafico(
+            t("g_afinidad", lg),
+            t("g_afinidad_sub", lg, pais=pais_label(mercado(), lg),
+              paises=base["pais"].nunique() if not base.empty else 0),
+        )
+
+    @render.ui
+    def cab_gemelos():
+        lg = lang()
+        return _cabecera_grafico(
+            t("g_gemelos", lg),
+            t("g_gemelos_sub", lg, pais=pais_label(mercado(), lg)),
+        )
+
+    @render_plotly
+    def g_afinidad():
+        base = ranking_sin_filtro_pais()
+        if base.empty:
+            return charts.vacio(tk(), lang(), 480)
+        return charts.afinidad(
+            metrics.afinidad_por_titulo(base, mercado()), tk(), lang()
+        )
+
+    @render_plotly
+    def g_gemelos():
+        base = ranking_sin_filtro_pais()
+        if base.empty:
+            return charts.vacio(tk(), lang(), 480)
+        return charts.mercados_gemelos(
+            metrics.mercados_gemelos(base, mercado()), tk(), lang()
+        )
+
+    @render_plotly
+    def g_curva_vida():
+        ranking = ranking_filtrado()
+        if ranking.empty:
+            return charts.vacio(tk(), lang(), 340)
+        return charts.curva_de_vida(metrics.curva_de_vida(ranking), tk(), lang())
 
     @render_plotly
     def g_permanencia():
