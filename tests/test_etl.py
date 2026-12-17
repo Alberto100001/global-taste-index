@@ -717,3 +717,49 @@ def test_pantalla_y_archivo_comparten_las_medidas():
     assert hoja.count("{L[") >= len(theme.LAMINA), (
         "la hoja del exportador tiene menos interpolaciones que tokens"
     )
+
+
+# --------------------------------------------------------------------------- #
+# Lo que viaja al servidor
+# --------------------------------------------------------------------------- #
+
+def test_el_env_no_viaja_al_deploy():
+    """rsconnect NO lee .gitignore. Sin .rscignore, el .env sube con las claves.
+
+    Es el único error de esta lista que no da señal: el deploy sale bien, la
+    app anda, y las credenciales quedan en un servidor de terceros. Por eso
+    tiene test y no sólo un comentario.
+    """
+    import pathlib
+
+    rsc = pathlib.Path(".rscignore")
+    assert rsc.exists(), "falta .rscignore: el .env viajaría al servidor"
+
+    reglas = {
+        l.strip().rstrip("/")
+        for l in rsc.read_text(encoding="utf-8").splitlines()
+        if l.strip() and not l.lstrip().startswith("#")
+    }
+    assert ".env" in reglas, ".rscignore no excluye .env"
+    # 24.324 archivos de caché que no tienen nada que hacer en el bundle.
+    assert "data/raw" in reglas, ".rscignore no excluye la caché de TMDB"
+
+
+def test_el_etl_viene_apagado_de_fabrica():
+    """El servidor publicado no tiene .env, así que hereda el default.
+
+    Si el default fuera `True`, el ETL quedaría habilitado justo donde no
+    puede correr: sale a Netflix y TMDB por minutos y escribe en un disco que
+    se recicla. Lo peligroso se pide; no se hereda.
+    """
+    import pathlib
+
+    from src import config
+
+    # Una variable que no existe cae al default del default.
+    assert config._flag("GTI_UNA_VARIABLE_QUE_NO_EXISTE") is False
+
+    fuente = pathlib.Path("src/config.py").read_text(encoding="utf-8")
+    assert 'ETL_EN_VIVO = _flag("GTI_ETL_EN_VIVO", por_defecto=False)' in fuente, (
+        "ETL_EN_VIVO dejó de venir apagado de fábrica"
+    )

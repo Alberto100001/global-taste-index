@@ -650,8 +650,15 @@ app_ui = ui.page_sidebar(
         ui.input_select("lang", _bilingue("idioma"), choices=IDIOMAS, selected="es"),
         ui.input_switch("oscuro", _bilingue("modo_oscuro"), value=False),
         ui.hr(),
-        ui.input_task_button(
-            "refrescar", _bilingue("actualizar"), icon=icon_svg("rotate", height="0.8em")
+        # El botón existe sólo donde el ETL puede correr. En el servidor
+        # publicado no está, y el sello de "datos al …" de la banda sigue
+        # diciendo de cuándo es el dato, que es lo que el visitante necesita.
+        (
+            ui.input_task_button(
+                "refrescar", _bilingue("actualizar"),
+                icon=icon_svg("rotate", height="0.8em"),
+            )
+            if config.ETL_EN_VIVO else None
         ),
         ui.output_ui("pie_sidebar"),
         width=250,

@@ -1,4 +1,4 @@
-# Dependencias de cine-ar-insights, con TODO el arbol fijado.
+# Dependencias de global-taste-index, con TODO el arbol fijado.
 #
 # El 2026-12-16 dos deploys seguidos quedaron en "The application failed to
 # start. exit status 1" con el bundle completo, la app importando bien en
@@ -12,7 +12,10 @@
 # (Python 3.12.10), menos pytest y psutil, que son de desarrollo. Para
 # regenerarlo despues de cambiar una dependencia:
 #
-#   .venv\Scripts\python.exe -m pip freeze
+#   ..\cine-ar-insights\.venv\Scripts\python.exe -m pip freeze
+#
+# (El venv es compartido con cine-ar-insights, asi que el freeze trae tambien
+# lo que usa ese proyecto. Sobra, no falta: no rompe el deploy.)
 #
 # `google-genai` solo hace falta para la narrativa con IA; la app funciona sin
 # ella.

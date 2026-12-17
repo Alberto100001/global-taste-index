@@ -69,7 +69,13 @@ def _flag(nombre: str, por_defecto: bool = False) -> bool:
 
 # En shinyapps.io no hay credenciales ni conviene bajar 33 MB al arrancar: el
 # bundle viaja con los parquet ya construidos.
-ETL_EN_VIVO = _flag("GTI_ETL_EN_VIVO", por_defecto=True)
+#
+# **Por defecto apagado, y es a propósito.** El servidor publicado no tiene
+# `.env`, así que hereda el default; si el default fuera `True`, el ETL
+# quedaría habilitado justo donde no puede correr — sale a Netflix y a TMDB
+# por minutos y escribe en un disco que se recicla. Lo peligroso se pide
+# explícitamente: el `.env` local lo enciende con GTI_ETL_EN_VIVO=1.
+ETL_EN_VIVO = _flag("GTI_ETL_EN_VIVO", por_defecto=False)
 
 MARCA_AGUA = os.getenv("GTI_MARCA_AGUA") or "Alberto Franco Prusza"
 

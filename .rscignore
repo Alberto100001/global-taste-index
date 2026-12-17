@@ -1,0 +1,33 @@
+# Qué NO viaja a shinyapps.io
+#
+# rsconnect empaqueta el árbol de directorios y NO lee .gitignore. Sin este
+# archivo subiría el .env con las claves, y 24.324 archivos de caché de TMDB.
+
+# --- Secretos ---------------------------------------------------------------
+# Lo más importante de este archivo. El .env tiene TMDB_API_KEY y
+# GEMINI_API_KEY; en el servidor no hacen falta (los parquet ya están
+# construidos) y subirlas sería regalarlas.
+.env
+
+# --- Caché del ETL ----------------------------------------------------------
+# 67 MB en 24.324 archivos. El bundle viaja con data/processed/*.parquet,
+# que son 4,1 MB y es todo lo que la app lee para dibujar.
+data/raw/
+data/snapshots/
+
+# --- Entornos y basura ------------------------------------------------------
+.venv/
+.venv-deploy/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+rsconnect-python/
+*.log
+
+# --- Cosas del repo que la app no usa en runtime ----------------------------
+tests/
+docs/
+.git/
+.gitignore
+.rscignore
+.env.example
