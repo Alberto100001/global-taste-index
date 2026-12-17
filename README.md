@@ -1,5 +1,7 @@
 # Global Taste Index
 
+### ▶ **[Ver el tablero en vivo](https://albertofrancoprusza.shinyapps.io/produccion/)**
+
 Tablero sobre el **Top 10 oficial de Netflix**: 94 países, 285 semanas de
 historia y 12.791 títulos, para contestar una sola pregunta.
 
@@ -8,6 +10,16 @@ historia y 12.791 títulos, para contestar una sola pregunta.
 
 Hecho con **Shiny para Python**. Bilingüe (español / inglés), con modo oscuro y
 un panel de calidad de datos que declara de dónde sale cada número.
+
+Cinco vistas:
+
+| | Qué es |
+|---|---|
+| **Portada** | De qué va esto, para quien llega sin contexto. |
+| **Tablero** | Los datos, con filtros de país, período y formato. |
+| **Presentación** | Nueve láminas que se pasan, con los hallazgos. Se descarga como HTML. |
+| **El modelo** | Un predictor de permanencia con sus diagnósticos: AUC, Brier, pseudo-R², calibración, coeficientes con p-valores. |
+| **Seis preguntas** | Una trivia generada del dato. Ninguna respuesta está escrita a mano. |
 
 ---
 
@@ -133,3 +145,25 @@ cobertura real en el panel de calidad en vez de disimularla.
 - **`requirements.txt` fija todo el árbol**, no sólo las dependencias directas.
   Un índice de paquetes que cambia de un día para el otro ya rompió un deploy
   con el código intacto.
+
+---
+
+## Lo que no se publicó
+
+- **[Una correlación que no sobrevivió](docs/correlacion-que-no-sobrevivio.md)** —
+  los países con gusto más propio miran contenido mejor valorado: `r = +0,687`,
+  `p < 0,0001`. Exigiendo títulos con 5.000 votos o más, cae a `0,186` y deja
+  de ser significativo; sacando once países de 93, a `0,208`. Era sesgo de
+  quién vota más un puñado de mercados asiáticos. El documento registra las
+  tres pruebas que lo rompieron y por qué no llegó al tablero.
+- **Reseñas de TMDB como análisis de sentimiento.** De los 18 títulos más
+  globales, sólo 6 tienen alguna reseña; «Bad Day», número uno en 90 países,
+  tiene **cero**. Las reseñas se concentran en cine estadounidense de taquilla.
+  Una capa de sentimiento estaría vacía justo donde el índice es interesante.
+
+## Documentos
+
+- [`docs/focus-groups.md`](docs/focus-groups.md) — nueve rondas de focus group
+  simulados sobre lectura de datos, usabilidad y look and feel.
+- [`docs/correlacion-que-no-sobrevivio.md`](docs/correlacion-que-no-sobrevivio.md)
+  — un hallazgo descartado, con el detalle de cómo se descartó.
