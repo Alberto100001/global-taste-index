@@ -350,3 +350,57 @@ y 106 llegan a la 12 (3%).
 El selector **"Mi mercado"** del Round 3. F. y M. llegaron a pedirlo por su
 cuenta, sin conocer ese round. Dos paneles independientes pidiendo el mismo
 control es la mejor evidencia que vamos a tener de que hace falta.
+
+---
+
+# Veredicto del Round 4: se adopta
+
+La pregunta no era *cuál de los dos*, porque el Round 4 no compite con el
+Round 2: no toca una línea de la banda, la barra de controles ni la escala de
+presentación. La pregunta era *si mejora lo que hay*, y la respuesta es sí,
+por dos motivos de peso distinto.
+
+**El motivo fuerte: tres afirmaciones de la pantalla eran incorrectas.**
+
+No "mejorables": incorrectas. El KPI de horas estaba parado al lado de cuatro
+KPIs que responden al filtro, siendo el único que no responde —Netflix publica
+las horas sólo para el Top 10 global—, así que un gerente que filtraba LATAM
+leía 33,2 MM como horas de LATAM. El subtítulo decía "qué mira cada país", a
+secas, cuando lo que mide es qué mira cada país *en Netflix*. Y "Datos al
+13/12" junto a una fuente fechada el 15/12 parecía un tablero desactualizado
+cuando eran dos cosas distintas: el cierre de la semana medida y el día en que
+Netflix la publicó.
+
+Eso solo ya justificaba el round. Un tablero que dice tres cosas que no son no
+se arregla con diseño.
+
+**El motivo normal: el tablero pasó de describir a decidir.**
+
+Las tres métricas nuevas no son más gráficos; son otra unidad de análisis. El
+resto del tablero razona en países —"Japón tiene el gusto más propio"— y la
+industria razona en títulos y en bloques de mercados. *En el Barro* rinde ×13,3
+en Argentina y *Stranger Things* ×0,84: eso entra en una reunión de
+presupuesto. "El índice de Argentina es 0,477" no.
+
+## El costo, dicho de frente
+
+El acto "Gusto global y gusto local" pasó de tres fichas a cinco. Eso va contra
+el principio que ganó el Round 2 —menos cosas, más claras— y es una deuda real,
+no un detalle. Si al usarlo se vuelve pesado, la ficha a mudar es **Mercados
+gemelos**: es la que menos depende del resto del acto y la que mejor
+funcionaría sola.
+
+## La disidencia, que queda registrada
+
+D., Ventas Publicitarias, sigue sin poder usar el tablero, y el Round 4 no lo
+arregla. Vende impresiones por mercado y el Top 10 no tiene volumen por país.
+No es un problema de diseño ni de métricas: **no está en la fuente**. Un
+tablero honesto tiene usuarios para los que no sirve, y es mejor decirlo que
+inventarle un número.
+
+## Lo que sigue pendiente de los rounds 1 y 3
+
+Sin cambios, salvo uno: el selector **"Mi mercado"** del Round 3 entró por la
+puerta del Round 4, porque dos panelistas lo pidieron sin conocerlo. Quedan
+afuera la implicancia debajo de cada viñeta y el índice con su rango (Round 1),
+y la ficha de mercado y la descarga en CSV (Round 3).
