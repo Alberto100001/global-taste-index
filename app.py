@@ -33,6 +33,7 @@ from src.modules.data_quality import _fecha_http, calidad_server, calidad_ui
 from src.modules.kpis import kpis_server, kpis_ui
 from src.modules.narrative_panel import narrativa_server, narrativa_ui
 from src.modules.inicio import inicio_server, inicio_ui
+from src.modules.modelo_panel import modelo_server, modelo_ui
 from src.modules.presentacion import laminas_server, laminas_ui
 from src import theme
 from src.theme import (
@@ -493,6 +494,70 @@ _REGLAS_CSS += """
         .inicio-puerta-secundaria:hover { border-color: var(--gti-navy); }
         .inicio-puerta:active { transform: translateY(-1px); }
         .inicio-idioma { transition: background .15s ease, color .15s ease; }
+
+
+        /* --- La vista del modelo ------------------------------------- */
+        .modelo { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1.2rem 4rem; }
+        .mod-hero { padding: 1rem 0 2rem;
+                    border-bottom: 1px solid var(--bs-border-color); }
+        .mod-rotulo { font-size: .72rem; font-weight: 700; letter-spacing: .12em;
+                      text-transform: uppercase; color: var(--gti-rojo);
+                      margin-bottom: .7rem; }
+        .mod-titulo { font-size: clamp(1.9rem, 4vw, 2.9rem); font-weight: 300;
+                      letter-spacing: -.03em; line-height: 1.08; margin: 0 0 1rem; }
+        .mod-bajada { font-size: 1.1rem; line-height: 1.5; font-weight: 350;
+                      max-width: 54ch; margin: 0; }
+        .mod-bloque { padding: 2.2rem 0;
+                      border-bottom: 1px solid var(--bs-border-color); }
+        .mod-final { border-bottom: none; }
+        .mod-h2 { font-size: .78rem; font-weight: 700; letter-spacing: .12em;
+                  text-transform: uppercase; color: var(--gti-muted);
+                  margin: 0 0 1rem; position: relative; padding-left: 1rem; }
+        .mod-h2::before { content: ""; position: absolute; left: 0; top: .1em;
+                          width: 3px; height: 1em; background: var(--gti-rojo); }
+        .mod-parrafo { font-size: 1rem; line-height: 1.6; max-width: 62ch;
+                       font-weight: 350; }
+        .mod-aviso { font-size: .9rem; line-height: 1.55; max-width: 62ch;
+                     color: var(--gti-muted); margin-top: 1rem;
+                     padding-left: .9rem;
+                     border-left: 2px solid var(--bs-border-color); }
+
+        .mod-kpis { display: flex; gap: 2.5rem; flex-wrap: wrap;
+                    margin: 1.6rem 0 .5rem; }
+        .mod-kpis-chicos { gap: 2rem; margin-top: 1.2rem; }
+        .mod-kpi-num { font-size: 2rem; font-weight: 300; letter-spacing: -.02em;
+                       line-height: 1.1; }
+        .mod-kpis-chicos .mod-kpi-num { font-size: 1.4rem; }
+        .mod-kpi-et { font-size: .72rem; font-weight: 700; letter-spacing: .09em;
+                      text-transform: uppercase; color: var(--gti-muted);
+                      margin-top: .2rem; }
+        .mod-kpi-contra { font-size: .78rem; color: var(--gti-muted);
+                          margin-top: .25rem; font-style: italic; }
+
+        .mod-tabla { width: 100%; border-collapse: collapse; margin-top: 1.2rem;
+                     font-size: .92rem; }
+        .mod-tabla th { font-size: .68rem; font-weight: 700; letter-spacing: .08em;
+                        text-transform: uppercase; color: var(--gti-muted);
+                        text-align: left; padding: .4rem .5rem;
+                        border-bottom: 1px solid var(--bs-border-color); }
+        .mod-tabla td { padding: .4rem .5rem;
+                        border-bottom: 1px solid var(--bs-border-color); }
+        .mod-td-puesto { width: 2rem; color: var(--gti-muted); font-weight: 600; }
+        .mod-td-cat { width: 5rem; font-size: .8rem; color: var(--gti-muted); }
+        .mod-td-barra { width: 42%; }
+        .mod-td-p { width: 3.5rem; text-align: right; font-weight: 600;
+                    font-variant-numeric: tabular-nums; }
+        .mod-barra { height: 7px; border-radius: 4px;
+                     background: var(--bs-secondary-bg); overflow: hidden; }
+        .mod-barra-relleno { height: 100%; border-radius: 4px;
+                             background: var(--gti-principal); }
+        .mod-fila-alta .mod-barra-relleno { background: var(--gti-bueno, #1F6B3A); }
+        .mod-fila-baja .mod-barra-relleno { background: var(--gti-malo, #B4352F); }
+        .mod-fila-alta .mod-td-p { color: var(--gti-bueno, #1F6B3A); }
+        .mod-fila-baja .mod-td-p { color: var(--gti-malo, #B4352F); }
+        .mod-num { text-align: right; font-variant-numeric: tabular-nums; }
+        .mod-sig { text-align: center; }
+        .mod-tabla-coef { font-size: .88rem; }
 
         .inicio { max-width: 62rem; margin: 0 auto; padding: 0 1.2rem 4rem; }
         .inicio-hero { padding: 2.5rem 0 3rem; border-bottom: 1px solid var(--bs-border-color); }
@@ -973,6 +1038,7 @@ app_ui = ui.page_sidebar(
         # "gusto propio promedio" que no dice nada solo. Quien abre el link
         # sin saber qué es esto tiene que poder entenderlo antes de juzgarlo.
         ui.nav_panel("", inicio_ui("inicio"), value="inicio"),
+        ui.nav_panel("", modelo_ui("modelo"), value="modelo"),
         ui.nav_panel(
             "",
             narrativa_ui("narrativa"),
@@ -1226,6 +1292,11 @@ def server(input, output, session):
     def _volver_a_la_portada():
         _ir("inicio")
 
+    @reactive.effect
+    @reactive.event(input.ir_modelo)
+    def _ver_el_modelo():
+        _ir("modelo")
+
     @render.ui
     def banda():
         """La banda de apertura: marca, período y la frase de la semana.
@@ -1310,6 +1381,12 @@ def server(input, output, session):
                     "ir_inicio",
                     t("volver_inicio", lg),
                     icon=icon_svg("house", height="0.75em"),
+                    class_="btn btn-sm banda-conmutar",
+                ),
+                ui.input_action_button(
+                    "ir_modelo",
+                    t("ver_modelo", lg),
+                    icon=icon_svg("chart-line", height="0.75em"),
                     class_="btn btn-sm banda-conmutar",
                 ),
                 ui.input_action_button(
@@ -1854,6 +1931,15 @@ def server(input, output, session):
         idioma=idioma_portada,
         tk=tk,
         sello=_sello_draft,
+    )
+
+    modelo_server(
+        "modelo",
+        datos=datos,
+        mercado=mercado,
+        lang=lang,
+        tk=tk,
+        activa=reactive.calc(lambda: vista() == "modelo"),
     )
 
     laminas_server(

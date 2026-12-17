@@ -149,3 +149,56 @@ def test_una_variable_constante_se_descarta_en_vez_de_romper():
     # El AUC no se chequea: estos títulos son aleatorios, así que no hay
     # señal que descubrir. Lo que se prueba acá es que ajusta, no que acierte.
     assert m["prueba"]["casos"] > 0
+
+
+def _luminancia(hexa: str) -> float:
+    """Luminancia relativa segun WCAG, para medir contraste."""
+    h = hexa.lstrip("#")
+    canales = []
+    for i in (0, 2, 4):
+        c = int(h[i:i + 2], 16) / 255
+        canales.append(c / 12.92 if c <= 0.03928
+                       else ((c + 0.055) / 1.055) ** 2.4)
+    r, g, b = canales
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _contraste(a: str, b: str) -> float:
+    la, lb = _luminancia(a), _luminancia(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+@pytest.mark.parametrize("oscuro", [False, True])
+def test_las_series_del_tablero_de_aciertos_se_ven(oscuro):
+    """Una serie dibujada en el color del fondo no da error ni aviso.
+
+    Pasó: la línea del modelo tonto salió en `axis` (#383835) sobre fondo
+    negro. Plotly la dibujaba, la leyenda decía que estaba, y no se veía.
+    Y es justo la comparación que da sentido al gráfico: sin ella, "73,9%
+    de aciertos" no quiere decir nada.
+
+    El umbral es 3:1, el mínimo de WCAG para elementos gráficos.
+    """
+    from src import charts, theme
+
+    tk = theme.tema(oscuro)
+    # Los graficos son transparentes (`paper_bgcolor` rgba(0,0,0,0)`), asi
+    # que atras puede quedar la tarjeta o la pagina pelada. En la vista del
+    # modelo queda la pagina, que es mas oscura. Se exige contra los dos.
+    fondos = [tk[k] for k in ("surface", "page") if k in tk]
+    fig = charts.aciertos_por_semana(
+        [{"semana": "2026-01-04", "casos": 100, "aciertos": 70,
+          "accuracy": 0.70, "tasa_base": 0.60},
+         {"semana": "2026-01-11", "casos": 100, "aciertos": 75,
+          "accuracy": 0.75, "tasa_base": 0.58}],
+        tk, "es",
+    )
+    for traza in fig.data:
+        color = traza.line.color
+        assert color.startswith("#"), f"{traza.name}: color inesperado {color}"
+        c = min(_contraste(color, f) for f in fondos)
+        assert c >= 3.0, (
+            f"la serie «{traza.name}» tiene contraste {c:.2f}:1 contra el "
+            f"fondo del tema {'oscuro' if oscuro else 'claro'}: "
+            f"se dibuja pero no se ve"
+        )

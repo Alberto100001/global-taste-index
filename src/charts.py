@@ -801,3 +801,97 @@ def mapa_de_gusto(gusto: pd.DataFrame, tk: dict, lang: str = "es"):
         font=dict(family=FUENTE, color=tk["ink2"]),
     )
     return fig
+
+
+def calibracion(tramos: list, tk: dict, lang: str = "es"):
+    """¿Cuando el modelo dice 80%, pasa el 80% de las veces?
+
+    Es el gráfico que más dice de un clasificador y el que menos se muestra.
+    La accuracy puede ser buena y las probabilidades estar infladas, y
+    entonces cualquier decisión que se tome con el número está sesgada. La
+    diagonal es la calibración perfecta; lo que cae por debajo es
+    sobreconfianza.
+    """
+    if not tramos:
+        return vacio(tk, lang, 380)
+
+    x = [t["predicho"] * 100 for t in tramos]
+    y = [t["observado"] * 100 for t in tramos]
+    n = [t["casos"] for t in tramos]
+
+    fig = _base(tk, alto=380)
+    fig.add_trace(go.Scatter(
+        x=[0, 100], y=[0, 100], mode="lines",
+        line=dict(color=tk["axis"], width=1, dash="dash"),
+        hoverinfo="skip", showlegend=False,
+    ))
+    fig.add_trace(go.Scatter(
+        x=x, y=y, mode="markers+lines",
+        line=dict(color=tk["principal"], width=2),
+        marker=dict(
+            size=[max(7, min(26, (c / max(n)) * 26)) for c in n],
+            color=tk["principal"],
+            line=dict(color=tk["surface"], width=1.5),
+        ),
+        customdata=n,
+        hovertemplate=(
+            t("cal_dijo", lang) + ": %{x:.0f}%<br>"
+            + t("cal_paso", lang) + ": %{y:.0f}%<br>"
+            + "%{customdata:,} " + t("cal_casos", lang) + "<extra></extra>"
+        ),
+        showlegend=False,
+    ))
+    fig.update_xaxes(title_text=t("cal_eje_x", lang), range=[0, 100],
+                     ticksuffix="%", showgrid=True)
+    fig.update_yaxes(title_text=t("cal_eje_y", lang), range=[0, 100],
+                     ticksuffix="%", showgrid=True)
+    fig.update_layout(margin=dict(l=10, r=20, t=16, b=48))
+    return fig
+
+
+def aciertos_por_semana(historial: list, tk: dict, lang: str = "es"):
+    """El tablero de aciertos, semana por semana.
+
+    Un promedio global esconde las semanas malas, y son las que alguien va a
+    querer mirar. La línea de abajo es el modelo tonto de esa semana: la
+    distancia entre las dos es lo que el modelo agrega de verdad.
+    """
+    if not historial:
+        return vacio(tk, lang, 340)
+
+    df = pd.DataFrame(historial)
+    df["semana"] = pd.to_datetime(df["semana"])
+    tonto = df[["tasa_base"]].assign(
+        t=lambda d: d["tasa_base"].where(d["tasa_base"] > 0.5, 1 - d["tasa_base"])
+    )["t"]
+
+    fig = _base(tk, alto=340)
+    fig.add_trace(go.Scatter(
+        x=df["semana"], y=tonto * 100, mode="lines",
+        # `muted` y no `axis`: el color de eje es casi el del fondo y la
+        # linea quedaba dibujada pero invisible, con la leyenda diciendo que
+        # estaba. Y esta linea es justo la comparacion que da sentido al
+        # grafico: sin verla, el otro numero no quiere decir nada.
+        line=dict(color=tk["muted"], width=1.5, dash="dot"),
+        name=t("acc_tonto", lang),
+        hovertemplate="%{y:.1f}%<extra>" + t("acc_tonto", lang) + "</extra>",
+    ))
+    fig.add_trace(go.Scatter(
+        x=df["semana"], y=df["accuracy"] * 100, mode="lines",
+        line=dict(color=tk["principal"], width=2.5),
+        name=t("acc_modelo", lang),
+        customdata=df[["aciertos", "casos"]],
+        hovertemplate=(
+            "%{y:.1f}%<br>%{customdata[0]:,} / %{customdata[1]:,}"
+            "<extra>" + t("acc_modelo", lang) + "</extra>"
+        ),
+    ))
+    fig.update_yaxes(title_text="", ticksuffix="%", showgrid=True,
+                     range=[40, 100])
+    fig.update_xaxes(title_text="", showgrid=False)
+    fig.update_layout(
+        margin=dict(l=10, r=16, t=16, b=36),
+        showlegend=True,
+        legend=dict(orientation="h", yanchor="bottom", y=1.0, x=0),
+    )
+    return fig

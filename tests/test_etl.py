@@ -307,7 +307,9 @@ def test_ningun_texto_quedo_sin_traducir():
                   # idiomas. Es la excepción, y por eso se escribe acá.
                   "menor_que",
                   # LATAM se escribe igual en los dos idiomas.
-                  "esc_latam"}
+                  "esc_latam",
+                  # Abreviaturas técnicas idénticas en ambos idiomas.
+                  "mod_col_var", "mod_col_coef"}
     iguales = {
         k for k, v in TEXTOS["es"].items()
         if TEXTOS["en"].get(k) == v and k not in permitidas

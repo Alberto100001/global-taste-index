@@ -249,6 +249,72 @@ def diagnosticos(y: np.ndarray, p: np.ndarray, k: int, corte: float = 0.5) -> di
     }
 
 
+def preparar_ultima(ranking: pd.DataFrame) -> pd.DataFrame:
+    """Las variables de la ÚLTIMA semana, que todavía no tiene resultado.
+
+    `preparar` descarta esa semana a propósito, porque no existe el t+1
+    contra el cual medirla. Pero es justamente la que hay que predecir: son
+    los títulos que están hoy en el Top 10 y de los que todavía no se sabe
+    si siguen. Es la predicción que después se puntúa sola cuando Netflix
+    publica el martes siguiente.
+    """
+    if ranking.empty:
+        return pd.DataFrame()
+    semanas = sorted(ranking["semana"].unique())
+    if len(semanas) < 2:
+        return pd.DataFrame()
+    # Alcanza con las dos últimas: una para el puesto previo, otra para hoy.
+    recorte = ranking[ranking["semana"].isin(semanas[-2:])].copy()
+    # `preparar` tira la última; se la devolvemos corriendo el truco de
+    # pedirle que trate la anteúltima como si fuera el final.
+    con_objetivo = preparar(recorte)
+    if con_objetivo.empty:
+        return pd.DataFrame()
+    # Lo anterior dio la ANTEÚLTIMA. Para la última hay que rehacerlo
+    # mirando sólo hacia atrás.
+    df = recorte.copy()
+    df["pais"] = df["pais"].astype(str)
+    df["titulo"] = df["titulo"].astype(str)
+    hoy, ayer = semanas[-1], semanas[-2]
+    actual = df[df["semana"] == hoy].copy()
+    previo = df[df["semana"] == ayer][["pais", "titulo", "puesto"]].rename(
+        columns={"puesto": "puesto_previo"}
+    )
+    actual = actual.merge(previo, on=["pais", "titulo"], how="left")
+    alcance = (
+        actual.groupby("titulo", observed=True)["pais"]
+        .nunique().rename("paises").reset_index()
+    )
+    actual = actual.merge(alcance, on="titulo", how="left")
+    actual["es_nuevo"] = actual["puesto_previo"].isna().astype(float)
+    actual["delta_puesto"] = (
+        actual["puesto_previo"] - actual["puesto"]
+    ).fillna(0.0)
+    actual["es_serie"] = (actual["categoria"].astype(str) == "TV").astype(float)
+    actual["semanas_en_top10"] = pd.to_numeric(
+        actual["semanas_en_top10"], errors="coerce"
+    ).fillna(1.0)
+    for col in VARIABLES:
+        actual[col] = actual[col].astype(float)
+    # Ojo: `puesto` YA está en VARIABLES. Pedirlo de nuevo acá
+    # devolvía la columna duplicada y `predecir` reventaba con
+    # "operands could not be broadcast": 7 columnas contra 6 medias.
+    return actual[VARIABLES + ["semana", "pais", "titulo", "categoria"]]
+
+
+def predecir(modelo: dict, df: pd.DataFrame) -> np.ndarray:
+    """Aplica un modelo ya entrenado. No reajusta nada."""
+    if not modelo or df.empty:
+        return np.array([])
+    usables = modelo["variables"]
+    medias = np.array(modelo["medias"], dtype=float)
+    desvios = np.array(modelo["desvios"], dtype=float)
+    beta = np.array(modelo["beta"], dtype=float)
+    X = (df[usables].to_numpy(dtype=float) - medias) / desvios
+    eta = beta[0] + X @ beta[1:]
+    return 1.0 / (1.0 + np.exp(-np.clip(eta, -35, 35)))
+
+
 def entrenar(ranking: pd.DataFrame, semanas_prueba: int = SEMANAS_DE_PRUEBA) -> dict:
     """Entrena, valida fuera de tiempo y devuelve todo junto."""
     casos = preparar(ranking)
@@ -301,8 +367,25 @@ def entrenar(ranking: pd.DataFrame, semanas_prueba: int = SEMANAS_DE_PRUEBA) -> 
             "significativo": bool(ajuste["p"][i] < 0.05),
         })
 
+    # Cómo le fue semana por semana en el tramo de prueba. Es el tablero de
+    # aciertos: no alcanza con un número global, porque un modelo puede
+    # promediar bien y haber fallado feo en semanas concretas — y esas son
+    # justo las que alguien va a querer mirar.
+    prueba_con_p = prueba.assign(p=pp)
+    historial = []
+    for semana, g in prueba_con_p.groupby("semana", observed=True):
+        acertados = ((g["p"] >= 0.5).astype(float) == g["objetivo"]).sum()
+        historial.append({
+            "semana": str(pd.Timestamp(semana).date()),
+            "casos": int(len(g)),
+            "aciertos": int(acertados),
+            "accuracy": round(float(acertados / len(g)), 4),
+            "tasa_base": round(float(g["objetivo"].mean()), 4),
+        })
+
     return {
         "variables": usables,
+        "historial": historial,
         "descartadas": descartadas,
         "medias": [float(x) for x in medias],
         "desvios": [float(x) for x in desvios],

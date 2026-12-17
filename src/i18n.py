@@ -102,6 +102,98 @@ TEXTOS: dict[str, dict[str, str]] = {
         "lam_0_que_son": "Los seis títulos más vistos de la última semana, "
                          "ordenados por cuántos de los {total} países "
                          "los pusieron en su Top 10.",
+        # --- La vista del modelo ---------------------------------------
+        "mod_sin_modelo": "Todavía no hay modelo entrenado. Corré "
+                          "<code>python -m src.modelo</code>.",
+        "mod_rotulo": "El modelo, por dentro",
+        "mod_titulo": "¿Sigue la semana que viene?",
+        "mod_bajada": "Un título que hoy está en el Top 10 de un país, "
+                      "¿sigue estando el martes que viene? El modelo "
+                      "contesta con una probabilidad, y acá está todo lo "
+                      "que hace falta para discutirla.",
+        "mod_ahora_tit": "Lo que dice para {pais} esta semana",
+        "mod_ahora": "Es la predicción que todavía no se puede puntuar: "
+                     "Netflix publica el martes y recién ahí se sabe. "
+                     "<b>Verde</b>, 80% o más; <b>rojo</b>, menos de 40%.",
+        "mod_col_prob": "Probabilidad de seguir",
+        "mod_cuanto_tit": "Cuánto acierta",
+        "mod_cuanto": "Todo lo que sigue está medido <b>fuera de tiempo</b>: "
+                      "el modelo se entrenó con los datos hasta {desde} y se "
+                      "evaluó sobre las {semanas} semanas siguientes, "
+                      "{casos} casos que nunca vio. Partir la serie al azar "
+                      "habría dejado futuro en el entrenamiento e inflado "
+                      "todos estos números.",
+        "mod_accuracy": "Aciertos",
+        "mod_contra_tonto": "modelo tonto: {v}",
+        "mod_contra_azar": "azar: 0,5",
+        "mod_pseudo": "Pseudo-R² McFadden",
+        "mod_pseudo_nota": "0,2–0,4 es buen ajuste",
+        "mod_no_r2": "<b>Por qué no hay R².</b> Esto es clasificación "
+                     "binaria, no regresión: el R² no está definido. Sus "
+                     "equivalentes son el pseudo-R² de McFadden y el Brier "
+                     "score, que están arriba. Y la cifra de aciertos va "
+                     "siempre con el modelo tonto al lado, porque con una "
+                     "tasa base de casi 60% decir siempre «sigue» ya acierta "
+                     "eso sin saber nada.",
+        "mod_precision": "Precisión",
+        "mod_recall": "Sensibilidad",
+        "mod_auc_entrena": "AUC en entrenamiento",
+        "mod_sobreajuste": "la brecha mide el sobreajuste",
+        "mod_cal_tit": "¿Le creemos las probabilidades?",
+        "mod_cal": "Un modelo puede acertar mucho y mentir en el número. "
+                   "Esto compara lo que dijo con lo que pasó: la diagonal "
+                   "es la calibración perfecta y el tamaño del punto es "
+                   "cuántos casos hay en ese tramo.",
+        "mod_cal_honesto": "<b>Acá falla.</b> Entre 50% y 80% el modelo "
+                           "queda <b>sobreconfiado</b>: dice 75% y pasa 68%. "
+                           "Para ordenar títulos sirve igual, pero si se "
+                           "usara la probabilidad como número —para "
+                           "presupuestar, por ejemplo— habría que "
+                           "recalibrarla antes.",
+        "mod_sem_tit": "Semana por semana",
+        "mod_sem": "Un promedio esconde las semanas malas, que son las que "
+                   "conviene mirar. La línea punteada es el modelo tonto de "
+                   "cada semana: la distancia entre las dos es lo que el "
+                   "modelo aporta de verdad.",
+        "mod_coef_tit": "El modelo por dentro",
+        "mod_coef": "Las variables están estandarizadas, así que el "
+                    "coeficiente se lee como el efecto de moverse un desvío "
+                    "estándar. El signo importa más que el tamaño.",
+        "mod_col_var": "Variable",
+        "mod_col_coef": "Coef.",
+        "mod_col_error": "Error est.",
+        "mod_coef_lectura": "<b>Cómo se lee.</b> El puesto manda, y en "
+                            "contra: cuanto más abajo, menos chances. Pero "
+                            "el hallazgo está en la antigüedad: <b>a igual "
+                            "puesto, un título veterano aguanta mucho más "
+                            "que uno nuevo</b>. En el dato crudo eso no se "
+                            "ve, porque los títulos viejos están en puestos "
+                            "peores y los dos efectos se cancelan.",
+        "mod_metodo": "<b>Método.</b> Regresión logística ajustada por "
+                      "IRLS en numpy, sin scikit-learn: arrastra scipy "
+                      "(~100 MB) y además no devuelve errores estándar, así "
+                      "que no daría p-valores. Los de acá salen de la "
+                      "inversa del Hessiano en el óptimo, que es la matriz "
+                      "de covarianzas de los coeficientes.",
+        "var_(constante)": "(constante)",
+        "var_constante": "(constante)",
+        "var_puesto": "Puesto de esta semana",
+        "var_delta_puesto": "Cuánto subió o bajó",
+        "var_semanas_en_top10": "Semanas en el Top 10",
+        "var_paises": "Países donde está hoy",
+        "var_es_serie": "Es serie",
+        "var_es_nuevo": "Entró esta semana",
+        "cat_films_corto": "Película",
+        "cat_tv_corto": "Serie",
+        "col_titulo": "Título",
+        "cal_dijo": "El modelo dijo",
+        "cal_paso": "Pasó",
+        "cal_casos": "casos",
+        "cal_eje_x": "Probabilidad que dijo el modelo",
+        "cal_eje_y": "Qué pasó en realidad",
+        "acc_modelo": "El modelo",
+        "acc_tonto": "Modelo tonto",
+        "ver_modelo": "El modelo",
         "volver_inicio": "Portada",
         "inicio_sin_datos": "Todavía no hay datos procesados.",
         "inicio_sobretitulo": "Netflix Top 10 · 93 países · una pregunta",
@@ -424,6 +516,97 @@ TEXTOS: dict[str, dict[str, str]] = {
         "lam_0_que_son": "The six most widely watched titles of the latest "
                          "week, ordered by how many of the {total} countries "
                          "charted them.",
+        # --- The model view --------------------------------------------
+        "mod_sin_modelo": "No trained model yet. Run "
+                          "<code>python -m src.modelo</code>.",
+        "mod_rotulo": "Inside the model",
+        "mod_titulo": "Will it still be there next week?",
+        "mod_bajada": "A title in a country's Top 10 today — will it still "
+                      "be there next Tuesday? The model answers with a "
+                      "probability, and everything you need to argue with "
+                      "it is here.",
+        "mod_ahora_tit": "What it says for {pais} this week",
+        "mod_ahora": "This is the prediction that cannot be scored yet: "
+                     "Netflix publishes on Tuesday and only then do we "
+                     "know. <b>Green</b>, 80% or more; <b>red</b>, under 40%.",
+        "mod_col_prob": "Chance of staying",
+        "mod_cuanto_tit": "How often it is right",
+        "mod_cuanto": "Everything below is measured <b>out of time</b>: the "
+                      "model was trained on data up to {desde} and evaluated "
+                      "on the following {semanas} weeks, {casos} cases it "
+                      "never saw. A random split would have left future "
+                      "weeks in training and inflated every one of these "
+                      "numbers.",
+        "mod_accuracy": "Accuracy",
+        "mod_contra_tonto": "naive model: {v}",
+        "mod_contra_azar": "chance: 0.5",
+        "mod_pseudo": "McFadden pseudo-R²",
+        "mod_pseudo_nota": "0.2–0.4 is a good fit",
+        "mod_no_r2": "<b>Why there is no R².</b> This is binary "
+                     "classification, not regression: R² is undefined. Its "
+                     "counterparts are McFadden's pseudo-R² and the Brier "
+                     "score, both above. And accuracy always carries the "
+                     "naive model beside it, because with a base rate near "
+                     "60% always saying “it stays” already scores that "
+                     "while knowing nothing.",
+        "mod_precision": "Precision",
+        "mod_recall": "Recall",
+        "mod_auc_entrena": "AUC in training",
+        "mod_sobreajuste": "the gap measures overfitting",
+        "mod_cal_tit": "Can we trust the probabilities?",
+        "mod_cal": "A model can be right often and still lie about the "
+                   "number. This compares what it said with what happened: "
+                   "the diagonal is perfect calibration, and point size is "
+                   "how many cases fall in that band.",
+        "mod_cal_honesto": "<b>Here it fails.</b> Between 50% and 80% the "
+                           "model is <b>overconfident</b>: it says 75% and "
+                           "68% happens. For ranking titles it still works, "
+                           "but using the probability as a number — for "
+                           "budgeting, say — would need recalibration first.",
+        "mod_sem_tit": "Week by week",
+        "mod_sem": "An average hides the bad weeks, which are the ones "
+                   "worth looking at. The dotted line is that week's naive "
+                   "model: the gap between them is what the model really "
+                   "adds.",
+        "mod_coef_tit": "Inside the model",
+        "mod_coef": "Variables are standardised, so each coefficient reads "
+                    "as the effect of moving one standard deviation. The "
+                    "sign matters more than the size.",
+        "mod_col_var": "Variable",
+        "mod_col_coef": "Coef.",
+        "mod_col_error": "Std. error",
+        "mod_coef_lectura": "<b>How to read it.</b> Rank dominates, and "
+                            "negatively: the lower the rank, the worse the "
+                            "odds. But the finding is in tenure: <b>at equal "
+                            "rank, a veteran title holds on far better than "
+                            "a new one</b>. The raw data hides this, because "
+                            "older titles sit at worse ranks and the two "
+                            "effects cancel out.",
+        "mod_metodo": "<b>Method.</b> Logistic regression fitted by IRLS in "
+                      "numpy, without scikit-learn: it pulls in scipy "
+                      "(~100 MB) and does not return standard errors, so it "
+                      "would give no p-values. These come from the inverse "
+                      "Hessian at the optimum, which is the coefficient "
+                      "covariance matrix.",
+        "var_(constante)": "(intercept)",
+        "var_constante": "(intercept)",
+        "var_puesto": "This week's rank",
+        "var_delta_puesto": "How far it moved",
+        "var_semanas_en_top10": "Weeks in the Top 10",
+        "var_paises": "Countries charting it today",
+        "var_es_serie": "Is a series",
+        "var_es_nuevo": "Entered this week",
+        "cat_films_corto": "Film",
+        "cat_tv_corto": "Series",
+        "col_titulo": "Title",
+        "cal_dijo": "The model said",
+        "cal_paso": "What happened",
+        "cal_casos": "cases",
+        "cal_eje_x": "Probability the model gave",
+        "cal_eje_y": "What actually happened",
+        "acc_modelo": "The model",
+        "acc_tonto": "Naive model",
+        "ver_modelo": "The model",
         "volver_inicio": "Home",
         "inicio_sin_datos": "No processed data yet.",
         "inicio_sobretitulo": "Netflix Top 10 · 93 countries · one question",
