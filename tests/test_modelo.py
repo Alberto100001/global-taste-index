@@ -202,3 +202,22 @@ def test_las_series_del_tablero_de_aciertos_se_ven(oscuro):
             f"fondo del tema {'oscuro' if oscuro else 'claro'}: "
             f"se dibuja pero no se ve"
         )
+
+
+def test_el_etl_reentrena_el_modelo():
+    """Si este paso se cae del ETL, nadie se entera.
+
+    El tablero sigue mostrando datos frescos y la pantalla del modelo sigue
+    diciendo «evaluado sobre las 52 semanas hasta diciembre» para siempre.
+    Un número viejo presentado como actual es peor que no tener el número.
+    """
+    from pathlib import Path
+
+    fuente = Path(__file__).resolve().parents[1] / "src" / "etl" / "pipeline.py"
+    texto = fuente.read_text(encoding="utf-8")
+    assert "modelo.entrenar(" in texto.replace("_modelo.", "modelo."), (
+        "el ETL ya no reentrena el modelo"
+    )
+    assert "modelo.guardar(" in texto.replace("_modelo.", "modelo."), (
+        "el ETL entrena el modelo pero no lo guarda"
+    )

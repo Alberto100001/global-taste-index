@@ -207,6 +207,33 @@ def _correr(force: bool = False, limite_tmdb: int | None = None) -> dict:
     manifest["pasos"]["enriquecimiento"] = stats
     _guardar(titulos, config.TITULOS_PARQUET)
 
+    # --- 4. El predictor. Se reentrena con el dato nuevo. ------------------
+    # Si esto no corriera acá, el modelo quedaría congelado mientras los
+    # datos avanzan: la pantalla seguiría diciendo "evaluado sobre las 52
+    # semanas hasta diciembre" para siempre, y las medias con las que
+    # estandariza se irían separando de la realidad. Un número viejo que se
+    # presenta como actual es peor que no tenerlo.
+    try:
+        from src import modelo as _modelo
+
+        entrenado = _modelo.entrenar(ranking)
+        if entrenado:
+            _modelo.guardar(entrenado)
+            manifest["pasos"]["modelo"] = {
+                "auc_prueba": entrenado["prueba"]["auc"],
+                "accuracy_prueba": entrenado["prueba"]["accuracy"],
+                "accuracy_tonta": entrenado["prueba"]["accuracy_tonta"],
+                "semanas_prueba": entrenado["prueba"]["semanas"],
+            }
+        else:
+            manifest["problemas"].append("Modelo: no se pudo ajustar")
+    except Exception as exc:                      # noqa: BLE001
+        # Degradable a propósito: el tablero y la presentación funcionan sin
+        # el predictor, y no vale la pena tirar un ETL entero por esto. La
+        # vista del modelo avisa sola cuando no hay archivo.
+        log.warning("El modelo no se reentrenó: %s", exc)
+        manifest["problemas"].append(f"Modelo: {exc}")
+
     ultima = ranking["semana"].max()
     manifest["resumen"] = {
         "paises": int(ranking["pais"].nunique()),
