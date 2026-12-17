@@ -32,7 +32,7 @@ from src.i18n import IDIOMAS, categoria_label, genero_label, pais_label, t
 from src.modules.data_quality import _fecha_http, calidad_server, calidad_ui
 from src.modules.kpis import kpis_server, kpis_ui
 from src.modules.narrative_panel import narrativa_server, narrativa_ui
-from src.theme import MARCA_NAVY, tema
+from src.theme import CLARO, FUENTE, MARCA_NAVY, OSCURO, tema
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -55,7 +55,18 @@ GRUPOS_PAISES = {
 # --------------------------------------------------------------------------- #
 # Tema
 # --------------------------------------------------------------------------- #
-_REGLAS_CSS = """
+_REGLAS_CSS = f"""
+        /* Los tokens del tema, disponibles para el CSS de la página. Es la
+           misma fuente que usan los gráficos: un color se escribe una vez. */
+        :root {{ --gti-muted: {CLARO["muted"]};
+                 --gti-principal: {CLARO["principal"]};
+                 --gti-acento: {CLARO["acento"]};
+                 --gti-navy: {MARCA_NAVY}; }}
+        :root[data-bs-theme="dark"] {{ --gti-muted: {OSCURO["muted"]};
+                 --gti-principal: {OSCURO["principal"]};
+                 --gti-acento: {OSCURO["acento"]}; }}
+"""
+_REGLAS_CSS += """
         /* --- Encabezado ------------------------------------------------ */
         .marca { display: flex; align-items: center; gap: .7rem; }
         .marca-logo { width: 34px; height: 34px; flex: 0 0 34px; }
@@ -100,7 +111,11 @@ _REGLAS_CSS = """
                            line-height: 1.6; }
         .narrativa-texto p { margin-bottom: .7rem; }
         .narrativa-card .card-header { font-weight: 600; }
-        .grafico-sub { font-size: .78rem; opacity: .65; font-weight: 400;
+        /* La opacidad es una forma encubierta de bajar el contraste: .65
+           sobre tinta al 100% da menos ratio que el token que el tema
+           declara. Los textos secundarios usan el color, no la opacidad. */
+        .grafico-sub { font-size: .78rem; opacity: 1; color: var(--gti-muted);
+                       font-weight: 400;
                        display: block; margin-top: .1rem; }
         /* El card-header de bslib es flex sin wrap, asi que un subtitulo
            largo le come el ancho al titulo y lo parte en tres lineas
@@ -322,12 +337,16 @@ _REGLAS_CSS = """
         @media (max-width: 575px) { .kpi-valor { font-size: 1.25rem; } }
 """
 
+# Bootstrap se arma **desde el tema**, no al lado del tema. Antes esta tabla
+# repetía los colores a mano y la tipografía como string, así que la interfaz
+# y los gráficos mostraban dos azules distintos y dos stacks de fuente que
+# alguien iba a desincronizar. Si un token cambia en theme.py, cambia acá.
 _DEFAULTS_CSS = {
-    "body-bg": "#f9f9f7",
-    "body-color": "#0b0b0b",
+    "body-bg": CLARO["page"],
+    "body-color": CLARO["ink"],
     "border-radius": "0.55rem",
-    "card-border-color": "rgba(11,11,11,0.10)",
-    "font-family-sans-serif": "Inter, 'Segoe UI', system-ui, sans-serif",
+    "card-border-color": CLARO["borde"],
+    "font-family-sans-serif": FUENTE,
 }
 
 
@@ -1101,12 +1120,17 @@ def server(input, output, session):
         # extremos de cada punta del índice, que es exactamente lo que el
         # gráfico está comparando.
         elegidos = list(input.paises() or [])
+        # Qué países son "los de arriba" se decide acá, no en el gráfico: el
+        # gráfico recibe la serie y no sabe de qué ranking salió. Con esa
+        # pertenencia pinta cada línea con la familia de color que le toca.
+        altos: set[str] = set()
         if not elegidos:
             orden = metrics.ranking_paises_por_gusto(base)
-            elegidos = (
-                orden.head(3)["pais"].tolist() + orden.tail(3)["pais"].tolist()
-            )
-        return charts.evolucion_gusto(serie[serie["pais"].isin(elegidos)], tk(), lang())
+            altos = set(orden.head(3)["pais"])
+            elegidos = list(altos) + orden.tail(3)["pais"].tolist()
+        return charts.evolucion_gusto(
+            serie[serie["pais"].isin(elegidos)], tk(), lang(), grupo_alto=altos
+        )
 
     @render_plotly
     def g_cuota():

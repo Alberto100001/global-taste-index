@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import pathlib
 
 import pandas as pd
 import pytest
 
-from src import config, metrics
+from src import config, metrics, theme
 from src.etl import match, pipeline
 from src.etl.sources import netflix
 
@@ -401,3 +402,139 @@ def test_las_metricas_nuevas_no_rompen_con_una_tabla_vacia():
     r = _ranking_de_juguete()
     assert metrics.afinidad_por_titulo(r, "Narnia").empty
     assert metrics.mercados_gemelos(r, "Narnia").empty
+
+
+# --------------------------------------------------------------------------- #
+# El sistema de diseño (round 5)
+#
+# Estos tests existen porque la paleta anterior se rompió en silencio: el
+# docstring de theme.py afirmaba que pasaba "los umbrales de separación para
+# todos los pares", y medido no los pasaba. Una afirmación sobre colores que
+# nadie verifica se vuelve falsa en el primer cambio.
+# --------------------------------------------------------------------------- #
+
+def _luminancia(hexa: str) -> float:
+    """Luminancia relativa de WCAG 2.1."""
+    h = hexa.lstrip("#")
+    canales = []
+    for i in (0, 2, 4):
+        c = int(h[i:i + 2], 16) / 255
+        canales.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+    r, g, b = canales
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _contraste(a: str, b: str) -> float:
+    la, lb = _luminancia(a), _luminancia(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+def _deuteranopia(hexa: str) -> str:
+    """Simulación de deuteranopia (Viénot, Brettel y Mollon, 1999).
+
+    El canal M se reconstruye desde L y S, que es lo que hace un ojo sin
+    conos verdes. No es exacto —ninguna simulación lo es— pero sí es la
+    aproximación estándar y alcanza para detectar un par que colapsa.
+    """
+    h = hexa.lstrip("#")
+    r, g, b = (
+        (lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)(
+            int(h[i:i + 2], 16) / 255
+        )
+        for i in (0, 2, 4)
+    )
+    L = 17.8824 * r + 43.5161 * g + 4.11935 * b
+    S = 0.0299566 * r + 0.184309 * g + 1.46709 * b
+    M = 0.494207 * L + 1.24827 * S
+    rgb = (
+        0.080944 * L - 0.130504 * M + 0.116721 * S,
+        -0.0102485 * L + 0.0540194 * M - 0.113615 * S,
+        -0.000365294 * L + 0.00412163 * M + 0.693513 * S,
+    )
+    salida = []
+    for c in rgb:
+        c = min(1.0, max(0.0, c))
+        c = 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+        salida.append(int(round(c * 255)))
+    return "#%02x%02x%02x" % tuple(salida)
+
+
+@pytest.mark.parametrize("oscuro", [False, True])
+def test_todo_texto_llega_a_contraste_AA(oscuro):
+    """4,5:1 contra su superficie, que es el umbral de WCAG AA.
+
+    `muted` es el que importa: es el color de las etiquetas de eje, los pies
+    de ficha y los subtítulos, y estaba en 3,41:1.
+    """
+    tk = theme.tema(oscuro)
+    for clave in ("ink", "ink2", "muted", "bueno", "malo"):
+        ratio = _contraste(tk[clave], tk["surface"])
+        assert ratio >= 4.5, (
+            f"{clave} ({tk[clave]}) da {ratio:.2f}:1 sobre {tk['surface']}, "
+            f"y WCAG AA pide 4,5:1 para texto"
+        )
+
+
+@pytest.mark.parametrize("oscuro", [False, True])
+def test_los_rellenos_de_dato_se_ven_contra_el_fondo(oscuro):
+    """3:1 para lo que es dato. `ausencia` queda afuera a propósito."""
+    tk = theme.tema(oscuro)
+    for clave in ("principal", "acento"):
+        ratio = _contraste(tk[clave], tk["surface"])
+        assert ratio >= 3.0, f"{clave} ({tk[clave]}) da {ratio:.2f}:1"
+
+
+@pytest.mark.parametrize("oscuro", [False, True])
+def test_los_colores_que_aparecen_juntos_sobreviven_al_daltonismo(oscuro):
+    """El par del gráfico de afinidad y el de las categorías.
+
+    Antes eran verde/rojo (1,91:1) y azul/naranja (1,62:1): bajo deuteranopia
+    los dos colapsaban. No porque el par estuviera mal elegido, sino porque
+    los colores no estaban escalonados en claridad.
+    """
+    tk = theme.tema(oscuro)
+    a, b = _deuteranopia(tk["principal"]), _deuteranopia(tk["acento"])
+    ratio = _contraste(a, b)
+    # 2,3 y no 1,8. El primer umbral que puse fue 1,8, y al probarlo contra
+    # el par viejo —verde #006300 y rojo #d03b3b— el test **pasaba**: ese par
+    # da 1,91. Un umbral que deja entrar justo lo que dice prevenir es peor
+    # que no tener test. El azul/naranja anterior da 1,62 y también queda
+    # afuera; esta paleta da 2,69 en claro y 2,79 en oscuro.
+    assert ratio >= 2.3, (
+        f"principal y acento colapsan a {a} y {b} ({ratio:.2f}:1) para alguien "
+        f"con deuteranopia, y aparecen juntos en la afinidad y en las categorías"
+    )
+
+
+@pytest.mark.parametrize("oscuro", [False, True])
+def test_las_lineas_del_multilinea_se_separan_dentro_de_su_familia(oscuro):
+    """Tres tonos por familia tienen que distinguirse entre sí.
+
+    El umbral es más bajo que el de los pares categóricos (1,25 contra 1,8)
+    porque acá el color no carga solo: cada línea lleva su nombre al final.
+    """
+    tk = theme.tema(oscuro)
+    lineas = tk["lineas"]
+    for familia, nombre in ((lineas[:3], "navy"), (lineas[3:], "ámbar")):
+        for i in range(len(familia) - 1):
+            ratio = _contraste(familia[i], familia[i + 1])
+            assert ratio >= 1.25, (
+                f"la familia {nombre} tiene dos tonos a {ratio:.2f}:1 "
+                f"({familia[i]} y {familia[i + 1]})"
+            )
+
+
+def test_la_tipografia_y_el_color_viven_en_un_solo_lugar():
+    """Sin copias: estaban declarados dos veces, en theme.py y en app.py."""
+    raiz = pathlib.Path(__file__).resolve().parents[1]
+    charts_py = (raiz / "src" / "charts.py").read_text(encoding="utf-8")
+    app_py = (raiz / "app.py").read_text(encoding="utf-8")
+
+    assert "from src.theme import" in charts_py and "FUENTE" in charts_py
+    # Nadie vuelve a escribir el stack tipográfico a mano.
+    assert "'Segoe UI'" not in charts_py, "charts.py volvió a declarar la fuente"
+    assert "\"font-family-sans-serif\": FUENTE" in app_py, (
+        "app.py dejó de tomar la tipografía del tema"
+    )
+    # Y el azul de marca no se escribe como literal fuera del tema.
+    assert app_py.count('"#1F3864"') == 0, "app.py repite el navy a mano"
