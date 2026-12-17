@@ -763,3 +763,47 @@ def test_el_etl_viene_apagado_de_fabrica():
     assert 'ETL_EN_VIVO = _flag("GTI_ETL_EN_VIVO", por_defecto=False)' in fuente, (
         "ETL_EN_VIVO dejó de venir apagado de fábrica"
     )
+
+
+def test_los_datos_entran_livianos_en_memoria():
+    """El tablero publicado se moría sola por memoria.
+
+    Arrancaba, se dejaba ver, y después dejaba de responder: `HTTP 000`,
+    ninguna respuesta. No es un fallo de arranque —si no hubiera arrancado
+    no se habría visto nunca— sino memoria que sube con el uso hasta que la
+    instancia se cae. El ranking crudo son 68 MB en RAM y cada filtro
+    reactivo saca su copia.
+
+    `_aliviar` tira la columna que la app no usa y pasa a `category` las que
+    se repiten. Este test fija el resultado para que nadie lo deshaga sin
+    darse cuenta.
+    """
+    import pandas as pd
+
+    import app
+
+    crudo = pd.DataFrame({
+        "semana": pd.to_datetime(["2026-12-13"] * 1000),
+        "pais": ["Argentina", "Japan"] * 500,
+        "categoria": ["Films"] * 1000,
+        "titulo": [f"T{i % 7}" for i in range(1000)],
+        "temporada": ["una temporada bastante larga"] * 1000,
+        "puesto": list(range(1, 11)) * 100,
+    })
+    liviano = app._aliviar(crudo.copy())
+
+    # La columna muerta se fue.
+    assert "temporada" not in liviano.columns
+    assert "temporada" in crudo.columns
+
+    # Las repetidas son categóricas.
+    for col in ("pais", "categoria", "titulo"):
+        assert isinstance(liviano[col].dtype, pd.CategoricalDtype), col
+
+    # Y los valores son los mismos, no "parecidos".
+    for col in ("pais", "categoria", "titulo", "puesto"):
+        assert list(liviano[col].astype(str)) == list(crudo[col].astype(str)), col
+
+    antes = crudo.memory_usage(deep=True).sum()
+    despues = liviano.memory_usage(deep=True).sum()
+    assert despues < antes / 2, f"esperaba la mitad o menos: {antes} -> {despues}"

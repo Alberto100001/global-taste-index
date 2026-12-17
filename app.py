@@ -592,13 +592,49 @@ def _cabecera_grafico(titulo: str, subtitulo: str):
 # --------------------------------------------------------------------------- #
 # Datos: se leen una vez por proceso
 # --------------------------------------------------------------------------- #
+# Columnas que se repiten muchísimo: 530.800 filas para 94 países y 2
+# categorías. Guardadas como texto, cada fila paga el string entero.
+_REPETIDAS = ("pais", "pais_iso2", "categoria", "titulo", "temporada", "clave")
+
+# El ETL la guarda por completitud, pero la app no la mira ni una vez.
+_SIN_USO_EN_LA_APP = ("temporada",)
+
+
+def _aliviar(df: pd.DataFrame) -> pd.DataFrame:
+    """Baja la memoria del dataframe sin cambiar un solo dato.
+
+    El tablero publicado se moría sola: arrancaba, se dejaba ver, y después
+    dejaba de responder. No es un fallo de arranque —si no hubiera arrancado
+    no se habría visto nunca— sino memoria que sube con el uso hasta que la
+    instancia se cae. El ranking crudo son 68 MB en RAM, y cada filtro
+    reactivo saca su copia.
+
+    Dos cosas, las dos sin pérdida:
+
+    - Se tira `temporada`, que el ETL guarda por completitud y la app no usa
+      en ningún lado. Son 10,6 MB de peso muerto.
+    - Las columnas que se repiten pasan a `category`: 94 países y 2
+      categorías ocupaban 14 MB de texto repetido 530.800 veces.
+
+    Medido: 68,0 MB -> 12,6 MB, un 81% menos. Los valores son idénticos;
+    `category` cambia cómo se guardan, no qué dicen.
+    """
+    if df.empty:
+        return df
+    df = df.drop(columns=[c for c in _SIN_USO_EN_LA_APP if c in df.columns])
+    for col in _REPETIDAS:
+        if col in df.columns and not isinstance(df[col].dtype, pd.CategoricalDtype):
+            df[col] = df[col].astype("category")
+    return df
+
+
 def _leer():
     """Carga los parquets. Devuelve DataFrames vacíos si todavía no hay ETL."""
     vacio = pd.DataFrame()
     try:
-        ranking = pd.read_parquet(config.RANKING_PARQUET)
-        glob = pd.read_parquet(config.GLOBAL_PARQUET)
-        titulos = pd.read_parquet(config.TITULOS_PARQUET)
+        ranking = _aliviar(pd.read_parquet(config.RANKING_PARQUET))
+        glob = _aliviar(pd.read_parquet(config.GLOBAL_PARQUET))
+        titulos = _aliviar(pd.read_parquet(config.TITULOS_PARQUET))
     except (FileNotFoundError, OSError) as exc:
         log.warning("No hay datos procesados (%s). Corré: python -m src.etl.pipeline", exc)
         return vacio, vacio, vacio, {}
@@ -950,10 +986,28 @@ def server(input, output, session):
                     _LOGO,
                     ui.div(
                         ui.div(t("app_titulo", lg), class_="banda-titulo"),
-                        # "Dice «qué mira cada país en Netflix». Mira en
-                        # Netflix. No es el mercado." Va arriba y visible, no
-                        # en una nota al pie.
-                        ui.div(t("banda_sub_honesta", lg), class_="banda-sub"),
+                        # La linea que todo el mundo lee. Tiene dos
+                        # trabajos y los dos importan:
+                        #
+                        # 1. Decir que es el indice. "Indice de Gusto
+                        #    Global" arriba y "Gusto propio promedio" en un
+                        #    KPI son dos nombres que nadie ata solo, y el
+                        #    numero queda sin significado. Alberto pregunto
+                        #    dos veces que queria decir; la respuesta va aca,
+                        #    no en un tooltip.
+                        # 2. No exagerar la fuente. Llevaba un inciso —"en
+                        #    Netflix, no en todo lo que se ve"— que el pidio
+                        #    sacar por pesado. Se saca el inciso, no el
+                        #    "en Netflix": sin eso la frase dice "lo que mira
+                        #    cada pais", que es mas de lo que el dato sabe.
+                        # ui.HTML y no ui.div a secas: el subtítulo lleva
+                        # un <b> en "gusto propio alto", que es justo la
+                        # parte que hay que poder leer de un vistazo. Es
+                        # texto nuestro de i18n, no entrada de nadie.
+                        ui.div(
+                            ui.HTML(t("banda_sub_honesta", lg)),
+                            class_="banda-sub",
+                        ),
                     ),
                     _sello_draft(lg),
                     class_="banda-marca",

@@ -111,7 +111,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "aviso_horas_globales": "Las horas vistas son el dato global que publica Netflix. No se desagregan por país y no responden al filtro.",
         "aviso_ranking": "El Top 10 es un puesto, no un volumen: el #1 de Uruguay y el #1 de Estados Unidos no son la misma cantidad de nada.",
         "meta_publicado": "Publicado",
-        "banda_sub_honesta": "Qué mira cada país en Netflix —en Netflix, no en todo lo que se ve— y cuánto se parece al resto del mundo",
+        "banda_sub_honesta": "Cuánto se parece lo que mira cada país en Netflix a lo que mira el resto del mundo. <b>Gusto propio alto</b> = ve cosas que casi nadie más ve.",
         "f_region": "Selección rápida",
         "ultima_actualizacion": "Última actualización",
 
@@ -238,6 +238,8 @@ TEXTOS: dict[str, dict[str, str]] = {
             "consumo dentro de una plataforma."
         ),
         "aviso_indice": (
+            "0 = el país ve lo mismo que el resto del mundo · "
+            "1 = no comparte nada. "
             "El índice de gusto propio es una métrica construida para este "
             "tablero, no un estándar de industria. Sirve para comparar países "
             "entre sí y contra su propio pasado, no contra un umbral externo."
@@ -362,7 +364,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "aviso_horas_globales": "Hours viewed is the global figure Netflix publishes. It is not broken down by country and does not respond to the filter.",
         "aviso_ranking": "The Top 10 is a rank, not a volume: #1 in Uruguay and #1 in the United States are not the same amount of anything.",
         "meta_publicado": "Published",
-        "banda_sub_honesta": "What each country watches on Netflix —on Netflix, not everything they watch— and how much it matches the rest of the world",
+        "banda_sub_honesta": "How much what each country watches on Netflix matches what the rest of the world watches. <b>High own taste</b> = it watches things almost nobody else watches.",
         "f_region": "Quick pick",
         "ultima_actualizacion": "Last updated",
 
@@ -489,6 +491,8 @@ TEXTOS: dict[str, dict[str, str]] = {
             "consumption: it measures consumption inside one platform."
         ),
         "aviso_indice": (
+            "0 = the country watches what the rest of the world watches · "
+            "1 = it shares nothing. "
             "The own-taste index was built for this dashboard; it is not an "
             "industry standard. It compares countries with each other and with "
             "their own past, not against an external threshold."
