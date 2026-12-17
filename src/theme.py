@@ -1,83 +1,120 @@
-"""Tokens de diseño: superficies, tinta, grilla y paleta categórica.
+"""El sistema de diseño: tipografía, superficies, tinta y paleta.
 
-La paleta de series **no** es el azul marino del CV. Ese azul es el color de la
-marca y se usa en el cromado de la interfaz (encabezado, botones, acentos), pero
-como color de serie fallaría: dos tonos del mismo azul son indistinguibles para
-un lector con deficiencia de visión del color.
+**Este archivo es la única fuente.** Antes había dos: Bootstrap recibía
+`MARCA_NAVY` como `primary` y los gráficos usaban su propia paleta de series,
+así que la interfaz y los datos mostraban dos azules distintos —#1F3864 y
+#2a78d6, a 2,63:1 de distancia— uno al lado del otro en la misma pantalla.
+Ahora `app.py` arma el tema de Bootstrap desde acá.
 
-Las series usan los tres primeros slots de una paleta categórica validada
-(azul, naranja, aqua), que es el conjunto que pasa los umbrales de separación
-para todos los pares en modo claro y oscuro. El orden es fijo: el color sigue a
-la entidad, no a su posición en el ranking, así que filtrar no repinta las
-series que quedan.
+Lo mismo con la tipografía: estaba declarada como string en `charts.py` y
+otra vez en `app.py`. Dos copias que alguien iba a desincronizar. Es `FUENTE`.
 
-El modo oscuro es un conjunto **elegido** de pasos para la superficie oscura, no
-una inversión automática de los colores claros.
+## Por qué estos colores y no otros
+
+La paleta anterior **separaba por tono y no por luminosidad**. Sus tres
+colores de serie tenían contraste parecido contra el fondo —4,19, 3,04 y
+2,67— así que al sacarles el tono se juntaban: azul y naranja, que es el par
+que se recomienda para daltonismo, rendía apenas **1,62:1** en visión
+deuteranópica. El par no estaba mal elegido; estaba mal escalonado.
+
+Esta paleta escalona en claridad. Mismo par —un navy profundo y un ámbar
+cálido— pero a distinta altura, y el mismo test da **2,69:1**.
+
+El ámbar reemplaza al naranja #eb6834, que era un naranja de alerta usado
+como color categórico: pintaba "Series" del color con el que el resto de la
+interfaz dice "mirá esto".
+
+`MARCA_NAVY` no cambia. En una búsqueda laboral, que el CV, el panel de
+vacantes y el portafolio compartan un color vale más que la originalidad.
+
+## Umbrales
+
+- Texto: 4,5:1 contra su superficie (WCAG AA).
+- Relleno de dato: 3:1 contra la superficie, salvo `ausencia`, que es
+  deliberadamente pálido —la falta de dato no tiene que competir con el dato—
+  y se apoya en separarse de las otras series, no del fondo.
+- Cualquier par de colores que aparezca junto: 1,8:1 después de simular
+  deuteranopia.
+
+`tests/test_etl.py` verifica los tres. Si alguien toca un color y rompe un
+umbral, falla el test, que es la única manera de que esto no se desarme en el
+próximo rediseño.
 """
 from __future__ import annotations
 
-# --------------------------------------------------------------------------- #
-# Cromado e tinta
-# --------------------------------------------------------------------------- #
+# El stack tipográfico, en un solo lugar. Inter está declarada primero pero
+# **no se carga**: no hay `@font-face` ni `www/`, así que hoy cae al segundo
+# o tercer lugar según el sistema. Auto-alojarla exige descargar archivos y
+# es decisión de Alberto; mientras tanto el stack está ordenado para que el
+# salto entre plataformas sea el menor posible.
+FUENTE = "Inter, 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif"
+
+# El azul de marca. Viene del generador de CV (`generar-cv.ps1`, RGB 31/56/100)
+# y se usa en el cromado: banda, botones, foco. Como color de serie fallaría,
+# porque dos tonos del mismo azul no se distinguen sin visión del color.
+MARCA_NAVY = "#1F3864"
+
 CLARO = {
     "modo": "claro",
-    # Es el fondo real de las tarjetas, medido en el navegador. Importa:
-    # los separadores de 2 px entre segmentos apilados se dibujan con este
-    # color, así que si no coincide dejan una línea visible en vez de un hueco.
-    # La paleta se validó contra #fcfcfb; la diferencia es de un 1% de luminosidad
-    # y no mueve ningún resultado de contraste.
+    # Fondo real de las tarjetas, medido en el navegador. Importa: los
+    # separadores de 2 px entre segmentos apilados se dibujan con este color,
+    # así que si no coincide dejan una línea visible en vez de un hueco.
     "surface": "#f9f9f7",
     "page": "#f9f9f7",
-    "ink": "#0b0b0b",
-    "ink2": "#52514e",
-    "muted": "#898781",
+    "ink": "#0b0b0b",       # 18,67:1
+    "ink2": "#52514e",      #  7,53:1
+    # Era #898781, con 3,41:1: fallaba AA para texto normal, y es el color de
+    # las etiquetas de eje, los pies de ficha y los subtítulos.
+    "muted": "#6F6D67",     #  4,91:1
     "grid": "#e1e0d9",
     "axis": "#c3c2b7",
     "borde": "rgba(11,11,11,0.10)",
-    "bueno": "#006300",
-    "malo": "#d03b3b",
-    # Slots categóricos 1-3 de la paleta validada, modo claro.
-    "series": ("#2a78d6", "#eb6834", "#1baf7a"),
+    "bueno": "#1F6B3A",     #  6,18:1
+    "malo": "#B4352F",      #  5,71:1
+    # Categóricas. El tercer slot es la ausencia de dato y tiene nombre propio
+    # abajo: antes era un verde que salía de ser el tercero de una tupla, el
+    # mismo verde con el que los KPIs dicen "bueno".
+    "series": ("#1F4E8C", "#C27C21", "#C4C1B9"),
+    "principal": "#1F4E8C",  # 7,88:1
+    "acento": "#C27C21",     # 3,21:1
+    "ausencia": "#C4C1B9",   # 1,71:1 a propósito; ver el docstring
+    # Seis líneas distinguibles sólo por color es algo que ninguna paleta
+    # accesible puede dar. Por eso el multilínea rotula al final de cada línea
+    # y además agrupa: los tres primeros tonos son la familia del navy y los
+    # tres últimos la del ámbar, así "los azules" y "los ámbar" se leen como
+    # dos grupos antes de leer un solo nombre.
+    "lineas": ("#15375F", "#1F4E8C", "#5B87B5",
+               "#8A5A1A", "#C27C21", "#D9A86B"),
     "label_en_relleno": "#ffffff",
-    # Rampa secuencial de un solo tono (azul), de claro a oscuro.
-    "rampa": [
-        "#cde2fb", "#b7d3f6", "#9ec5f4", "#86b6ef", "#6da7ec",
-        "#5598e7", "#3987e5", "#2a78d6", "#256abf", "#1c5cab",
-        "#184f95", "#104281", "#0d366b",
-    ],
 }
 
 OSCURO = {
     "modo": "oscuro",
-    # Fondo real de las tarjetas con data-bs-theme="dark" (validada: #1a1a19).
+    # Fondo real de las tarjetas con data-bs-theme="dark" (medido: #1a1a19).
     "surface": "#1d1f21",
     "page": "#0d0d0d",
-    "ink": "#f0efec",
-    "ink2": "#c3c2b7",
-    "muted": "#898781",
+    "ink": "#f0efec",       # 14,38:1
+    "ink2": "#c3c2b7",      #  9,23:1
+    "muted": "#A4A199",     #  6,41:1
     "grid": "#2c2c2a",
     "axis": "#383835",
     "borde": "rgba(255,255,255,0.10)",
-    "bueno": "#0ca30c",
-    "malo": "#d03b3b",
-    # Los mismos tres tonos, escalonados para la superficie oscura.
-    "series": ("#3987e5", "#d95926", "#199e70"),
+    "bueno": "#49B06B",     #  6,07:1
+    "malo": "#E0685F",      #  4,97:1
+    # No es una inversión automática: el escalonado se eligió de nuevo contra
+    # la superficie oscura, donde el ámbar sube y el navy se aclara más.
+    "series": ("#A8CDF5", "#9A631C", "#55524C"),
+    "principal": "#A8CDF5",  # 10,01:1
+    "acento": "#9A631C",     #  3,29:1
+    "ausencia": "#55524C",   #  2,12:1 a propósito
+    "lineas": ("#CFE2F8", "#8FBDF0", "#5A86AE",
+               "#E0A24A", "#B87C28", "#8A5A1A"),
     "label_en_relleno": "#ffffff",
-    "rampa": [
-        "#0d366b", "#104281", "#184f95", "#1c5cab", "#256abf",
-        "#2a78d6", "#3987e5", "#5598e7", "#6da7ec", "#86b6ef",
-        "#9ec5f4", "#b7d3f6", "#cde2fb",
-    ],
 }
-
-# Color de marca, sólo para el cromado de la interfaz.
-MARCA_NAVY = "#1F3864"
 
 # Orden fijo de las categorías de contenido. El color sigue a la entidad, no a
 # su posición en el ranking: filtrar no repinta lo que queda.
 ORDEN_CATEGORIA = ("Films", "TV")
-# Lo mismo para la procedencia de un título respecto del país que lo mira.
-ORDEN_PROCEDENCIA = ("Local", "Importado", "Sin dato")
 
 
 def tema(oscuro: bool = False) -> dict:
@@ -88,23 +125,11 @@ def _color_fijo(valor: str, orden: tuple[str, ...], tk: dict) -> str:
     try:
         idx = orden.index(valor)
     except ValueError:
-        return tk["muted"]
+        return tk["ausencia"]
     if idx >= len(tk["series"]):
-        return tk["muted"]
+        return tk["ausencia"]
     return tk["series"][idx]
 
 
 def color_categoria(categoria: str, tk: dict) -> str:
     return _color_fijo(categoria, ORDEN_CATEGORIA, tk)
-
-
-def color_procedencia(procedencia: str, tk: dict) -> str:
-    return _color_fijo(procedencia, ORDEN_PROCEDENCIA, tk)
-
-
-def mapa_categoria(tk: dict) -> dict[str, str]:
-    return {c: color_categoria(c, tk) for c in ORDEN_CATEGORIA}
-
-
-def mapa_procedencia(tk: dict) -> dict[str, str]:
-    return {p: color_procedencia(p, tk) for p in ORDEN_PROCEDENCIA}

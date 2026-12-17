@@ -20,9 +20,8 @@ import plotly.graph_objects as go
 
 from src.i18n import categoria_label, pais_label, t
 from src.metrics import _miles, fmt_compacto
-from src.theme import ORDEN_CATEGORIA, color_categoria
+from src.theme import FUENTE, ORDEN_CATEGORIA, color_categoria
 
-FUENTE = "Inter, 'Segoe UI', system-ui, sans-serif"
 
 
 # --------------------------------------------------------------------------- #
@@ -184,7 +183,7 @@ def medidor(
                 "tickfont": {"size": 10.5, "color": tk["muted"], "family": FUENTE},
                 "tickwidth": 1,
             },
-            "bar": {"color": tk["series"][0], "thickness": 0.68},
+            "bar": {"color": tk["principal"], "thickness": 0.68},
             # La pista gris tiene que verse aunque esté casi vacía: es lo que
             # convierte el valor en proporción. Con fondo transparente, un
             # valor chico queda como una astilla suelta en el aire.
@@ -279,7 +278,7 @@ def lideres_por_pais(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
         x=_num(conteo["paises"]),
         y=conteo["titulo"].astype(str),
         orientation="h",
-        marker=dict(color=tk["series"][0]),
+        marker=dict(color=tk["principal"]),
         hovertemplate=f"<b>%{{y}}</b><br>{t('eje_paises', lang)}: %{{x}}<extra></extra>",
         text=conteo["paises"].astype(str),
         textposition="auto",
@@ -316,7 +315,7 @@ def ranking_gusto(
 
     destacados = destacados or set()
     colores = [
-        tk["series"][1] if p in destacados else tk["series"][0]
+        tk["acento"] if p in destacados else tk["principal"]
         for p in datos["pais"]
     ]
 
@@ -338,7 +337,11 @@ def ranking_gusto(
 
 
 def evolucion_gusto(
-    df: pd.DataFrame, tk: dict, lang: str = "es", ventana: int = 8
+    df: pd.DataFrame,
+    tk: dict,
+    lang: str = "es",
+    ventana: int = 8,
+    grupo_alto: set[str] | None = None,
 ) -> go.Figure:
     """Una línea por país: cómo se movió el índice en el tiempo.
 
@@ -349,25 +352,87 @@ def evolucion_gusto(
     if df.empty:
         return vacio(tk, lang)
 
-    fig = _base(tk, 380, mostrar_leyenda=df["pais"].nunique() > 1)
-    paleta = tk["series"] + (tk["ink2"], tk["muted"])
-    for i, (pais, grupo) in enumerate(df.groupby("pais", observed=True)):
+    # Seis líneas distinguibles **sólo** por color es algo que ninguna paleta
+    # accesible puede dar. Dos cosas lo arreglan, y ninguna es un color nuevo:
+    #
+    # 1. El nombre va al final de su línea. El color pasa a ayudar en vez de
+    #    cargar con todo, y de paso se lee sin ir y volver a la leyenda.
+    # 2. Las líneas se agrupan por familia: los de gusto propio alto en la
+    #    familia del navy, los de gusto bajo en la del ámbar. Antes de leer un
+    #    solo nombre ya se ven dos grupos, que es la mitad del mensaje.
+    orden = list(df.groupby("pais", observed=True).groups)
+    if grupo_alto:
+        altos = [p for p in orden if p in grupo_alto]
+        bajos = [p for p in orden if p not in grupo_alto]
+    else:
+        # Sin grupos (el usuario eligió los países a mano) no hay nada que
+        # agrupar: se reparte la rampa entera en el orden en que vienen.
+        altos, bajos = orden, []
+    lineas = tk["lineas"]
+    mitad = len(lineas) // 2
+    color_de = {}
+    for i, pais in enumerate(altos):
+        color_de[pais] = lineas[i % mitad] if bajos else lineas[i % len(lineas)]
+    for i, pais in enumerate(bajos):
+        color_de[pais] = lineas[mitad + (i % mitad)]
+
+    fig = _base(tk, 380, mostrar_leyenda=False)
+    remates = []
+    for pais, grupo in df.groupby("pais", observed=True):
         serie = grupo.sort_values("semana")
         suave = serie["indice_local"].rolling(ventana, min_periods=1).mean()
+        etiqueta = pais_label(pais, lang)
         fig.add_scatter(
             x=serie["semana"],
             y=_num(suave),
             mode="lines",
-            name=pais_label(pais, lang),
-            line=dict(color=paleta[i % len(paleta)], width=2),
+            name=etiqueta,
+            line=dict(color=color_de[pais], width=2.2),
             hovertemplate=(
-                f"<b>{pais_label(pais, lang)}</b><br>%{{x|%d/%m/%Y}}"
+                f"<b>{etiqueta}</b><br>%{{x|%d/%m/%Y}}"
                 f"<br>{t('eje_indice', lang)}: %{{y:.3f}}<extra></extra>"
             ),
+        )
+        if len(serie):
+            remates.append(
+                (float(_num(suave).iloc[-1]), serie["semana"].iloc[-1],
+                 etiqueta, color_de[pais])
+            )
+
+    # Rotular al final de cada línea sólo sirve si las etiquetas no se pisan, y
+    # acá se pisaban: dos países que terminan en 0,41 y 0,43 quedaban uno
+    # encima del otro. Se separan con un barrido de arriba hacia abajo que
+    # empuja cada etiqueta justo lo necesario para despejar a la anterior.
+    # El eje va de 0 a 1 en unos 300 px, así que 0,055 son los ~16 px que
+    # ocupa una línea de texto.
+    SEPARACION = 0.055
+    remates.sort(key=lambda r: r[0], reverse=True)
+    posicion = []
+    for i, (y, *_resto) in enumerate(remates):
+        if i and y > posicion[-1] - SEPARACION:
+            y = posicion[-1] - SEPARACION
+        posicion.append(y)
+    # El empuje es acumulativo: si el grupo entero se fue abajo del eje, se
+    # sube en bloque, que mantiene el orden relativo de las líneas.
+    if posicion and posicion[-1] < 0.02:
+        desfase = 0.02 - posicion[-1]
+        posicion = [min(0.98, y + desfase) for y in posicion]
+
+    for y_texto, (y_real, x, etiqueta, color) in zip(posicion, remates):
+        fig.add_annotation(
+            x=x,
+            y=y_texto,
+            text=f" {etiqueta}",
+            showarrow=False,
+            xanchor="left",
+            yanchor="middle",
+            font=dict(family=FUENTE, size=11.5, color=color),
         )
     fig.update_layout(hovermode="x unified")
     fig.update_xaxes(title_text=t("eje_semana", lang), tickformat="%m/%Y")
     fig.update_yaxes(title_text=t("eje_indice", lang), range=[0, 1])
+    # Las etiquetas viven fuera del área de trazado: sin margen se recortan.
+    fig.update_layout(margin=dict(r=118))
     return fig
 
 
@@ -381,7 +446,7 @@ def cuota_local(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
         x=_num(datos["cuota_local"]),
         y=[pais_label(p, lang) for p in datos["pais"]],
         orientation="h",
-        marker=dict(color=tk["series"][2]),
+        marker=dict(color=tk["principal"]),
         customdata=_customdata(datos, ["cubiertos"]),
         hovertemplate=(
             f"<b>%{{y}}</b><br>{t('eje_cuota', lang)}: %{{x:.1f}}%"
@@ -496,8 +561,13 @@ def afinidad(
     # que hay que mirar. En log2, "la mitad" y "el doble" miden lo mismo para
     # cada lado, que es lo que la métrica quiere decir.
     posicion = np.log2(valores)
+    # Ni verde ni rojo. Dos motivos, y el segundo pesa más que el primero:
+    # en visión deuteranópica ese par colapsa a dos olivas (1,91:1), y sobre
+    # todo, un título que rinde ×0,84 no es un error ni una alerta — es
+    # información. El rojo la convertía en un reproche. El signo ya lo lleva
+    # la posición respecto del ×1; el color sólo distingue los dos lados.
     colores = [
-        tk["bueno"] if v >= 1 else tk["malo"] for v in valores.fillna(1.0)
+        tk["principal"] if v >= 1 else tk["acento"] for v in valores.fillna(1.0)
     ]
 
     fig = _base(tk, max(340, 26 * len(datos)))
@@ -543,7 +613,7 @@ def mercados_gemelos(
         x=_num(datos["solapamiento"]),
         y=[pais_label(p, lang) for p in datos["pais"]],
         orientation="h",
-        marker=dict(color=tk["series"][0]),
+        marker=dict(color=tk["principal"]),
         customdata=_customdata(datos, ["compartidos"]),
         hovertemplate=(
             f"<b>%{{y}}</b><br>{t('eje_solapamiento', lang)}: %{{x:.0f}}%"
@@ -570,10 +640,10 @@ def curva_de_vida(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
         x=_num(df["semana_de_vida"]),
         y=_num(df["supervivencia"]),
         mode="lines+markers",
-        line=dict(color=tk["series"][0], width=2.5),
-        marker=dict(size=7, color=tk["series"][0]),
+        line=dict(color=tk["principal"], width=2.5),
+        marker=dict(size=7, color=tk["principal"]),
         fill="tozeroy",
-        fillcolor=_transparencia(tk["series"][0], 0.12),
+        fillcolor=_transparencia(tk["principal"], 0.12),
         customdata=_customdata(df, ["titulos"]),
         hovertemplate=(
             f"{t('eje_semana_vida', lang)} %{{x}}<br>"
