@@ -35,7 +35,7 @@ def _base(tk: dict, alto: int = 360, mostrar_leyenda: bool = False) -> go.Figure
         margin=dict(l=8, r=8, t=8, b=8),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family=FUENTE, size=12, color=tk["ink2"]),
+        font=dict(family=FUENTE, size=13, color=tk["ink2"]),
         showlegend=mostrar_leyenda,
         legend=dict(
             # Plotly invierte la leyenda en barras apiladas: se fija al orden
@@ -46,7 +46,7 @@ def _base(tk: dict, alto: int = 360, mostrar_leyenda: bool = False) -> go.Figure
             y=1.02,
             x=0,
             title_text="",
-            font=dict(color=tk["ink2"], size=11),
+            font=dict(color=tk["ink2"], size=12.5),
             bgcolor="rgba(0,0,0,0)",
         ),
         hoverlabel=dict(
@@ -62,8 +62,10 @@ def _base(tk: dict, alto: int = 360, mostrar_leyenda: bool = False) -> go.Figure
         gridwidth=1,
         zeroline=False,
         linecolor=tk["axis"],
-        tickfont=dict(color=tk["muted"], size=11),
-        title_font=dict(color=tk["ink2"], size=11),
+        # Escala de presentacion: estas etiquetas se leen en un proyector o en
+        # una pantalla compartida, no a 40 cm de un monitor.
+        tickfont=dict(color=tk["muted"], size=12.5),
+        title_font=dict(color=tk["ink2"], size=12.5),
         automargin=True,
     )
     fig.update_xaxes(**ejes, showline=True)
@@ -166,7 +168,7 @@ def medidor(
             "axis": {
                 "range": list(rango),
                 "tickcolor": tk["muted"],
-                "tickfont": {"size": 9, "color": tk["muted"], "family": FUENTE},
+                "tickfont": {"size": 10.5, "color": tk["muted"], "family": FUENTE},
                 "tickwidth": 1,
             },
             "bar": {"color": tk["series"][0], "thickness": 0.68},
@@ -191,7 +193,7 @@ def medidor(
         showarrow=False, xref="paper", yref="paper",
         x=0.5, y=0.20 if hay_delta else 0.13,
         xanchor="center", yanchor="bottom",
-        font=dict(family=FUENTE, size=26, color=tk["ink"]),
+        font=dict(family=FUENTE, size=30, color=tk["ink"]),
     )
     if hay_delta:
         salto = float(valor) - float(referencia)
@@ -204,11 +206,11 @@ def medidor(
                       color=tk["bueno"] if salto >= 0 else tk["malo"]),
         )
     fig.update_layout(
-        height=170,
-        margin=dict(l=12, r=12, t=26, b=4),
+        height=190,
+        margin=dict(l=12, r=12, t=28, b=4),
         paper_bgcolor="rgba(0,0,0,0)",
         title=dict(text=titulo, x=0.5, xanchor="center", y=0.97, yanchor="top",
-                   font=dict(family=FUENTE, size=12, color=tk["ink2"])),
+                   font=dict(family=FUENTE, size=13, color=tk["ink2"])),
     )
     return fig
 
@@ -235,8 +237,8 @@ def top_global(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
         ),
         text=[fmt_compacto(v, lang) for v in datos["horas_vistas"]],
         textposition="auto",
-        insidetextfont=dict(color=tk["label_en_relleno"], size=11),
-        outsidetextfont=dict(color=tk["ink2"], size=11),
+        insidetextfont=dict(color=tk["label_en_relleno"], size=12),
+        outsidetextfont=dict(color=tk["ink2"], size=12),
     )
     fig.update_xaxes(title_text=t("eje_horas", lang), tickformat="~s")
     fig.update_yaxes(title_text="", showgrid=False)
@@ -268,8 +270,8 @@ def lideres_por_pais(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
         hovertemplate=f"<b>%{{y}}</b><br>{t('eje_paises', lang)}: %{{x}}<extra></extra>",
         text=conteo["paises"].astype(str),
         textposition="auto",
-        insidetextfont=dict(color=tk["label_en_relleno"], size=11),
-        outsidetextfont=dict(color=tk["ink2"], size=11),
+        insidetextfont=dict(color=tk["label_en_relleno"], size=12),
+        outsidetextfont=dict(color=tk["ink2"], size=12),
     )
     fig.update_xaxes(title_text=t("eje_paises", lang))
     fig.update_yaxes(title_text="", showgrid=False)
