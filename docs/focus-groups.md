@@ -404,3 +404,151 @@ Sin cambios, salvo uno: el selector **"Mi mercado"** del Round 3 entró por la
 puerta del Round 4, porque dos panelistas lo pidieron sin conocerlo. Quedan
 afuera la implicancia debajo de cada viñeta y el índice con su rango (Round 1),
 y la ficha de mercado y la descarga en CSV (Round 3).
+
+---
+
+# Round 5 — La mesa de diseño
+
+Los cuatro rounds anteriores dejaron un hueco que Alberto señaló: de los 18
+panelistas, **uno solo** había hablado de color y tipografía —la Directora de
+Marketing del Round 2— y lo que dijo fue que *"el tipo de letra y los colores
+están bien elegidos"*, y que el problema era la **densidad**. Se arregló la
+densidad. La paleta nunca se auditó.
+
+Peor: la Dirección B tenía un punto 6 —*"paleta ejecutiva: navy, gris cálido y
+un solo acento"*— que **no se implementó**. `src/theme.py` no cambió en ninguno
+de los cuatro rounds; los dos únicos commits que lo tocan son anteriores a los
+focus groups. La banda navy se hizo con CSS en `app.py` y la paleta de los
+gráficos quedó intacta.
+
+## El panel
+
+| | Rol | Juzga |
+|---|---|---|
+| **A.** | Director de arte (viene de editorial) | Si la pieza tiene carácter o es un template |
+| **P.** | Diseñadora de producto, oficio de design system | Si el sistema es un sistema o son strings sueltos |
+| **C.** | Especialista en accesibilidad (WCAG) | Si se puede leer |
+| **B.** | Brand strategist | Qué dice la pieza sobre quién la hizo |
+
+A diferencia de los anteriores, a este panel se le dieron **mediciones**, no
+capturas: ratios de contraste calculados sobre la paleta real y una simulación
+de deuteranopia (Viénot 1999) de cada par de colores que aparece junto.
+
+## Lo que dijeron
+
+**C. (accesibilidad) fue primero, porque sus objeciones son verificables.**
+
+> "Cuatro cosas, todas medidas sobre el código, no sobre una impresión."
+
+| Qué | Medición | Veredicto |
+|---|---|---|
+| `muted` #898781 sobre #f9f9f7 | **3,41:1** | Falla AA para texto normal (pide 4,5). Es el color de las etiquetas de eje, los pies de ficha y los subtítulos. |
+| `series[2]` #1baf7a (verde) | **2,67:1** | Falla incluso AA-grande. Es la tercera línea del gráfico de evolución. |
+| `bueno` vs `malo` en deuteranopia | **1,91:1** | Verde y rojo colapsan a dos olivas: #54542c y #808053. Es el par de la afinidad. |
+| Films vs Series en deuteranopia | **1,62:1** | Azul y naranja separan poco. |
+
+> "El diagnóstico de fondo es uno solo: **la paleta separa por tono y no por
+> luminosidad**. Los tres colores de serie tienen contraste parecido contra el
+> fondo —4,19, 3,04 y 2,67—, así que en cuanto le sacás el tono, se juntan.
+> Azul y naranja es el par que todo el mundo recomienda para daltónicos, y
+> acá rinde 1,62 porque nadie los escalonó en claridad."
+
+> "Lo de la afinidad tiene además un problema que no es de accesibilidad.
+> Pintaste de rojo a *Stranger Things* por rendir ×0,84. Eso no es un error ni
+> una alerta: es información. El rojo la convierte en un reproche."
+
+**P. (design system) encontró que no hay sistema.**
+
+> "Hay **dos paletas que no se hablan**. Bootstrap recibe `MARCA_NAVY`
+> #1F3864 como `primary`; los gráficos usan `series[0]` #2a78d6. Son dos
+> azules a 2,63:1 de distancia, uno al lado del otro en la misma pantalla."
+
+> "La tipografía está declarada dos veces, como string, en dos archivos:
+> `FUENTE` en `charts.py` y `font-family-sans-serif` en `app.py`. No es un
+> token, son dos copias que alguien va a desincronizar."
+
+> "Y declaran `Inter` sin cargarla. No hay `@font-face`, no hay link, no hay
+> carpeta `www/`. En Windows cae a Segoe UI, en Mac a San Francisco. **La
+> pieza se ve distinta en cada máquina que la abra**, que para un portafolio
+> es exactamente lo que no querés."
+
+> "El bug que mejor lo resume: `_color_fijo` reparte colores **por posición en
+> una tupla**. `ORDEN_PROCEDENCIA = ('Local', 'Importado', 'Sin dato')` hace
+> que 'Sin dato' agarre `series[2]`, que es verde —el mismo verde que
+> significa *bueno* en los KPIs—. El dato faltante pintado del color del
+> éxito. No se ve en pantalla sólo porque `color_procedencia` es **código
+> muerto**: nadie lo llama. Es una trampa esperando a que alguien lo use."
+
+**A. (dirección de arte) fue el que dolió.**
+
+> "Es un dashboard de Bootstrap con una banda azul arriba. El #2a78d6 es el
+> azul de todos los dashboards del mundo; el naranja #eb6834 es el naranja de
+> alerta de todos los dashboards del mundo. No hay una sola decisión visual
+> que alguien recuerde media hora después."
+
+> "El logo es un globo con tres barritas. Es literalmente lo que sale cuando
+> pedís 'un logo de datos globales'."
+
+> "Y hay una ironía: el tema es **consumo audiovisual**, y la pieza se ve como
+> un reporte financiero. El Round 2 corrigió bien —era una herramienta y pasó
+> a ser una pieza— pero se pasó de largo hasta la neutralidad. No digo tocar
+> el rojo de Netflix, que además sería un problema legal; digo que esto podría
+> tener temperatura y no tiene ninguna."
+
+**B. (brand) puso la pregunta que nadie había hecho.**
+
+> "¿De quién es esta pieza? El navy salió del generador de CV de Alberto. El
+> sello dice 'Borrador'. El logo es genérico. Si un reclutador abre esto y
+> abre otros tres portafolios, ¿qué se lleva de éste?"
+
+> "La decisión no es qué azul. Es si esto es **un proyecto de Alberto** o **un
+> producto**. Hoy no es ninguna de las dos: es un dashboard."
+
+> "Mi recomendación, y acá discrepo con A.: que el navy del CV **se quede**. No
+> por conservador: porque en una búsqueda laboral la coherencia entre el CV, el
+> panel de vacantes y el portafolio es un activo. Lo que falta no es cambiar el
+> azul, es que el resto de la paleta deje de ser genérica alrededor de él."
+
+## La discrepancia, y cómo se resolvió
+
+A. quería sacar el naranja; C. lo quería mantener porque azul/naranja es el par
+recomendado para daltónicos. **Los dos tenían razón sobre cosas distintas.**
+
+Lo que A. objeta no es el naranja: es **ese** naranja, #eb6834, que es un
+naranja de alerta. Lo que C. defiende no es el tono: es el par. La resolución
+es escalonar: un **navy profundo** y un **ámbar cálido**, separados en
+luminosidad y no sólo en tono. Así A. consigue temperatura editorial en vez de
+alerta, y C. consigue que el par sobreviva a la deuteranopia.
+
+Medido, la resolución funciona: principal vs acento pasa de **1,62:1 a 2,69:1**
+en visión deuteranópica.
+
+---
+
+## Dirección E — "Identidad propia"
+
+1. **Un solo sistema de color.** `theme.py` deja de ser una paleta para los
+   gráficos y pasa a ser **la** paleta: Bootstrap consume sus tokens en vez de
+   tener su propio navy. Se acaban los dos azules.
+2. **La paleta pendiente del punto 6**, ahora sí, y escalonada en luminosidad:
+   navy profundo (#1F4E8C), ámbar cálido (#C27C21), grises cálidos.
+3. **Un color para la ausencia**, con nombre propio: `ausencia`. "Sin dato"
+   deja de ser el tercer tono de una tupla.
+4. **La afinidad deja el verde/rojo.** Sobre-índice en navy, sub-índice en
+   ámbar: el signo ya lo lleva la posición respecto del ×1, y ×0,84 deja de
+   parecer un error.
+5. **Un token de tipografía**, uno solo, en `theme.py`, consumido por los
+   gráficos y por Bootstrap.
+6. **Contraste AA en todo texto**: `muted` sube de 3,41 a 4,91:1.
+7. **El multilínea deja de depender del color**: etiqueta directa al final de
+   cada línea. Seis líneas distinguibles sólo por color es algo que ninguna
+   paleta accesible puede dar; con el nombre al lado, el color pasa a ayudar
+   en vez de cargar.
+8. **Un test que falla si el contraste baja de AA.** Es la única manera de que
+   esto no se vuelva a desarmar en el próximo cambio de color.
+
+**Lo que no se hace, y por qué.** No se cambia el navy de marca: B. tiene razón
+en que la coherencia con el CV vale más que la originalidad en una búsqueda
+laboral. Y no se cargan fuentes de Google: para eso hay que descargar archivos,
+que es decisión de Alberto, y además expone la IP de cada visitante a un
+tercero. Queda como pendiente explícito con la fuente auto-alojada.
