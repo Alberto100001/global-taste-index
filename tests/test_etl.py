@@ -724,25 +724,68 @@ def test_pantalla_y_archivo_comparten_las_medidas():
 # --------------------------------------------------------------------------- #
 
 def test_el_env_no_viaja_al_deploy():
-    """rsconnect NO lee .gitignore. Sin .rscignore, el .env sube con las claves.
+    """Que el .env no suba al servidor con las claves adentro.
 
-    Es el único error de esta lista que no da señal: el deploy sale bien, la
-    app anda, y las credenciales quedan en un servidor de terceros. Por eso
-    tiene test y no sólo un comentario.
+    **Este test ya fallo una vez, en silencio, y es la leccion.** La version
+    anterior comprobaba que existiera un `.rscignore` que listara `.env`.
+    Existia, listaba `.env`, el test pasaba en verde — y rsconnect 1.34.1
+    **ignoro el archivo**: subieron 24.385 archivos en vez de 29, con el
+    `.env` adentro. Las claves de TMDB y Gemini quedaron en shinyapps.io sin
+    un solo error. Se descubrio de rebote, porque el toggle "Redactar con IA"
+    aparecia en la app publicada y solo se dibuja cuando hay clave.
+
+    Se comprobaba el artefacto (que el archivo dijera lo correcto) en vez del
+    resultado (que el bundle saliera limpio). Ahora se comprueba el
+    mecanismo que de verdad funciona —los `-x` de `publicar.ps1`— y, si
+    rsconnect esta instalado, el manifiesto real.
     """
     import pathlib
 
-    rsc = pathlib.Path(".rscignore")
-    assert rsc.exists(), "falta .rscignore: el .env viajaría al servidor"
+    script = pathlib.Path("publicar.ps1")
+    assert script.exists(), "falta publicar.ps1: los -x viven ahi"
+    texto = script.read_text(encoding="utf-8")
 
-    reglas = {
-        l.strip().rstrip("/")
-        for l in rsc.read_text(encoding="utf-8").splitlines()
-        if l.strip() and not l.lstrip().startswith("#")
-    }
-    assert ".env" in reglas, ".rscignore no excluye .env"
-    # 24.324 archivos de caché que no tienen nada que hacer en el bundle.
-    assert "data/raw" in reglas, ".rscignore no excluye la caché de TMDB"
+    # Lo que de verdad excluye. `.rscignore` no alcanza en esta version.
+    for patron in ('".env"', '"data/raw"'):
+        assert patron in texto, f"publicar.ps1 ya no excluye {patron}"
+
+
+def test_el_bundle_real_sale_sin_el_env():
+    """Lo mismo, pero mirando el manifiesto que arma rsconnect de verdad.
+
+    Es el unico que habria cazado el fallo del 2026-12-17. Se saltea donde
+    rsconnect no este instalado, asi que no es el unico guardian: el de
+    arriba corre siempre.
+    """
+    import json
+    import pathlib
+    import subprocess
+
+    exe = pathlib.Path(".venv-deploy/Scripts/rsconnect.exe")
+    if not exe.exists():
+        pytest.skip("rsconnect no instalado; corre el test del script igual")
+
+    manifiesto = pathlib.Path("manifest.json")
+    if manifiesto.exists():
+        pytest.skip("ya hay un manifest.json en la raiz; no se pisa")
+
+    fuera = [".env", ".env.example", "data/raw", "data/snapshots", "tests",
+             "docs", "*.ps1", "*.pyc", "__pycache__", ".venv-deploy",
+             ".pytest_cache", "*.log"]
+    cmd = [str(exe), "write-manifest", "shiny", ".",
+           "--entrypoint", "app:app", "--overwrite"]
+    for f in fuera:
+        cmd += ["-x", f]
+    try:
+        subprocess.run(cmd, capture_output=True, timeout=180, check=True)
+        archivos = sorted(json.loads(manifiesto.read_text(encoding="utf-8"))["files"])
+    finally:
+        manifiesto.unlink(missing_ok=True)
+
+    filtrados = [a for a in archivos if ".env" in a or a.startswith("data/raw")]
+    assert not filtrados, f"el bundle real lleva archivos que no debe: {filtrados[:3]}"
+    # 29 contra 24.385: si se dispara, algun -x dejo de aplicarse.
+    assert len(archivos) < 100, f"el bundle tiene {len(archivos)} archivos"
 
 
 def test_el_etl_viene_apagado_de_fabrica():
