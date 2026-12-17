@@ -9,6 +9,15 @@
 # quedan en el historial de la terminal y no se escriben en ningun archivo.
 #
 # Se corre UNA sola vez; despues la credencial queda guardada en tu perfil.
+#
+# COMO CORRERLO. Windows bloquea los .ps1 por politica de ejecucion, asi que
+# ".\registrar-credencial.ps1" devuelve "la ejecucion de scripts esta
+# deshabilitada en este sistema". Se saltea SOLO para esta corrida con:
+#
+#   powershell -ExecutionPolicy Bypass -File "E:\Proyectos Claude\06-portafolio\global-taste-index\registrar-credencial.ps1"
+#
+# No cambia la politica del sistema: vale para ese proceso y nada mas. No
+# hace falta Set-ExecutionPolicy, que si la cambiaria de forma permanente.
 
 $ErrorActionPreference = "Stop"
 $raiz    = Split-Path -Parent $MyInvocation.MyCommand.Path
