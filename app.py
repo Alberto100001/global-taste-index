@@ -35,7 +35,7 @@ from src.modules.narrative_panel import narrativa_server, narrativa_ui
 from src.modules.presentacion import laminas_server, laminas_ui
 from src import theme
 from src.theme import (
-    CLARO, FUENTE, MARCA_NAVY, MARCA_ROJO, OSCURO, tema,
+    CLARO, FUENTE, LAMINA, MARCA_NAVY, MARCA_ROJO, OSCURO, tema,
 )
 
 logging.basicConfig(
@@ -66,7 +66,22 @@ _REGLAS_CSS = f"""
                  --gti-principal: {CLARO["principal"]};
                  --gti-acento: {CLARO["acento"]};
                  --gti-navy: {MARCA_NAVY};
-                 --gti-rojo: {CLARO["rojo"]}; }}
+                 --gti-rojo: {CLARO["rojo"]};
+                 --lam-titular: {LAMINA["titular_size"]};
+                 --lam-titular-peso: {LAMINA["titular_peso"]};
+                 --lam-titular-lh: {LAMINA["titular_interlinea"]};
+                 --lam-titular-tr: {LAMINA["titular_tracking"]};
+                 --lam-rotulo: {LAMINA["rotulo_size"]};
+                 --lam-rotulo-tr: {LAMINA["rotulo_tracking"]};
+                 --lam-pie: {LAMINA["pie_size"]};
+                 --lam-pie-lh: {LAMINA["pie_interlinea"]};
+                 --lam-puntos: {LAMINA["puntos_size"]};
+                 --lam-membrete: {LAMINA["membrete_size"]};
+                 --lam-chapa: {LAMINA["chapa_size"]};
+                 --lam-chapa-tr: {LAMINA["chapa_tracking"]};
+                 --lam-tapa-w: {LAMINA["tapa_ancho"]};
+                 --lam-tapa-h: {LAMINA["tapa_alto"]};
+                 --lam-ficha-dato: {LAMINA["ficha_dato_size"]}; }}
         :root[data-bs-theme="dark"] {{ --gti-muted: {OSCURO["muted"]};
                  --gti-principal: {OSCURO["principal"]};
                  --gti-acento: {OSCURO["acento"]};
@@ -210,7 +225,8 @@ _REGLAS_CSS += """
                     margin-left: .75rem; vertical-align: middle; }
         .sello-chapa {
           padding: .14rem .5rem; border-radius: 3px;
-          font-size: .6rem; font-weight: 800; letter-spacing: .1em;
+          font-size: var(--lam-chapa); font-weight: 800;
+          letter-spacing: var(--lam-chapa-tr);
           text-transform: uppercase; white-space: nowrap;
           color: #ffffff; background: var(--gti-rojo);
         }
@@ -358,8 +374,12 @@ _REGLAS_CSS += """
         .banda-conmutar:hover { background: rgba(255,255,255,.22);
                                 color: #fff; border-color: rgba(255,255,255,.45); }
 
+        /* El filete rojo también en pantalla. El archivo descargado lo
+         * tenía en cada lámina y la presentación en vivo no: la misma pieza
+         * no puede tener dos diseños según de dónde salga. */
         .lam-caja { display: flex; flex-direction: column;
-                    padding-top: .4rem; background: var(--bs-body-bg); }
+                    padding-top: .9rem; background: var(--bs-body-bg);
+                    border-top: 3px solid var(--gti-rojo); }
         /* A pantalla completa la caja es la pagina: sin esto queda una franja
            del alto que tenia dentro del tablero, centrada en negro. */
         .lam-caja:fullscreen { padding: 2.5rem 3.5rem; min-height: 100vh;
@@ -367,20 +387,26 @@ _REGLAS_CSS += """
         .lam-cuerpo { flex: 1 1 auto; display: flex; flex-direction: column;
                       min-height: 0; }
         .lam-texto { max-width: 68ch; }
-        .lam-rotulo { font-size: .72rem; font-weight: 700; letter-spacing: .12em;
+        .lam-rotulo { font-size: var(--lam-rotulo); font-weight: 700;
+                      letter-spacing: var(--lam-rotulo-tr);
                       text-transform: uppercase; color: var(--gti-muted);
                       margin-bottom: .5rem; }
-        .lam-titular { font-size: 2rem; font-weight: 350; line-height: 1.26;
-                       letter-spacing: -.022em; margin-bottom: .9rem; }
+        .lam-titular { font-size: var(--lam-titular);
+                       font-weight: var(--lam-titular-peso);
+                       line-height: var(--lam-titular-lh);
+                       letter-spacing: var(--lam-titular-tr);
+                       margin-bottom: .9rem; }
         .lam-caja:fullscreen .lam-titular { font-size: 2.7rem; }
         .lam-figura { flex: 0 0 auto; min-height: 0; margin-bottom: .5rem; }
         .lam-abajo { flex: 0 0 auto; }
-        .lam-pie { font-size: .95rem; line-height: 1.6; max-width: 86ch;
+        .lam-pie { font-size: var(--lam-pie); line-height: var(--lam-pie-lh);
+                   max-width: 86ch;
                    color: var(--bs-body-color); opacity: .82;
                    border-left: 3px solid var(--gti-acento);
                    padding-left: .9rem; }
         .lam-caja:fullscreen .lam-pie { font-size: 1.15rem; }
-        .lam-puntos { font-size: 1.15rem; line-height: 1.6; max-width: 80ch;
+        .lam-puntos { font-size: var(--lam-puntos); line-height: var(--lam-pie-lh);
+                      max-width: 80ch;
                       margin: 1.2rem 0 1.6rem; padding-left: 1.3rem; }
         .lam-puntos li { margin-bottom: .95rem; }
         .lam-puntos li::marker { color: var(--gti-acento); font-weight: 700; }
@@ -395,9 +421,14 @@ _REGLAS_CSS += """
         .lam-punto.es-actual { background: var(--gti-principal); }
         .lam-barra { display: flex; align-items: center; gap: .5rem;
                      padding: .9rem 0 .3rem; }
+        /* El ancho fijo es sólo para los botones de ícono. Aplicado a
+         * todos, aplastaba el de Descargar, que lleva texto: el ícono
+         * quedaba encima de la palabra y la lupa se le superponía. */
         .lam-barra .btn { border: 1px solid var(--bs-border-color);
-                          background: transparent; color: var(--bs-body-color);
-                          width: 2.2rem; }
+                          background: transparent; color: var(--bs-body-color); }
+        .lam-anterior, .lam-siguiente, .lam-pantalla { width: 2.2rem; }
+        .lam-bajar { white-space: nowrap; display: inline-flex;
+                     align-items: center; gap: .4rem; }
         .lam-barra .btn:hover { border-color: var(--gti-principal);
                                 color: var(--gti-principal); }
         .lam-pantalla { margin-left: auto; }
@@ -416,14 +447,16 @@ _REGLAS_CSS += """
         .lam-fichas { display: flex; gap: 2rem; flex-wrap: wrap;
                       margin: 0 0 1.1rem; }
         .lam-ficha { display: flex; gap: .85rem; align-items: center; }
-        .lam-tapa { width: 72px; height: 108px; object-fit: cover;
+        .lam-tapa { width: var(--lam-tapa-w); height: var(--lam-tapa-h);
+                    object-fit: cover;
                     border-radius: 4px; border: 1px solid var(--bs-border-color);
                     background: var(--bs-secondary-bg); }
         .lam-tapa-vacia { display: flex; align-items: center;
                           justify-content: center; padding: 6px;
                           font-size: .6rem; text-align: center;
                           color: var(--gti-muted); }
-        .lam-ficha-dato { font-size: 1.5rem; font-weight: 600; line-height: 1.1;
+        .lam-ficha-dato { font-size: var(--lam-ficha-dato); font-weight: 600;
+                          line-height: 1.1;
                           font-variant-numeric: tabular-nums; }
         .lam-ficha-titulo { font-size: .9rem; font-weight: 600; }
         .lam-ficha-etiqueta { font-size: .75rem; color: var(--gti-muted); }
@@ -434,7 +467,7 @@ _REGLAS_CSS += """
         .lam-membrete { display: flex; align-items: center; gap: .7rem;
                         margin-top: 1.4rem; padding-top: .65rem;
                         border-top: 1px solid var(--bs-border-color);
-                        font-size: .7rem; color: var(--gti-muted); }
+                        font-size: var(--lam-membrete); color: var(--gti-muted); }
         .lam-firma { font-weight: 600; color: var(--bs-body-color); }
         .lam-periodo { margin-left: auto; font-variant-numeric: tabular-nums; }
         .lam-barra-der { margin-left: auto; display: flex; gap: .5rem; }

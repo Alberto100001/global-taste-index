@@ -302,7 +302,10 @@ def test_ningun_texto_quedo_sin_traducir():
     from src.i18n import TEXTOS
 
     permitidas = {"draft", "cat_films", "eje_titulo", "eje_pais", "eje_semana",
-                  "eje_genero", "proc_local"}
+                  "eje_genero", "proc_local",
+                  # "<{valor}": el signo menor-que es el mismo en los dos
+                  # idiomas. Es la excepción, y por eso se escribe acá.
+                  "menor_que"}
     iguales = {
         k for k, v in TEXTOS["es"].items()
         if TEXTOS["en"].get(k) == v and k not in permitidas
@@ -622,3 +625,95 @@ def test_cada_lamina_existe_en_los_dos_idiomas(clave):
         return {c[1] for c in string.Formatter().parse(s) if c[1]}
 
     assert huecos(TEXTOS["es"][clave]) == huecos(TEXTOS["en"][clave]), clave
+
+
+def test_la_lamina_que_explica_declara_su_alcance():
+    """Dos láminas seguidas daban el índice de Japón como 0,916 y 0,866.
+
+    Las dos eran ciertas —una semana en películas contra 52 semanas y ambas
+    categorías— y las dos decían "el índice", a una tecla de distancia. Es la
+    tercera vez que aparece esta clase de defecto en la presentación (ya
+    había pasado con 90 contra 64 en la lámina del líder): una lámina que
+    calcula sobre un recorte distinto del resto y no lo dice.
+
+    El texto de alcance es lo único que lo evita, así que tiene que existir y
+    tiene que nombrar el número del panel.
+    """
+    from src.i18n import TEXTOS
+
+    for idioma in ("es", "en"):
+        texto = TEXTOS[idioma].get("lam_expl_alcance")
+        assert texto, f"falta lam_expl_alcance en {idioma}"
+        # Sin estos huecos, la lámina no podría nombrar el otro número y
+        # volvería a ser una contradicción silenciosa.
+        for hueco in ("{panel}", "{pais}", "{semanas}"):
+            assert hueco in texto, f"{idioma}: falta {hueco} en lam_expl_alcance"
+
+
+def test_el_indice_del_panel_se_lee_del_ranking_compartido():
+    """Las láminas 02 y 03 miran el MISMO ranking, no uno cada una."""
+    from src.modules.presentacion import _indice_panel
+
+    gusto = pd.DataFrame({
+        "pais": ["Japan", "Serbia"],
+        "indice_local": [0.866, 0.396],
+        "semanas": [52, 52],
+    })
+    assert _indice_panel(gusto, "Japan") == pytest.approx(0.866)
+    assert _indice_panel(gusto, "Serbia") == pytest.approx(0.396)
+    # Un país que no está, y una tabla vacía, no pueden reventar la lámina.
+    assert _indice_panel(gusto, "Narnia") is None
+    assert _indice_panel(pd.DataFrame(), "Japan") is None
+
+
+@pytest.mark.parametrize("valor,dec,esperado", [
+    (0.23, 0, "<1%"),      # un título de 439: existe, no es cero
+    (0.0, 0, "0%"),        # cero de verdad sí se dice cero
+    (65.0, 0, "65%"),
+    (3.03, 0, "3%"),
+    (0.04, 1, "<0,1%"),
+    (None, 0, "—"),
+])
+def test_un_porcentaje_distinto_de_cero_nunca_imprime_cero(valor, dec, esperado):
+    """La curva de Argentina decía "0% llegan a la 12" con un título vivo.
+
+    0,23% redondeado a cero decimales da 0, y "0%" es una afirmación falsa:
+    dice que no llegó ninguno cuando llegó uno. Peor que un número feo —
+    quien se acuerde de ese título concluye que el dato está mal.
+    """
+    from src.modules.presentacion import _pct
+
+    assert _pct(valor, "es", dec) == esperado
+
+
+def test_pantalla_y_archivo_comparten_las_medidas():
+    """La misma lámina no puede verse distinta según de dónde salga.
+
+    La presentación se dibuja dos veces —en pantalla con las clases `.lam-*`
+    dentro de Bootstrap, y en el archivo descargado con su hoja propia— y los
+    selectores no se pueden compartir porque son dos DOM distintos. Las
+    medidas sí, y ya habían derivado: al subir la chapa de borrador a 11 px se
+    arregló la de pantalla y la del archivo quedó en 9,3.
+
+    Este test exige que ninguno de los dos lados escriba una medida a mano.
+    """
+    import pathlib
+
+    from src import theme
+
+    app = pathlib.Path("app.py").read_text(encoding="utf-8")
+    export = pathlib.Path("src/modules/presentacion.py").read_text(encoding="utf-8")
+
+    # Todos los tokens se usan de los dos lados.
+    for clave in theme.LAMINA:
+        assert f'LAMINA["{clave}"]' in app, f"app.py no usa el token {clave}"
+        assert f'L["{clave}"]' in export, f"el exportador no usa el token {clave}"
+
+    # La hoja del exportador tiene que interpolar: si alguien reemplaza una
+    # interpolación por un literal, el token deja de aparecer y el bucle de
+    # arriba lo caza. (Una búsqueda del VALOR escrito a mano no sirve: ".2rem"
+    # aparece dentro de "1.2rem" y da falsos positivos.)
+    hoja = export.split('estilo = f"""')[1].split('"""')[0]
+    assert hoja.count("{L[") >= len(theme.LAMINA), (
+        "la hoja del exportador tiene menos interpolaciones que tokens"
+    )

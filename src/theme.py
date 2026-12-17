@@ -139,6 +139,39 @@ MARCA_ROJO = "#E50914"
 AUTOR = "Alberto Franco Prusza"
 
 
+
+# ---------------------------------------------------------------------- #
+# Las medidas de una lámina
+#
+# La presentación se dibuja DOS veces: en pantalla, con las clases `.lam-*`
+# dentro de Bootstrap, y en el archivo descargado, con su propia hoja
+# autocontenida. Son dos DOM distintos y no pueden compartir selectores.
+#
+# Lo que sí tienen que compartir son las MEDIDAS, o la misma pieza se ve
+# distinta según de dónde salga. Ya pasó: al subir la chapa de borrador a
+# 11 px se arregló la de pantalla y la del archivo quedó en 9,3.
+#
+# Acá están los números que los dos lados leen. Cambiar uno cambia las dos
+# piezas; es la única forma de que no deriven.
+# ---------------------------------------------------------------------- #
+LAMINA = {
+    "titular_size": "2rem",
+    "titular_peso": "350",
+    "titular_interlinea": "1.26",
+    "titular_tracking": "-.022em",
+    "rotulo_size": ".72rem",
+    "rotulo_tracking": ".12em",
+    "pie_size": ".95rem",
+    "pie_interlinea": "1.6",
+    "puntos_size": "1.12rem",
+    "membrete_size": ".7rem",
+    "chapa_size": ".69rem",      # 11 px: en mayúsculas con tracking, .6rem
+    "chapa_tracking": ".09em",   # (9,6 px) queda abajo del piso legible
+    "tapa_ancho": "72px",
+    "tapa_alto": "108px",
+    "ficha_dato_size": "1.5rem",
+}
+
 ORDEN_CATEGORIA = ("Films", "TV")
 
 

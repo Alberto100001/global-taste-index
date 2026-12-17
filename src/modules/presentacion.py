@@ -173,7 +173,18 @@ def laminas_ui():
 
 
 def _pct(valor, lang: str, dec: int = 0) -> str:
-    return metrics.fmt_pct(valor, dec, lang) if valor is not None else "—"
+    """Porcentaje, con un piso: **algo distinto de cero nunca imprime 0%**.
+
+    La curva de Argentina tuvo UN título en la semana 12 —0,23%— y la lámina
+    decía "0% llegan a la 12". Es falso, y es peor que un número feo: un
+    gerente de programación que se acuerda de ese título lee el 0% y concluye
+    que el dato está mal. Debajo del redondeo se dice "<1%".
+    """
+    if valor is None:
+        return "—"
+    if valor > 0 and round(float(valor), dec) == 0:
+        return t("menor_que", lang, valor=metrics.fmt_pct(10 ** -dec, dec, lang))
+    return metrics.fmt_pct(valor, dec, lang)
 
 
 def _veces(valor, lang: str) -> str:
@@ -263,7 +274,28 @@ def laminas_server(
 
     @reactive.calc
     def curva_df() -> pd.DataFrame:
+        """La curva del mercado elegido, no la del mundo.
+
+        Dos mesas del Round 6 encontraron, por separado, que ésta era la
+        única lámina de un deck armado alrededor de "mi mercado" que
+        ignoraba el selector. Y al filtrarla aparece un hallazgo que la
+        global tapaba: Argentina retiene 65% a la semana 2 contra 71% global.
+        """
+        propio = base()[base()["pais"] == mercado()]
+        return metrics.curva_de_vida(propio if not propio.empty else ranking_filtrado())
+
+    @reactive.calc
+    def curva_global_df() -> pd.DataFrame:
         return metrics.curva_de_vida(ranking_filtrado())
+
+    @reactive.calc
+    def gusto_df() -> pd.DataFrame:
+        """El ranking de gusto propio: lo usan la lámina 02 y la 03.
+
+        Una sola vez y compartido, para que las dos láminas no puedan estar
+        mirando rankings distintos.
+        """
+        return metrics.ranking_paises_por_gusto(base())
 
     @reactive.calc
     def pais_mas_propio() -> str:
@@ -273,7 +305,7 @@ def laminas_server(
         el concepto, y se enseña con el caso extremo. Con Argentina en 0,46
         el gráfico no muestra nada obvio; con Japón en 0,92, sí.
         """
-        ranking = metrics.ranking_paises_por_gusto(base())
+        ranking = gusto_df()
         if ranking.empty:
             return mercado()
         return str(ranking.iloc[0]["pais"])
@@ -292,7 +324,8 @@ def laminas_server(
         return dict(
             lg=lang(), paleta=tk(), h=hechos(), base=base(), foco=mercado(),
             sem=semanas_filtro(), af=afinidad_df(), gem=gemelos_df(),
-            curva=curva_df(), desglose=desglose_df(),
+            curva=curva_df(), curva_global=curva_global_df(),
+            desglose=desglose_df(), gusto=gusto_df(),
             pais_expl=pais_mas_propio(), tapas=tapas(),
         )
 
@@ -429,6 +462,14 @@ def _ficha_ui(f: Ficha):
 # Función libre y no un método del servidor: la usan el render reactivo y la
 # exportación. Un solo lugar donde se decide qué dice cada lámina.
 # ---------------------------------------------------------------------- #
+def _indice_panel(gusto: pd.DataFrame, pais: str) -> float | None:
+    """El índice agregado de un país, el que muestra el resto del deck."""
+    if gusto.empty or "indice_local" not in gusto.columns:
+        return None
+    fila = gusto[gusto["pais"] == pais]
+    return float(fila["indice_local"].iloc[0]) if len(fila) else None
+
+
 def _numerar(i: int, texto: str) -> str:
     """El número del rótulo sale del índice, no del texto.
 
@@ -443,7 +484,8 @@ def _numerar(i: int, texto: str) -> str:
 
 
 def _construir(
-    i, lg, paleta, h, base, foco, sem, af, gem, curva, desglose, pais_expl, tapas,
+    i, lg, paleta, h, base, foco, sem, af, gem, curva, curva_global, desglose,
+    gusto, pais_expl, tapas,
 ) -> Lamina:
     pais = pais_label(foco, lg)
 
@@ -460,9 +502,22 @@ def _construir(
             if sem else "—"
         )
         lider = h.get("lider") or {}
+        # Una pared de tapas. El directorio y el director de arte
+        # coincidieron sin haberse oído: era la única lámina sin un solo
+        # dato, y la primera que se ve.
+        ultima = base[base["semana"] == base["semana"].max()]
+        top = (
+            ultima.groupby("titulo", observed=True)["pais"].nunique()
+            .sort_values(ascending=False).head(6)
+        )
+        portada = [
+            Ficha(tapas.get(str(tt)), str(tt), "", "")
+            for tt in top.index if tapas.get(str(tt))
+        ]
         return Lamina(
             rotulo=t("app_subtitulo", lg),
             titular=t("app_titulo", lg),
+            fichas=portada,
             pie=t(
                 "lam_0_pie", lg,
                 periodo=periodo,
@@ -510,10 +565,30 @@ def _construir(
         return Lamina(
             rotulo=_numerar(i, t("lam_expl_rotulo", lg)),
             titular=t("lam_expl_titular", lg, n=locales, pais=pais_e),
-            pie=t("lam_expl_pie", lg,
-                  prom=_pct(prom * 100, lg),
-                  indice=metrics._miles(1 - prom, 3, lg)),
-            figura=charts.explicacion_indice(desglose, paleta, lg, pais_e),
+            # Un decimal, no cero. Con "100% - 8% = 0,916" la resta no cierra
+            # a la vista y toda la lámina pierde autoridad: lo primero que
+            # hace un gerente con una cuenta en pantalla es rehacerla.
+            # **El número de esta lámina NO es el de la siguiente**, y eso
+            # hay que decirlo acá o el deck se contradice solo: 0,916 (una
+            # semana, películas) contra 0,866 (52 semanas, ambas categorías),
+            # las dos llamadas "el índice", a una tecla de distancia. Es el
+            # mismo error que ya había pasado en la lámina 01 con 90 contra
+            # 64, y vuelve a aparecer cada vez que una lámina calcula sobre
+            # un recorte distinto del resto.
+            pie=(
+                t("lam_expl_pie", lg,
+                  prom=_pct(prom * 100, lg, 1),
+                  indice=metrics._miles(1 - prom, 3, lg))
+                + t("lam_expl_alcance", lg,
+                    semanas=metrics.fmt_entero(len(sem), lg), pais=pais_e,
+                    panel=metrics._miles(_indice_panel(gusto, pais_expl), 3, lg))
+            ),
+            figura=charts.explicacion_indice(
+                desglose, paleta, lg, pais_e,
+                total_paises=int(
+                    base[base["semana"] == base["semana"].max()]["pais"].nunique()
+                ),
+            ),
         )
 
     if i == 3:
@@ -530,8 +605,7 @@ def _construir(
             ),
             pie=t("lam_2_pie", lg),
             figura=charts.ranking_gusto(
-                _extremos(metrics.ranking_paises_por_gusto(base), foco),
-                paleta, lg, destacados={foco},
+                _extremos(gusto, foco), paleta, lg, destacados={foco},
             ),
         )
 
@@ -579,15 +653,19 @@ def _construir(
     if i == 6:
         s2 = float(curva.iloc[1]["supervivencia"]) if len(curva) > 1 else None
         fin = curva.iloc[-1] if len(curva) else None
+        g_s2 = (
+            float(curva_global.iloc[1]["supervivencia"])
+            if len(curva_global) > 1 else None
+        )
         return Lamina(
             rotulo=_numerar(i, t("lam_5_rotulo", lg)),
             titular=(
-                t("lam_5_titular", lg, s2=_pct(s2, lg),
+                t("lam_5_titular", lg, pais=pais, s2=_pct(s2, lg),
                   s_fin=_pct(float(fin["supervivencia"]), lg),
                   n_fin=int(fin["semana_de_vida"]))
                 if fin is not None else t("lam_sin_datos", lg)
             ),
-            pie=t("lam_5_pie", lg),
+            pie=t("lam_5_pie", lg, pais=pais, global_s2=_pct(g_s2, lg)),
             figura=charts.curva_de_vida(curva, paleta, lg),
         )
 
@@ -610,7 +688,10 @@ def _construir(
             t("lam_6_p2", lg, pais=pais, gemelo=cerca),
             t("lam_6_p3", lg, s2=s2),
         ],
-        pie=t("lam_6_pie", lg, cobertura=_pct(h.get("cobertura"), lg, 1)),
+        pie=(
+            t("lam_6_pie", lg, cobertura=_pct(h.get("cobertura"), lg, 1))
+            + " " + t("lam_6_limite", lg)
+        ),
     )
 
 
@@ -677,6 +758,11 @@ def _exportar_html(laminas, lg, paleta, sem) -> str:
         partes.append(f'<div class="folio">{n} / {len(laminas)}</div>')
         cuerpo.append(f'<section class="lamina">{"".join(partes)}</section>')
 
+    # Las MEDIDAS salen de `theme.LAMINA`, el mismo diccionario que alimenta
+    # las variables CSS de la app. Los selectores no se pueden compartir —son
+    # dos DOM distintos, uno con Bootstrap y otro no— pero los números sí, y
+    # son los que hacen que la pieza se vea igual salga de donde salga.
+    L = theme.LAMINA
     estilo = f"""
       :root {{ --ink:{paleta['ink']}; --ink2:{paleta['ink2']};
                --muted:{paleta['muted']}; --rojo:{paleta['rojo']};
@@ -688,38 +774,46 @@ def _exportar_html(laminas, lg, paleta, sem) -> str:
                  margin:22px auto; padding:38px 46px 26px;
                  border-top:4px solid var(--rojo);
                  box-shadow:0 1px 4px rgba(0,0,0,.10); position:relative; }}
-      .rotulo {{ font-size:.72rem; font-weight:700; letter-spacing:.12em;
+      .rotulo {{ font-size:{L["rotulo_size"]}; font-weight:700;
+                 letter-spacing:{L["rotulo_tracking"]};
                  text-transform:uppercase; color:var(--muted);
                  margin-bottom:.5rem; }}
-      h2 {{ font-size:2rem; font-weight:350; line-height:1.26;
-            letter-spacing:-.022em; margin:0 0 1rem; max-width:34ch; }}
+      h2 {{ font-size:{L["titular_size"]}; font-weight:{L["titular_peso"]};
+            line-height:{L["titular_interlinea"]};
+            letter-spacing:{L["titular_tracking"]}; margin:0 0 1rem;
+            max-width:34ch; }}
       .fichas {{ display:flex; gap:1.5rem; margin:0 0 1.2rem; flex-wrap:wrap; }}
       .ficha {{ display:flex; gap:.8rem; align-items:center; }}
-      .ficha img, .sin-tapa {{ width:74px; height:111px; object-fit:cover;
+      .ficha img, .sin-tapa {{ width:{L["tapa_ancho"]}; height:{L["tapa_alto"]};
+                               object-fit:cover;
                                border-radius:4px; border:1px solid var(--borde); }}
       .sin-tapa {{ display:flex; align-items:center; justify-content:center;
                    padding:6px; font-size:.62rem; text-align:center;
                    color:var(--muted); }}
-      .dato {{ font-size:1.5rem; font-weight:600; line-height:1.1; }}
+      .dato {{ font-size:{L["ficha_dato_size"]}; font-weight:600;
+               line-height:1.1; }}
       .tt {{ font-size:.9rem; font-weight:600; }}
       .et {{ font-size:.75rem; color:var(--muted); }}
-      .puntos {{ font-size:1.1rem; line-height:1.6; max-width:80ch;
+      .puntos {{ font-size:{L["puntos_size"]};
+                 line-height:{L["pie_interlinea"]}; max-width:80ch;
                  margin:1.1rem 0 1.4rem; padding-left:1.3rem; }}
       .puntos li {{ margin-bottom:.9rem; }}
       .puntos li::marker {{ color:var(--acento); font-weight:700; }}
-      .nota {{ font-size:.95rem; line-height:1.6; max-width:86ch;
+      .nota {{ font-size:{L["pie_size"]}; line-height:{L["pie_interlinea"]};
+               max-width:86ch;
                border-left:3px solid var(--acento); padding-left:.9rem;
                color:var(--ink2); }}
       .pie {{ display:flex; align-items:center; gap:.7rem; margin-top:1.6rem;
               padding-top:.7rem; border-top:1px solid var(--borde);
-              font-size:.7rem; color:var(--muted); }}
-      .chapa {{ background:var(--rojo); color:#fff; padding:.12rem .45rem;
-                border-radius:3px; font-weight:800; letter-spacing:.1em;
-                font-size:.58rem; text-transform:uppercase; }}
+              font-size:{L["membrete_size"]}; color:var(--muted); }}
+      .chapa {{ background:var(--rojo); color:#fff; padding:.14rem .5rem;
+                border-radius:3px; font-weight:800;
+                letter-spacing:{L["chapa_tracking"]};
+                font-size:{L["chapa_size"]}; text-transform:uppercase; }}
       .firma {{ font-weight:600; color:var(--ink2); }}
       .periodo {{ margin-left:auto; }}
       .folio {{ position:absolute; top:38px; right:46px;
-                font-size:.72rem; color:var(--muted);
+                font-size:{L["rotulo_size"]}; color:var(--muted);
                 font-variant-numeric:tabular-nums; }}
       /* Una lámina por hoja al imprimir a PDF, que es como esto llega a ser
          un deck de verdad. */

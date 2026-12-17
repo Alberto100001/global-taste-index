@@ -616,3 +616,168 @@ rechazar. Si no falla con el bug viejo, no sirve.
 
 Sin cambios: la implicancia debajo de cada viñeta y el índice con su rango
 (Round 1); la ficha de mercado y la descarga en CSV (Round 3).
+
+---
+
+# Round 6 — Los dieciocho, sobre la presentación
+
+Alberto pidió volver a convocar **a los roles de todos los rounds anteriores**,
+esta vez para ver la presentación y capturar preguntas y mejoras. Son las
+mismas dieciocho personas de los rounds 1 a 5, en sus cinco mesas.
+
+Se les pasaron las ocho láminas en pantalla compartida, sin explicación previa,
+y después se les dio el archivo descargado para que lo abrieran solos — que es
+como va a llegarles de verdad.
+
+## Lo que ya estaba roto antes de que entraran
+
+Dos cosas aparecieron en la verificación en el navegador, antes del panel. Se
+dicen acá porque el panel las habría encontrado y porque la segunda es la
+tercera repetición de un mismo error.
+
+**La cuenta no cerraba a la vista.** La lámina 02 decía `100% − 8% = 0,916`.
+Es cierto —el promedio es 8,4%— pero a la precisión mostrada la resta da 92,
+no 91,6. Lo primero que hace un gerente con una cuenta en pantalla es
+rehacerla, y si no le da, deja de creerle a la lámina entera. Ahora dice 8,4%.
+
+**Dos láminas seguidas daban dos índices distintos para Japón.** La 02,
+`0,916`; la 03, `0,866`. Las dos ciertas: la primera es una semana y sólo
+películas —un Top 10 *es* una lista semanal—, la segunda promedia 52 semanas y
+las dos categorías. Las dos decían "el índice". A una tecla de distancia.
+
+Es **la tercera vez** que aparece esta clase de defecto: ya había pasado con
+90 contra 64 en la lámina del líder. El patrón: una lámina que calcula sobre un
+recorte distinto del resto y no lo dice. Ahora la 02 declara su alcance y
+nombra el número de la 03, con lo que la contradicción pasa a ser la
+explicación de por qué un índice semanal y uno anual no son el mismo número.
+
+---
+
+## Mesa 1 — Comité de inversión (Round 1)
+
+**El miembro del directorio miró la lámina 1 y preguntó para qué está.**
+"Tengo quince minutos y vos gastaste una de ocho láminas en una portada. No
+tiene un número. Si me levanto después de la tercera, me llevo dos láminas
+útiles de tres." Es cierto: la portada es la única lámina sin un solo dato.
+
+**El CFO buscó plata y no la encontró.** "Me decís que Japón necesita catálogo
+propio. ¿Cuánto cuesta ese catálogo? ¿Cuánto rinde?" No está, y no puede
+estar: el Top 10 de Netflix no tiene ni ingresos ni costos. Lo que pidió es
+razonable y la respuesta honesta es que este dato no lo contesta — pero eso
+hay que decirlo en la lámina de cierre, no dejar que lo descubra él.
+
+**El Director de Estrategia encontró la lámina huérfana.** "Toda la
+presentación está armada alrededor de *mi mercado*. La curva de vida es la
+única que no mira mi mercado: es global." Verificado —
+`curva_de_vida(ranking_filtrado())` no filtra por país— y es la única lámina
+del deck que ignora el selector.
+
+## Mesa 2 — Mesa comercial (Round 2)
+
+**El CRO aceptó la reversión y planteó otra.** Sobre su nombre en el membrete:
+"Me equivoqué de contexto. En un portafolio la firma va." Pero: "La palabra
+**BORRADOR** no dice lo que ustedes creen. A un cliente le dice 'muestra'. A
+un reclutador le dice **'no está terminado'**. Es la primera palabra en rojo
+de la pieza y es la única que juega en contra." Decisión de Alberto.
+
+**La Directora de Marketing encontró que la pieza se ve distinta según de
+dónde salga.** "En pantalla, cada lámina no tiene el filete rojo. En el archivo
+que bajé, todas lo tienen." Verificado: `border-top` rojo está en `.banda` y en
+cada `.lamina` del export, pero no en la presentación en pantalla. Son dos
+piezas con la misma firma y distinto diseño.
+
+**El Key Account Manager, que es el que la comparte, miró los filtros.** "Mi
+cliente ve un desplegable que dice *Mi mercado: Argentina* mientras le hablo.
+O eso es una demostración de que el dato es vivo, y entonces lo uso a
+propósito, o es el panel de control del que maneja y no va."
+
+## Mesa 3 — Operación regional (Round 3)
+
+**El Country Manager preguntó por qué la lámina que le enseña el índice no es
+de su país.** "Me explican con Japón. Yo trabajo en México." La respuesta es
+pedagógica —con México en 0,46 el gráfico no muestra nada obvio, con Japón en
+0,92 se entiende de un vistazo— pero es una decisión, no una obviedad, y el
+pie debería decirla.
+
+**El Gerente de Programación repitió, sin saberlo, lo del Director de
+Estrategia:** la curva de vida no es de su mercado. Dos mesas distintas
+encontraron lo mismo.
+
+**La Head of Insights buscó el cambio y no lo encontró.** "Todas las láminas
+son una foto del filtro actual. Ninguna me dice *contra qué venía*. El tablero
+tiene comparación con el período anterior; la presentación la perdió."
+
+## Mesa 4 — La mesa de la industria (Round 4)
+
+**V. (Audience Insights) volvió a ser la más dura y volvió a tener razón.**
+"La lámina 02 me muestra nueve barras que dicen 1%. Un 1% de 93 países es **un
+país**. Decir '1%' es más débil que la verdad: esos títulos no están en ningún
+otro lado, están sólo en Japón." Verificado: ocho de los diez títulos tienen
+alcance de exactamente **un país**, y ese país es Japón.
+
+**R. (Adquisiciones) y F. (Distribución) aprobaron la 05 sin cambios.** Es la
+lámina que les sirve y la encontraron completa.
+
+**M. (Contenido Original) pidió algo que no está:** si el contenido local dura
+más en el Top 10 que el importado. Fuera del alcance de esta presentación,
+pero es la pregunta natural después de la lámina 06.
+
+**S. (Programación)** confirmó que el eje de la curva —edad del título, no
+calendario— es el correcto. Era su objeción del Round 4 y quedó saldada.
+
+**D. (Ventas publicitarias) sigue sin encontrarle uso, y queda registrado.**
+Cinco rounds, la misma disidencia. Un dato de puestos sin volumen no sirve
+para vender inventario, y ninguna lámina lo va a cambiar.
+
+## Mesa 5 — La mesa de diseño (Round 5)
+
+**P. (design system) encontró el problema estructural.** "Hay dos hojas de
+estilo para la misma pieza: la de la app y la que escribe el exportador. Las
+mismas reglas, escritas dos veces." Verificado: `font-weight: 350`,
+`letter-spacing: -.022em` y el tratamiento de las viñetas están duplicados.
+"Van a divergir. No es una pregunta de si, es de cuándo."
+
+**C. (accesibilidad) midió la chapa.** `.sello-chapa` está en `0,6rem` —
+**9,6 px** — en mayúsculas y con `letter-spacing`. El blanco sobre el rojo da
+4,79:1 y pasa, pero el tamaño está por debajo del piso que ella pondría. "El
+contraste lo arreglaron. El cuerpo no."
+
+**A. (dirección de arte) coincidió con el directorio sin haberlo oído:** la
+portada está vacía. "Es la única lámina donde podías poner una pared de tapas
+y decidiste poner un subtítulo."
+
+**B. (brand) puso la pregunta incómoda.** "La pieza está firmada por Alberto y
+pintada con el rojo de Netflix. ¿El rojo dice *esto es sobre Netflix* o dice
+*esto es de Netflix*? Con el logo sería lo segundo y por eso está bien que no
+esté. Con el rojo solo, y la fuente acreditada en cada lámina, es lo primero.
+Pero está al borde, y conviene que sea una decisión y no una casualidad."
+
+---
+
+## Lo que se acordó
+
+| | Qué | Por qué |
+|---|---|---|
+| 1 | La curva de vida mira el mercado elegido | Dos mesas, por separado, encontraron la misma lámina huérfana |
+| 2 | Las barras de la 02 dicen países, no porcentajes | "Sólo Japón" es la verdad y es más fuerte que "1%" |
+| 3 | Una sola hoja de estilo para pantalla y archivo | Dos copias de lo mismo divergen; es cuestión de tiempo |
+| 4 | El filete rojo también en pantalla | La misma pieza no puede tener dos diseños |
+| 5 | La chapa sube a 11 px | 9,6 px en mayúsculas con tracking es muy chico |
+| 6 | La portada lleva tapas | Es la única lámina sin un dato y la primera que se ve |
+| 7 | El cierre dice qué NO contesta este dato | El CFO lo va a preguntar igual; mejor adelantarse |
+
+## Lo que queda como decisión de Alberto
+
+- **La palabra "BORRADOR".** A un reclutador le dice "no está terminado".
+  Alternativas: `MUESTRA`, `DEMO`, `PIEZA DE PORTAFOLIO`, o sacarla.
+- **Los filtros visibles mientras se presenta.** Demostración de dato vivo o
+  panel de control a la vista; depende de a quién se le muestre.
+
+## Lo que no se hizo
+
+- **Comparación con el período anterior** (Head of Insights). Es una lámina
+  más y una métrica más; entra en el próximo corte, no en éste.
+- **Duración del contenido local contra el importado** (M.). Es una pregunta
+  nueva, no una mejora de una lámina existente.
+- **Una lámina de dinero** (CFO). No se puede con este dato, y por eso el
+  cierre ahora lo dice en vez de dejar el hueco.

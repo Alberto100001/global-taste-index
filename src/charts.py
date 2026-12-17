@@ -657,8 +657,23 @@ def curva_de_vida(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
     return fig
 
 
+def _etiquetas_paises(pct, total: int, pais: str, lang: str) -> list[str]:
+    """Cuántos países, en palabras. Un solo país se nombra."""
+    if not total:
+        return [f"{v:.0f}%" for v in pct]
+    salida = []
+    for v in pct:
+        n = int(round(v / 100 * total))
+        if n <= 1:
+            salida.append(t("expl_solo", lang, pais=pais))
+        else:
+            salida.append(t("expl_n_paises", lang, n=n))
+    return salida
+
+
 def explicacion_indice(
-    desglose: pd.DataFrame, tk: dict, lang: str = "es", pais: str = ""
+    desglose: pd.DataFrame, tk: dict, lang: str = "es", pais: str = "",
+    total_paises: int = 0,
 ) -> go.Figure:
     """El índice de gusto local, dibujado como la cuenta que es.
 
@@ -697,7 +712,11 @@ def explicacion_indice(
         y=etiquetas,
         orientation="h",
         marker=dict(color=colores),
-        text=[f"{v:.0f}%" if v >= 1 else "<1%" for v in pct],
+        # **Países, no porcentajes.** "1%" de 93 países es UN país, y decirlo
+        # como porcentaje es más débil que la verdad: ese título no está en
+        # ningún otro lado. Y si está en uno solo, ese uno es este país, por
+        # construcción — está en su Top 10.
+        text=_etiquetas_paises(pct, total_paises, pais, lang),
         textposition="outside",
         outsidetextfont=dict(color=tk["ink2"], size=11),
         hovertemplate="<b>%{y}</b><br>%{x:.1f}%<extra></extra>",
@@ -708,12 +727,16 @@ def explicacion_indice(
     )
     fig.add_annotation(
         x=promedio, y=1.04, xref="x", yref="paper",
-        text=t("expl_promedio", lang, pct=f"{promedio:.0f}"),
+        text=t("expl_promedio", lang, pct=f"{promedio:.1f}"),
         showarrow=False, xanchor="left", yanchor="bottom",
         font=dict(color=tk["ink2"], size=11),
     )
+    # El rango llega a 126 para que entre la etiqueta "sólo Corea del Sur" al
+    # final de la barra, pero las MARCAS se cortan en 100: un porcentaje de
+    # países arriba de 100 no existe, y el eje lo estaba dibujando.
     fig.update_xaxes(
-        title_text=t("expl_eje", lang), range=[0, 112],
+        title_text=t("expl_eje", lang), range=[0, 126],
+        tickmode="array", tickvals=[0, 20, 40, 60, 80, 100],
         ticksuffix="%", showgrid=True,
     )
     fig.update_yaxes(title_text="", showgrid=False, automargin=True)
