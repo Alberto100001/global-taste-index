@@ -850,3 +850,58 @@ def test_los_datos_entran_livianos_en_memoria():
     antes = crudo.memory_usage(deep=True).sum()
     despues = liviano.memory_usage(deep=True).sum()
     assert despues < antes / 2, f"esperaba la mitad o menos: {antes} -> {despues}"
+
+
+# --------------------------------------------------------------------------- #
+# La portada
+# --------------------------------------------------------------------------- #
+
+def test_las_puertas_de_la_portada_no_se_rompen_en_silencio():
+    """Dos trampas de los módulos de Shiny, las dos sin mensaje de error.
+
+    1. `ui.tags.button(id="ir_tablero")` dentro de un `@module.ui` NO resuelve
+       el id contra el namespace: sale "ir_tablero" en vez de
+       "inicio-ir_tablero" y el servidor no lo escucha nunca.
+    2. `ui.update_navs("vista")` llamado DENTRO del módulo toma el namespace
+       de esa sesión y busca un navset "inicio-vista" que no existe.
+
+    Las dos veces el botón se dibuja bien, se puede clickear, y no pasa nada.
+    Por eso el módulo sólo **anuncia** su destino y el padre navega.
+    """
+    import pathlib
+
+    fuente = pathlib.Path("src/modules/inicio.py").read_text(encoding="utf-8")
+
+    assert "ui.input_action_button(" in fuente, (
+        "las puertas tienen que usar input_action_button para quedar "
+        "namespaceadas"
+    )
+    assert "ui.tags.button(" not in fuente, (
+        "un tags.button crudo en un module.ui sale sin namespace"
+    )
+    # Con el paréntesis: la llamada, no la docstring que explica por qué no
+    # se usa. Sin él, el test se tropieza con su propia documentación.
+    assert "ui.update_navs(" not in fuente, (
+        "update_navs dentro del módulo busca un navset namespaceado"
+    )
+    assert "destino.set(" in fuente, "el módulo tiene que anunciar su destino"
+
+
+def test_la_portada_es_la_vista_que_se_abre():
+    """Quien abre el link tiene que caer en la portada, no en el tablero.
+
+    Es la razón de ser de la portada: hasta ahora se entraba a una grilla de
+    gráficos y un número llamado "gusto propio promedio" sin nada que
+    explicara qué era.
+    """
+    import pathlib
+
+    app_py = pathlib.Path("app.py").read_text(encoding="utf-8")
+
+    # El panel de la portada va primero en el navset.
+    i_inicio = app_py.find('value="inicio"')
+    i_tablero = app_py.find('value="tablero"')
+    assert 0 < i_inicio < i_tablero, "la portada no es el primer panel"
+
+    # Y el estado arranca ahí.
+    assert 'vista = reactive.value("inicio")' in app_py

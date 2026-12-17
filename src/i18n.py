@@ -59,6 +59,38 @@ TEXTOS: dict[str, dict[str, str]] = {
         "lam_expl_alcance": " Ojo con el alcance: esto es <b>una semana y sólo películas</b>, porque un Top 10 es una lista semanal. El índice que usa el resto de la presentación promedia las {semanas} semanas y las dos categorías, y para {pais} da <b>{panel}</b>.",
         "lam_6_limite": "<b>Y lo que este dato no contesta.</b> No hay plata acá: el Top 10 no publica ingresos ni costos, así que \"necesita catálogo propio\" es una dirección, no un presupuesto. Cuánto cuesta ese catálogo y cuánto rinde son preguntas para los números de la casa, no para esta fuente.",
         "portada_tapas": "lo más visto de la semana",
+        # --- La portada ------------------------------------------------
+        "volver_inicio": "Volver a la portada",
+        "inicio_sin_datos": "Todavía no hay datos procesados.",
+        "inicio_sobretitulo": "Netflix Top 10 · 93 países · una pregunta",
+        "inicio_bajada": "Todos miramos lo mismo, salvo cuando no. "
+                         "Este tablero mide <b>cuánto</b>.",
+        "inicio_vivo": "Esta semana: <b>«{titulo}»</b> entró al Top 10 de "
+                       "{paises} de los {total} países con datos.",
+        "inicio_que_es_tit": "Qué mide el índice",
+        "inicio_que_es": "Cada semana, cada país publica su Top 10. El índice "
+                         "pregunta cuánto de ese Top 10 <b>no aparece en ningún "
+                         "otro lado</b>. Va de 0 a 1: cero es un país que ve "
+                         "exactamente lo que ve el mundo; uno, un país que no "
+                         "comparte nada con nadie.",
+        "inicio_extremo_alto": "El gusto más propio",
+        "inicio_extremo_bajo": "El gusto más global",
+        "inicio_extremos_pie": "Los dos extremos entre los {paises} países con "
+                               "semanas suficientes para entrar al ranking.",
+        "inicio_fuente_tit": "De dónde sale",
+        "inicio_fuente": "Del <b>Top 10 oficial de Netflix</b>, que se publica "
+                         "todos los martes, cruzado con <b>TMDB</b> para saber "
+                         "género, idioma y país de origen de cada título.",
+        "inicio_limite": "Mide lo que se ve <b>en Netflix</b>, no todo lo que "
+                         "se ve. Un país con mucho cine en salas o TV abierta "
+                         "puede tener un gusto propio que esto no captura.",
+        "inicio_entrar_tit": "Dos formas de verlo",
+        "inicio_puerta_pres": "Ver la presentación",
+        "inicio_puerta_pres_sub": "Ocho láminas con los hallazgos, para pasar "
+                                  "de corrido. Se descarga.",
+        "inicio_puerta_tab": "Entrar al tablero",
+        "inicio_puerta_tab_sub": "Todos los gráficos, con filtros por mercado, "
+                                 "período y tipo de contenido.",
         "menor_que": "<{valor}",
         "expl_solo": "sólo {pais}",
         "expl_n_paises": "{n} países",
@@ -312,6 +344,39 @@ TEXTOS: dict[str, dict[str, str]] = {
         "lam_expl_alcance": " Mind the scope: this is <b>one week and films only</b>, because a Top 10 is a weekly list. The index used in the rest of this deck averages the {semanas} weeks and both categories, and for {pais} it is <b>{panel}</b>.",
         "lam_6_limite": "<b>And what this data does not answer.</b> There is no money here: the Top 10 publishes neither revenue nor cost, so \"needs its own catalogue\" is a direction, not a budget. What that catalogue costs and what it returns are questions for the company's own numbers, not for this source.",
         "portada_tapas": "most watched this week",
+        # --- The landing page ------------------------------------------
+        "volver_inicio": "Back to the landing page",
+        "inicio_sin_datos": "No processed data yet.",
+        "inicio_sobretitulo": "Netflix Top 10 · 93 countries · one question",
+        "inicio_bajada": "We all watch the same thing, except when we don't. "
+                         "This dashboard measures <b>how much</b>.",
+        "inicio_vivo": "This week: <b>“{titulo}”</b> charted in {paises} of "
+                       "the {total} countries with data.",
+        "inicio_que_es_tit": "What the index measures",
+        "inicio_que_es": "Every week each country publishes its Top 10. The "
+                         "index asks how much of that Top 10 <b>appears "
+                         "nowhere else</b>. It runs from 0 to 1: zero is a "
+                         "country watching exactly what the world watches; "
+                         "one, a country sharing nothing with anyone.",
+        "inicio_extremo_alto": "The most distinct taste",
+        "inicio_extremo_bajo": "The most global taste",
+        "inicio_extremos_pie": "The two extremes among the {paises} countries "
+                               "with enough weeks to enter the ranking.",
+        "inicio_fuente_tit": "Where it comes from",
+        "inicio_fuente": "From <b>Netflix's official Top 10</b>, published "
+                         "every Tuesday, crossed with <b>TMDB</b> for each "
+                         "title's genre, language and country of origin.",
+        "inicio_limite": "It measures what is watched <b>on Netflix</b>, not "
+                         "everything that is watched. A country with a strong "
+                         "cinema or broadcast habit may have a distinct taste "
+                         "this does not capture.",
+        "inicio_entrar_tit": "Two ways to see it",
+        "inicio_puerta_pres": "View the presentation",
+        "inicio_puerta_pres_sub": "Eight slides with the findings, made to be "
+                                  "walked through. Downloadable.",
+        "inicio_puerta_tab": "Open the dashboard",
+        "inicio_puerta_tab_sub": "Every chart, with filters by market, period "
+                                 "and content type.",
         "menor_que": "<{valor}",
         "expl_solo": "{pais} only",
         "expl_n_paises": "{n} countries",

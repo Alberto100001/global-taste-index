@@ -32,6 +32,7 @@ from src.i18n import IDIOMAS, categoria_label, genero_label, pais_label, t
 from src.modules.data_quality import _fecha_http, calidad_server, calidad_ui
 from src.modules.kpis import kpis_server, kpis_ui
 from src.modules.narrative_panel import narrativa_server, narrativa_ui
+from src.modules.inicio import inicio_server, inicio_ui
 from src.modules.presentacion import laminas_server, laminas_ui
 from src import theme
 from src.theme import (
@@ -377,6 +378,84 @@ _REGLAS_CSS += """
         /* El filete rojo también en pantalla. El archivo descargado lo
          * tenía en cada lámina y la presentación en vivo no: la misma pieza
          * no puede tener dos diseños según de dónde salga. */
+
+        /* ---------------- La portada ---------------- */
+        /* La banda y los filtros no van en la portada: es una página de
+         * entrada, no un tablero. Se ocultan con `:has()` mirando cuál es el
+         * panel activo — el navset deja los tres en el DOM y sólo marca uno
+         * con `.active`, así que no hace falta sincronizar ningún estado ni
+         * mandar mensajes al navegador. */
+        body:has(.tab-pane.active .inicio) .banda,
+        body:has(.tab-pane.active .inicio) .barra { display: none; }
+
+        .inicio { max-width: 62rem; margin: 0 auto; padding: 0 1.2rem 4rem; }
+        .inicio-hero { padding: 4.5rem 0 3rem; border-bottom: 1px solid var(--bs-border-color); }
+        .inicio-sobre { font-size: .72rem; font-weight: 700; letter-spacing: .12em;
+                        text-transform: uppercase; color: var(--gti-rojo);
+                        margin-bottom: 1rem; }
+        .inicio-titulo { font-size: 3.4rem; font-weight: 300; line-height: 1.08;
+                         letter-spacing: -.03em; margin: 0 0 1.2rem; }
+        .inicio-bajada { font-size: 1.45rem; font-weight: 300; line-height: 1.45;
+                         max-width: 38ch; color: var(--bs-body-color); margin: 0; }
+        .inicio-bajada b { font-weight: 600; }
+        .inicio-vivo { margin-top: 2.2rem; padding: .85rem 1.1rem;
+                       border-left: 3px solid var(--gti-rojo);
+                       background: var(--bs-secondary-bg); font-size: 1rem;
+                       border-radius: 0 4px 4px 0; }
+
+        .inicio-bloque { padding: 3rem 0; border-bottom: 1px solid var(--bs-border-color); }
+        .inicio-final { border-bottom: none; }
+        .inicio-h2 { font-size: .78rem; font-weight: 700; letter-spacing: .12em;
+                     text-transform: uppercase; color: var(--gti-muted);
+                     margin: 0 0 1.4rem; }
+        .inicio-parrafo { font-size: 1.1rem; line-height: 1.65; max-width: 62ch;
+                          font-weight: 350; }
+        .inicio-nota { font-size: .85rem; color: var(--gti-muted); margin-top: 1.2rem; }
+        .inicio-limite { font-size: .95rem; line-height: 1.6; max-width: 62ch;
+                         color: var(--gti-muted); margin-top: 1rem;
+                         padding-left: .9rem; border-left: 2px solid var(--bs-border-color); }
+
+        .inicio-extremos { display: flex; align-items: stretch; gap: 2.5rem;
+                           margin-top: 2rem; flex-wrap: wrap; }
+        .inicio-regla { width: 1px; background: var(--bs-border-color); }
+        .inicio-extremo { flex: 1 1 15rem; }
+        .inicio-ext-rotulo { font-size: .72rem; font-weight: 700; letter-spacing: .1em;
+                             text-transform: uppercase; color: var(--gti-muted); }
+        .inicio-ext-num { font-size: 3rem; font-weight: 300; line-height: 1.1;
+                          letter-spacing: -.03em; margin: .3rem 0 .1rem; }
+        .inicio-ext-alto { color: var(--gti-acento); }
+        .inicio-ext-bajo { color: var(--gti-principal); }
+        .inicio-ext-pais { font-size: 1.15rem; font-weight: 600; }
+        .inicio-ext-glosa { font-size: .92rem; color: var(--gti-muted); margin-top: .35rem;
+                            max-width: 28ch; }
+
+        .inicio-cifras { display: flex; gap: 3rem; flex-wrap: wrap; margin-bottom: 1.8rem; }
+        .inicio-cifra-num { font-size: 2.1rem; font-weight: 300; letter-spacing: -.02em; }
+        .inicio-cifra-et { font-size: .72rem; font-weight: 700; letter-spacing: .1em;
+                           text-transform: uppercase; color: var(--gti-muted); }
+
+        .inicio-puertas { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: .5rem; }
+        .inicio-puerta { flex: 1 1 18rem; text-align: left; padding: 1.3rem 1.5rem;
+                         border-radius: 6px; cursor: pointer; transition: all .15s;
+                         border: 1px solid var(--bs-border-color);
+                         background: var(--bs-body-bg); color: var(--bs-body-color); }
+        .inicio-puerta:hover { transform: translateY(-2px);
+                               box-shadow: 0 4px 14px rgba(0,0,0,.1); }
+        .inicio-puerta-primaria { background: var(--gti-navy); color: #fff;
+                                  border-color: var(--gti-navy); }
+        .inicio-puerta-primaria .inicio-puerta-sub { color: rgba(255,255,255,.78); }
+        .inicio-puerta-tit { font-size: 1.12rem; font-weight: 600; margin-bottom: .3rem; }
+        .inicio-puerta-sub { font-size: .9rem; line-height: 1.45; color: var(--gti-muted); }
+
+        .banda-casa { margin-left: .5rem; padding-left: .55rem;
+                      padding-right: .55rem; }
+
+        @media (max-width: 680px) {
+          .inicio-titulo { font-size: 2.3rem; }
+          .inicio-bajada { font-size: 1.15rem; }
+          .inicio-regla { display: none; }
+        }
+
         .lam-caja { display: flex; flex-direction: column;
                     padding-top: .9rem; background: var(--bs-body-bg);
                     border-top: 3px solid var(--gti-rojo); }
@@ -748,6 +827,11 @@ app_ui = ui.page_sidebar(
     # obliga a calcular los diez gráficos del tablero, ni al revés. Con
     # `panel_conditional` se calcularían los dos juegos siempre.
     ui.navset_hidden(
+        # La portada va PRIMERA y es la que se abre. Hasta ahora el que
+        # entraba caía en el tablero: una grilla densa y un número llamado
+        # "gusto propio promedio" que no dice nada solo. Quien abre el link
+        # sin saber qué es esto tiene que poder entenderlo antes de juzgarlo.
+        ui.nav_panel("", inicio_ui("inicio"), value="inicio"),
         ui.nav_panel(
             "",
             narrativa_ui("narrativa"),
@@ -934,14 +1018,43 @@ def server(input, output, session):
     # Qué vista está arriba. Es un `reactive.value` y no `input.vista()`
     # porque el navset oculto no emite cambios cuando lo mueve el servidor:
     # leerlo devolvería siempre la primera pestaña.
-    en_presentacion = reactive.value(False)
+    # Tres vistas, así que el estado es el nombre de la vista y no un
+    # booleano: con "inicio" en el medio, `not en_presentacion()` ya no
+    # alcanza para saber a dónde ir.
+    vista = reactive.value("inicio")
+
+    def _ir(donde: str):
+        vista.set(donde)
+        ui.update_navs("vista", selected=donde)
+
+    # Lo que pide la portada. Lleva el contador del botón además del destino
+    # para que dos clics seguidos a la misma puerta cuenten como dos eventos:
+    # con el nombre solo, `reactive.event` no vería cambio y el segundo clic
+    # no haría nada.
+    destino_portada = reactive.value(None)
+
+    @reactive.effect
+    @reactive.event(destino_portada)
+    def _ir_a_lo_que_pidio_la_portada():
+        pedido = destino_portada()
+        if pedido:
+            _ir(pedido[0])
+
+    # `laminas_server` se suspende cuando no está activa, y lo decide con
+    # este booleano derivado.
+    @reactive.calc
+    def en_presentacion() -> bool:
+        return vista() == "presentacion"
 
     @reactive.effect
     @reactive.event(input.conmutar)
     def _conmutar_vista():
-        nueva = not en_presentacion()
-        en_presentacion.set(nueva)
-        ui.update_navs("vista", selected="presentacion" if nueva else "tablero")
+        _ir("tablero" if vista() == "presentacion" else "presentacion")
+
+    @reactive.effect
+    @reactive.event(input.ir_inicio)
+    def _volver_a_la_portada():
+        _ir("inicio")
 
     @render.ui
     def banda():
@@ -1019,6 +1132,16 @@ def server(input, output, session):
                     *[ui.div(ui.tags.b(v), ui.span(k), class_="banda-dato")
                       for v, k in meta],
                     class_="banda-meta",
+                ),
+                # Volver a la portada. Sin esto se entra una vez y no se
+                # puede releer qué era el índice: justo lo que la portada
+                # viene a resolver.
+                ui.input_action_button(
+                    "ir_inicio",
+                    "",
+                    icon=icon_svg("house", height="0.75em"),
+                    class_="btn btn-sm banda-conmutar banda-casa",
+                    title=t("volver_inicio", lg),
                 ),
                 ui.input_action_button(
                     "conmutar",
@@ -1549,6 +1672,18 @@ def server(input, output, session):
     # Va acá y no junto a los otros módulos: recibe `ranking_sin_filtro_pais`
     # y `mercado`, que se definen más abajo en este mismo cuerpo. Llamarlo
     # antes levanta UnboundLocalError apenas abre la sesión.
+    # Va acá abajo, como `laminas_server`, porque necesita
+    # `ranking_sin_filtro_pais`, que se define más adelante en el cuerpo.
+    inicio_server(
+        "inicio",
+        datos=datos,
+        ranking_sin_filtro=ranking_sin_filtro_pais,
+        semanas_filtro=semanas_filtro,
+        lang=lang,
+        activa=reactive.calc(lambda: vista() == "inicio"),
+        destino=destino_portada,
+    )
+
     laminas_server(
         "laminas",
         datos=datos,
