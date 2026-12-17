@@ -552,3 +552,67 @@ en que la coherencia con el CV vale más que la originalidad en una búsqueda
 laboral. Y no se cargan fuentes de Google: para eso hay que descargar archivos,
 que es decisión de Alberto, y además expone la IP de cada visitante a un
 tercero. Queda como pendiente explícito con la fuente auto-alojada.
+
+---
+
+# Veredicto del Round 5: se adopta
+
+Como el Round 4, no compite con lo que había: lo corrige. Y como el Round 4,
+el motivo fuerte no es estético.
+
+**Tres cosas no se podían leer, medidas y no opinadas.** `muted` —el color de
+las etiquetas de eje, los pies de ficha y los subtítulos— estaba en **3,41:1**
+cuando WCAG AA pide 4,5 para texto normal. El verde de la tercera línea del
+gráfico de evolución estaba en **2,67:1**, que no pasa ni el umbral indulgente.
+Y el par verde/rojo de la afinidad colapsa a dos olivas indistinguibles
+(**1,91:1**) para una de cada doce personas con cromosoma Y.
+
+**Una afirmación del código era falsa.** El docstring de `theme.py` decía que
+la paleta *"pasa los umbrales de separación para todos los pares en modo claro
+y oscuro"*. Medido, no los pasaba: azul y naranja daban 1,62:1 en visión
+deuteranópica. Nadie mintió — simplemente nadie lo había medido nunca, que es
+cómo una afirmación de diseño se vuelve falsa sin que nadie la escriba.
+
+## El diagnóstico que ordenó todo
+
+No era "el azul está mal" ni "sobra el naranja". Era que **la paleta separaba
+por tono y no por luminosidad**. Sus tres colores tenían contraste parecido
+contra el fondo (4,19 / 3,04 / 2,67), así que en cuanto se les saca el tono, se
+juntan. El mismo par —azul y ámbar— escalonado en claridad pasa de 1,62:1 a
+**2,69:1**.
+
+Eso resolvió además la discrepancia entre A. y C.: el director de arte quería
+sacar el naranja y la especialista en accesibilidad defendía el par. Los dos
+tenían razón sobre cosas distintas, y escalonar les da la razón a los dos.
+
+## El error que vale la pena contar
+
+El primer umbral del test de daltonismo fue **1,8**. Al probarlo contra el par
+viejo —verde #006300 y rojo #d03b3b— el test **pasaba**, porque ese par da
+1,91. Un umbral que deja entrar justo lo que dice prevenir es peor que no tener
+test: da la tranquilidad sin el control.
+
+Subió a 2,3, que rechaza las dos paletas anteriores y acepta ésta con margen
+(2,69 en claro, 2,79 en oscuro). El modo oscuro tuvo que retocarse para
+soportarlo: su ámbar bajó de #B87C28 a #9A631C.
+
+**La regla que queda:** un test de umbral se prueba contra el caso que debería
+rechazar. Si no falla con el bug viejo, no sirve.
+
+## Lo que no se hizo, y por qué
+
+- **El navy de marca no cambia.** B. tenía razón: en una búsqueda laboral, que
+  el CV, el panel de vacantes y el portafolio compartan un color vale más que
+  la originalidad. A. quería una identidad más audaz; se le dio temperatura
+  —el ámbar editorial en vez del naranja de alerta— pero no una marca nueva.
+- **El logo sigue siendo el globo.** A. tiene razón en que es genérico. Un logo
+  es una decisión de marca y no la toma un panel simulado.
+- **La tipografía sigue sin cargarse.** `Inter` está declarada primera y no hay
+  `@font-face` ni `www/`, así que hoy cae a Segoe UI o a San Francisco según la
+  máquina. Lo que sí se arregló es que ahora es **un token** y no dos strings.
+  Auto-alojarla exige descargar archivos, que es decisión de Alberto.
+
+## Lo que sigue pendiente de los rounds 1 y 3
+
+Sin cambios: la implicancia debajo de cada viñeta y el índice con su rango
+(Round 1); la ficha de mercado y la descarga en CSV (Round 3).
