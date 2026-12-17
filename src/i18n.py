@@ -60,11 +60,32 @@ TEXTOS: dict[str, dict[str, str]] = {
         "lam_6_limite": "<b>Y lo que este dato no contesta.</b> No hay plata acá: el Top 10 no publica ingresos ni costos, así que \"necesita catálogo propio\" es una dirección, no un presupuesto. Cuánto cuesta ese catálogo y cuánto rinde son preguntas para los números de la casa, no para esta fuente.",
         "portada_tapas": "lo más visto de la semana",
         # --- La portada ------------------------------------------------
-        "volver_inicio": "Volver a la portada",
+        "esc_cero": "0 · ve lo mismo que el mundo",
+        "esc_uno": "1 · no comparte nada",
+        "esc_promedio": "Promedio mundial",
+        "esc_latam": "LATAM",
+        "esc_lectura": "Los <b>{n} países de LATAM</b> caen todos en una franja "
+                       "angosta y <b>por debajo del promedio mundial</b> "
+                       "({latam} contra {prom}): la región mira, en buena "
+                       "medida, lo que mira el resto del planeta. Argentina "
+                       "queda en el puesto {puesto} de {total}.",
+        "inicio_mapa_tit": "Dónde pasa",
+        "inicio_mapa": "El mismo índice, país por país. Cuanto más <b>ámbar</b>, "
+                       "más propio es el gusto; cuanto más <b>azul</b>, más se "
+                       "parece al del resto del mundo.",
+        # Medido preguntándole al mapa ya dibujado cuáles de los 93 no
+        # recibieron geometría: 88 se pintan. Los cinco que faltan tienen
+        # dato — decir que el gris es "sin dato" sería falso para ellos.
+        "inicio_mapa_pie": "Hong Kong, Singapur, Maldivas, Baréin y Malta "
+                           "tienen dato, pero son demasiado chicos para "
+                           "dibujarse a esta escala. El resto del gris no "
+                           "tiene semanas suficientes para entrar al ranking.",
+        "mapa_leyenda": "Índice",
+        "mapa_hover": "Gusto propio",
+        "volver_inicio": "Portada",
         "inicio_sin_datos": "Todavía no hay datos procesados.",
         "inicio_sobretitulo": "Netflix Top 10 · 93 países · una pregunta",
-        "inicio_bajada": "Todos miramos lo mismo, salvo cuando no. "
-                         "Este tablero mide <b>cuánto</b>.",
+        "inicio_bajada": "Todos miramos lo mismo. Este espacio mide <b>cuánto</b>.",
         "inicio_vivo": "Esta semana: <b>«{titulo}»</b> entró al Top 10 de "
                        "{paises} de los {total} países con datos.",
         "inicio_que_es_tit": "Qué mide el índice",
@@ -345,11 +366,29 @@ TEXTOS: dict[str, dict[str, str]] = {
         "lam_6_limite": "<b>And what this data does not answer.</b> There is no money here: the Top 10 publishes neither revenue nor cost, so \"needs its own catalogue\" is a direction, not a budget. What that catalogue costs and what it returns are questions for the company's own numbers, not for this source.",
         "portada_tapas": "most watched this week",
         # --- The landing page ------------------------------------------
-        "volver_inicio": "Back to the landing page",
+        "esc_cero": "0 · watches what the world watches",
+        "esc_uno": "1 · shares nothing",
+        "esc_promedio": "World average",
+        "esc_latam": "LATAM",
+        "esc_lectura": "All <b>{n} LATAM countries</b> fall in a narrow band "
+                       "and <b>below the world average</b> ({latam} against "
+                       "{prom}): the region largely watches what the rest of "
+                       "the planet watches. Argentina lands at number "
+                       "{puesto} of {total}.",
+        "inicio_mapa_tit": "Where it happens",
+        "inicio_mapa": "The same index, country by country. The more "
+                       "<b>amber</b>, the more distinct the taste; the more "
+                       "<b>blue</b>, the closer to the rest of the world.",
+        "inicio_mapa_pie": "Hong Kong, Singapore, the Maldives, Bahrain and "
+                           "Malta have data, but are too small to be drawn at "
+                           "this scale. The rest of the grey does not have "
+                           "enough weeks to enter the ranking.",
+        "mapa_leyenda": "Index",
+        "mapa_hover": "Distinct taste",
+        "volver_inicio": "Home",
         "inicio_sin_datos": "No processed data yet.",
         "inicio_sobretitulo": "Netflix Top 10 · 93 countries · one question",
-        "inicio_bajada": "We all watch the same thing, except when we don't. "
-                         "This dashboard measures <b>how much</b>.",
+        "inicio_bajada": "We all watch the same thing. This space measures <b>how much</b>.",
         "inicio_vivo": "This week: <b>“{titulo}”</b> charted in {paises} of "
                        "the {total} countries with data.",
         "inicio_que_es_tit": "What the index measures",

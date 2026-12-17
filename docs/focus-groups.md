@@ -781,3 +781,172 @@ Pero está al borde, y conviene que sea una decisión y no una casualidad."
   nueva, no una mejora de una lámina existente.
 - **Una lámina de dinero** (CFO). No se puede con este dato, y por eso el
   cierre ahora lo dice en vez de dejar el hueco.
+
+---
+---
+
+# Rounds 7, 8 y 9 — El look and feel de la portada
+
+**Fecha:** 2026-12-17
+**Material evaluado:** la portada recién publicada en
+`https://albertofrancoprusza.shinyapps.io/produccion/`, 1500 px, modo claro.
+**Qué se preguntó:** sólo look and feel. El contenido Alberto ya lo aprobó
+("a nivel de contenido lo veo bien").
+
+**La audiencia real, que no es la de los rounds 1 a 6.** Hasta ahora los
+paneles eran compradores del dato: gerentes de contenido, CFOs, country
+managers. Esta portada tiene otro público — **directivos, tomadores de
+decisión y headhunters** que llegan por un link en un CV. No vienen a comprar
+una conclusión sobre Netflix: vienen a decidir, en menos de un minuto, si
+quien hizo esto sabe hacer esto. Es un criterio distinto y hay que medirlo
+aparte.
+
+## El diagnóstico de partida, que los tres paneles comparten
+
+Antes de dividirse, las tres mesas coincidieron en lo mismo, y es
+verificable mirando la página:
+
+1. **Es una columna de texto con líneas divisorias.** Bloque, hairline,
+   bloque, hairline. Es la gramática visual de una consola de administración
+   — Alberto dijo "sacado de Cloud" y le acertó al nombre.
+2. **No hay una sola imagen** en una página que habla de cine.
+3. **No pasa nada al scrollear.** El contenido ya está todo ahí, quieto.
+4. **El rojo aparece una vez y desaparece.** Un acento que no vuelve no es
+   identidad, es un accidente.
+5. **Los dos extremos son dos números sueltos.** 0,866 y 0,396 sin nada que
+   los ubique en una escala: no se ve que son los bordes de algo.
+6. **Todo pesa igual.** Un solo tipo de letra en pesos parecidos, sin
+   contraste de escala más allá del título.
+
+Ninguna de esas seis es de contenido. Las seis son de forma.
+
+---
+
+## Round 7 — Mesa editorial
+
+| Rol | Perfil |
+|---|---|
+| **Headhunter de tecnología** | Abre 40 portfolios por semana. Decide en 20 segundos si sigue leyendo. |
+| **Directora de Talento** de una consultora | Busca criterio, no herramientas. "Cualquiera arma un gráfico." |
+| **Editor de producto digital** | Viene del periodismo de datos. Juzga cómo se cuenta, no qué se usó. |
+
+### Lo que dijeron
+
+> **Headhunter:** "Yo no leo esto. Lo escaneo. Y escaneando veo cuatro
+> bloques de texto gris del mismo tamaño. No sé dónde está lo importante, así
+> que asumo que no hay nada importante y cierro."
+
+> **Directora de Talento:** "El número 0,866 es lo mejor que tiene la página y
+> está puesto como si fuera un dato de pie de tabla. Eso es lo que lo
+> diferencia de los otros veinte candidatos y está escondido."
+
+> **Editor:** "Esto está escrito como un artículo y maquetado como un
+> formulario. El texto es bueno — 'Todos miramos lo mismo. Este espacio mide
+> cuánto' es una buena entrada. Pero la página no le cree a su propio texto."
+
+### Dirección A — "Editorial"
+
+La portada como un artículo de datos. Tipografía grande con contraste real de
+escala, mucho aire, el número como protagonista visual, las carátulas usadas
+como imagen editorial y no como grilla de producto. Referencia mental: una
+pieza de datos de un diario serio.
+
+**A favor:** demuestra criterio, que es exactamente lo que el headhunter
+busca. **En contra:** si se hace mal, parece estático — y Alberto pidió
+"interactivo".
+
+---
+
+## Round 8 — Mesa de producto
+
+| Rol | Perfil |
+|---|---|
+| **CPO** de una fintech | Mira si la cosa se siente construida o ensamblada. |
+| **Design Lead** | Juzga espaciados, estados y transiciones. Nota el detalle. |
+| **VP de Ingeniería** | Quiere saber si atrás hay algo real o es una maqueta. |
+
+### Lo que dijeron
+
+> **CPO:** "No tiene estados. Paso el mouse por las dos puertas y una se
+> levanta dos píxeles. Es lo único que reacciona en toda la página. Eso se
+> lee como 'maqueta', no como 'producto'."
+
+> **Design Lead:** "El dato de la semana está en una cajita gris con una
+> línea roja al costado. Es el componente de 'alerta' de Bootstrap. En una
+> portada, el dato más fresco que tenés no puede verse como una advertencia."
+
+> **VP:** "Lo que más me interesaría —que los números son de verdad y cambian
+> solos— es justo lo que la página no muestra. Decirlo no alcanza: hay que
+> hacerlo visible."
+
+### Dirección B — "Producto"
+
+La portada como landing de producto moderno. Hero con un elemento visual vivo,
+tarjetas con estados reales, aparición progresiva al scrollear, transiciones
+cortas. Referencia mental: una landing de software bien hecha.
+
+**A favor:** es lo que Alberto pidió con las palabras "moderno, interactivo".
+**En contra:** es el lenguaje visual más copiado que existe; el riesgo es
+parecer una plantilla.
+
+---
+
+## Round 9 — Mesa de marca
+
+| Rol | Perfil |
+|---|---|
+| **CMO** de un servicio de streaming | Piensa en qué se siente, no en qué se entiende. |
+| **Directora de Arte** | Viene de cine. Juzga el color y la imagen. |
+| **Brand strategist** | Cuida que la pieza no prometa algo que no es. |
+
+### Lo que dijeron
+
+> **Directora de Arte:** "Una página sobre qué mira el mundo, sin una sola
+> cara, sin un solo póster. Tenés once mil carátulas en la base y mostrás
+> cero. Es la decisión más rara de toda la pieza."
+
+> **CMO:** "Yo iría a fondo con lo cinematográfico. Fondo oscuro, muro de
+> pósters, el rojo fuerte. Entrás y sabés de qué se trata antes de leer."
+
+> **Brand strategist:** "Y ahí es donde paro. Esa portada no sería de Alberto,
+> sería de Netflix. Si se parece lo suficiente a Netflix como para que
+> funcione, se parece lo suficiente como para dar a entender que Netflix tuvo
+> algo que ver. Él analiza el dato público de Netflix; no trabaja ahí. Es un
+> problema legal y además es un problema de posicionamiento: lo que tiene
+> para vender es su criterio, no la marca de otro."
+
+### Dirección C — "Sala de proyección"
+
+Oscura, cinematográfica, muro de pósters, rojo dominante.
+
+**A favor:** la más impactante de las tres a primera vista.
+**En contra:** se apoya en una identidad que no es suya, y entra en conflicto
+directo con la decisión que ya se tomó de **no** usar el logo de Netflix.
+
+---
+
+## La resolución
+
+**No gana una sola.** Las direcciones A y B resuelven problemas distintos y no
+se pisan; la C se descarta por una razón que no es estética.
+
+- **De A se toma la estructura.** El público decisivo es el headhunter que
+  escanea veinte segundos. Eso pide jerarquía tipográfica agresiva y el
+  número como protagonista, no una landing de features.
+- **De B se toman los comportamientos.** Aparición al scrollear, estados
+  reales, el hero con algo vivo. Es lo que separa "moderno" de "prolijo".
+- **De C se toma sólo la imagen, despegada de la marca.** Las carátulas
+  entran como evidencia del dato — son los títulos que el índice está
+  midiendo, no decoración temática. Y eso resuelve de paso la objeción del
+  VP: las imágenes **también** cambian cuando cambia el dato.
+
+**Lo que se descarta explícitamente:** fondo oscuro por defecto, rojo
+dominante, cualquier guiño a la identidad de Netflix. El rojo queda como
+acento recurrente, que era la crítica 4 del diagnóstico.
+
+## El riesgo que queda anotado
+
+La dirección B pide movimiento, y el movimiento mal hecho se siente barato.
+Se acota a una sola técnica —aparición al entrar en pantalla, 300 ms, una
+vez— y nada que se repita, rebote o acompañe el scroll. Si molesta, se saca
+en una línea.

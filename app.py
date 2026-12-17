@@ -388,8 +388,111 @@ _REGLAS_CSS += """
         body:has(.tab-pane.active .inicio) .banda,
         body:has(.tab-pane.active .inicio) .barra { display: none; }
 
+        .inicio-idiomas { display: flex; gap: .25rem; justify-content: flex-end;
+                          padding-top: 1.2rem; }
+        .inicio-idioma { font-size: .72rem; font-weight: 700; letter-spacing: .08em;
+                         padding: .25rem .6rem; border-radius: 3px; cursor: pointer;
+                         border: 1px solid var(--bs-border-color);
+                         background: transparent; color: var(--gti-muted); }
+        .inicio-idioma.es-actual { background: var(--gti-navy); color: #fff;
+                                   border-color: var(--gti-navy); }
+
+        /* --- Jerarquía editorial (round 7) --------------------------- */
+        /* "Lo escaneo, y veo cuatro bloques de texto gris del mismo tamaño."
+         * El titular crece, el número se vuelve protagonista, y el rojo
+         * vuelve a aparecer en vez de salir una sola vez. */
+        .inicio-titulo { font-size: clamp(2.6rem, 6.5vw, 5rem); font-weight: 300;
+                         line-height: 1.02; letter-spacing: -.04em;
+                         margin: 0 0 1.4rem; }
+        .inicio-bajada { font-size: clamp(1.2rem, 2.3vw, 1.75rem); font-weight: 300;
+                         line-height: 1.38; max-width: 30ch; margin: 0; }
+        .inicio-h2 { position: relative; padding-left: 1rem; }
+        .inicio-h2::before { content: ""; position: absolute; left: 0; top: .1em;
+                             width: 3px; height: 1em; background: var(--gti-rojo); }
+
+        /* El dato de la semana. Era el componente "alerta" de Bootstrap:
+         * gris, con una barra al costado. El dato más fresco de la página no
+         * puede verse como una advertencia (round 8). */
+        .inicio-vivo { margin-top: 2.4rem; padding: 1rem 1.2rem; border: none;
+                       background: linear-gradient(90deg,
+                            color-mix(in srgb, var(--gti-rojo) 9%, transparent),
+                            transparent 72%);
+                       border-left: 3px solid var(--gti-rojo);
+                       font-size: 1.02rem; border-radius: 0 6px 6px 0; }
+
+        /* --- La tira de carátulas (round 9, sin la marca ajena) ------- */
+        .tira { overflow: hidden; padding: 2.2rem 0 .5rem;
+                -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%,
+                                     #000 94%, transparent);
+                mask-image: linear-gradient(90deg, transparent, #000 6%,
+                             #000 94%, transparent); }
+        .tira-pista { display: flex; gap: .6rem; }
+        .tapa { width: 86px; aspect-ratio: 2/3; object-fit: cover; border-radius: 4px;
+                flex: 0 0 auto; box-shadow: 0 2px 10px rgba(0,0,0,.14);
+                transition: transform .18s ease; }
+        .tapa:hover { transform: translateY(-5px) scale(1.03); }
+
+        /* --- La escala --------------------------------------------- */
+        .escala { margin: 2.6rem 0 2.2rem; }
+        .esc-topes { display: flex; justify-content: space-between;
+                     font-size: .7rem; font-weight: 700; letter-spacing: .07em;
+                     text-transform: uppercase; color: var(--gti-muted);
+                     margin-bottom: .7rem; }
+        .esc-pista { position: relative; height: 158px; }
+        .esc-via { position: absolute; top: 0; left: 0; right: 0; height: 6px;
+                   border-radius: 3px; background: var(--bs-secondary-bg); }
+        .esc-tramo { position: absolute; top: 0; height: 6px; border-radius: 3px;
+                     background: linear-gradient(90deg, var(--gti-principal),
+                                                 var(--gti-acento)); }
+        .esc-latam { position: absolute; top: -5px; height: 16px; border-radius: 3px;
+                     background: color-mix(in srgb, var(--gti-rojo) 24%, transparent);
+                     border-left: 2px solid var(--gti-rojo);
+                     border-right: 2px solid var(--gti-rojo); }
+        .esc-marca { position: absolute; top: 0; transform: translateX(-50%);
+                     display: flex; flex-direction: column; align-items: center; }
+        .esc-aguja { width: 2px; height: 20px; background: var(--bs-body-color);
+                     opacity: .55; }
+        .esc-texto { text-align: center; margin-top: .3rem; white-space: nowrap; }
+        .esc-cifra { font-size: 1.5rem; font-weight: 300; letter-spacing: -.02em;
+                     line-height: 1.1; }
+        .esc-et { font-size: .68rem; font-weight: 700; letter-spacing: .08em;
+                  text-transform: uppercase; color: var(--gti-muted); }
+        .esc-alto .esc-cifra { color: var(--gti-acento); }
+        .esc-bajo .esc-cifra { color: var(--gti-principal); }
+        .esc-mid .esc-cifra { color: var(--gti-rojo); font-size: 1.15rem; }
+        .esc-prom .esc-cifra { font-size: 1.15rem; }
+        /* Las dos marcas del medio caen cerca y se pisarían. */
+        /* Promedio y LATAM caen a menos de cuatro centésimas: con las dos
+         * marcas a la misma altura, las etiquetas se pisan. LATAM baja un
+         * escalón y su aguja se estira para seguir señalando su punto. */
+        .esc-mid .esc-texto { transform: translateY(58px); }
+        .esc-mid .esc-aguja { height: 76px; }
+        .esc-lectura { margin-top: 1.4rem; }
+
+        /* --- Aparición al entrar en pantalla (round 8) --------------- */
+        /* Una sola técnica, 320 ms, una vez. Nada que rebote ni que siga al
+         * scroll: el movimiento mal hecho se siente barato, y el riesgo
+         * quedó anotado en el documento de los focus groups. */
+        .revelar { opacity: 0; transform: translateY(14px);
+                   transition: opacity .32s ease, transform .32s ease; }
+        .revelar.visible { opacity: 1; transform: none; }
+        @media (prefers-reduced-motion: reduce) {
+          .revelar, .revelar.visible { opacity: 1; transform: none;
+                                       transition: none; }
+          .tapa { transition: none; }
+        }
+
+        /* Las puertas, con estados de verdad (round 8). */
+        .inicio-puerta { transition: transform .16s ease, box-shadow .16s ease,
+                                     border-color .16s ease; }
+        .inicio-puerta:hover { transform: translateY(-3px);
+                               box-shadow: 0 10px 28px rgba(0,0,0,.13); }
+        .inicio-puerta-secundaria:hover { border-color: var(--gti-navy); }
+        .inicio-puerta:active { transform: translateY(-1px); }
+        .inicio-idioma { transition: background .15s ease, color .15s ease; }
+
         .inicio { max-width: 62rem; margin: 0 auto; padding: 0 1.2rem 4rem; }
-        .inicio-hero { padding: 4.5rem 0 3rem; border-bottom: 1px solid var(--bs-border-color); }
+        .inicio-hero { padding: 2.5rem 0 3rem; border-bottom: 1px solid var(--bs-border-color); }
         .inicio-sobre { font-size: .72rem; font-weight: 700; letter-spacing: .12em;
                         text-transform: uppercase; color: var(--gti-rojo);
                         margin-bottom: 1rem; }
@@ -447,8 +550,9 @@ _REGLAS_CSS += """
         .inicio-puerta-tit { font-size: 1.12rem; font-weight: 600; margin-bottom: .3rem; }
         .inicio-puerta-sub { font-size: .9rem; line-height: 1.45; color: var(--gti-muted); }
 
-        .banda-casa { margin-left: .5rem; padding-left: .55rem;
-                      padding-right: .55rem; }
+        /* Antes era un ícono mudo con tooltip. Alberto entró, salió y
+         * reportó que no había forma de volver — el botón estaba ahí. Un
+         * ícono sin texto no es una salida que alguien encuentre. */
 
         @media (max-width: 680px) {
           .inicio-titulo { font-size: 2.3rem; }
@@ -604,6 +708,34 @@ TEMA = (
     .add_defaults(primary=MARCA_NAVY, **_DEFAULTS_CSS)
     .add_rules(_REGLAS_CSS)
 )
+
+_JS_REVELAR = """
+// Aparición al entrar en pantalla. Se engancha a lo que Shiny inserta
+// después, porque la portada se dibuja con render.ui y los bloques no
+// existen cuando corre esto.
+(function () {
+  var visto = new WeakSet();
+  function mirar() {
+    var obs = new IntersectionObserver(function (entradas) {
+      entradas.forEach(function (e) {
+        if (e.isIntersecting) {
+          e.target.classList.add("visible");
+          obs.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+    document.querySelectorAll(".revelar").forEach(function (el) {
+      if (visto.has(el)) return;
+      visto.add(el);
+      obs.observe(el);
+    });
+  }
+  document.addEventListener("DOMContentLoaded", mirar);
+  // Shiny redibuja la portada en cada cambio de idioma o de filtro.
+  new MutationObserver(function () { mirar(); })
+    .observe(document.body, { childList: true, subtree: true });
+})();
+"""
 
 _JS_TEMA = """
 Shiny.addCustomMessageHandler('set-theme', function(modo) {
@@ -781,6 +913,7 @@ app_ui = ui.page_sidebar(
         title=_bilingue("ajustes"),
     ),
     ui.tags.script(_JS_TEMA),
+    ui.tags.script(_JS_REVELAR),
     # Round 2 — "Pieza ejecutiva". La banda es lo primero que ve el cliente
     # cuando se comparte la pantalla: marca, período y la frase de la semana.
     ui.output_ui("banda"),
@@ -1032,6 +1165,14 @@ def server(input, output, session):
     # con el nombre solo, `reactive.event` no vería cambio y el segundo clic
     # no haría nada.
     destino_portada = reactive.value(None)
+    idioma_portada = reactive.value(None)
+
+    @reactive.effect
+    @reactive.event(idioma_portada)
+    def _cambiar_idioma_desde_la_portada():
+        pedido = idioma_portada()
+        if pedido:
+            ui.update_select("lang", selected=pedido[0])
 
     @reactive.effect
     @reactive.event(destino_portada)
@@ -1138,10 +1279,9 @@ def server(input, output, session):
                 # viene a resolver.
                 ui.input_action_button(
                     "ir_inicio",
-                    "",
+                    t("volver_inicio", lg),
                     icon=icon_svg("house", height="0.75em"),
-                    class_="btn btn-sm banda-conmutar banda-casa",
-                    title=t("volver_inicio", lg),
+                    class_="btn btn-sm banda-conmutar",
                 ),
                 ui.input_action_button(
                     "conmutar",
@@ -1682,6 +1822,8 @@ def server(input, output, session):
         lang=lang,
         activa=reactive.calc(lambda: vista() == "inicio"),
         destino=destino_portada,
+        idioma=idioma_portada,
+        tk=tk,
     )
 
     laminas_server(

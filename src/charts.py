@@ -742,3 +742,62 @@ def explicacion_indice(
     fig.update_yaxes(title_text="", showgrid=False, automargin=True)
     fig.update_layout(margin=dict(l=10, r=20, t=42, b=52))
     return fig
+
+
+def mapa_de_gusto(gusto: pd.DataFrame, tk: dict, lang: str = "es"):
+    """El índice sobre el mapa: dónde el gusto se parece al del resto y dónde no.
+
+    Un mapa responde de un vistazo lo que la escala responde con precisión:
+    si lo propio del gusto es cosa de una región o está repartido. Va en la
+    portada porque es la lectura que no necesita que nadie explique el eje.
+
+    **Países, no códigos.** La tabla trae los nombres en inglés, que es lo
+    que plotly espera con `locationmode="country names"`. Los que no
+    resuelven simplemente no se pintan: un país sin dato en gris es honesto,
+    uno pintado por aproximación no.
+    """
+    if gusto is None or gusto.empty:
+        return vacio(tk, lang, alto=460)
+
+    g = gusto.copy()
+    etiquetas = [pais_label(str(p), lang) for p in g["pais"]]
+
+    fig = go.Figure(
+        go.Choropleth(
+            locations=g["pais"].astype(str),
+            locationmode="country names",
+            z=g["indice_local"],
+            text=etiquetas,
+            colorscale=[[0, tk["principal"]], [0.5, tk["grid"]],
+                        [1, tk["acento"]]],
+            marker_line_color=tk["surface"],
+            marker_line_width=0.5,
+            colorbar=dict(
+                title=dict(text=t("mapa_leyenda", lang),
+                           font=dict(size=11, color=tk["muted"])),
+                thickness=10, len=0.62, x=1.0,
+                tickfont=dict(size=10, color=tk["muted"]),
+            ),
+            hovertemplate="<b>%{text}</b><br>" + t("mapa_hover", lang)
+            + ": %{z:.3f}<extra></extra>",
+        )
+    )
+    fig.update_geos(
+        showframe=False,
+        showcoastlines=False,
+        showcountries=True,
+        countrycolor=tk["borde"],
+        showland=True,
+        landcolor=tk["grid"],
+        showocean=False,
+        projection_type="natural earth",
+        lataxis_range=[-58, 80],
+    )
+    fig.update_layout(
+        margin=dict(l=0, r=0, t=4, b=0),
+        paper_bgcolor="rgba(0,0,0,0)",
+        geo_bgcolor="rgba(0,0,0,0)",
+        dragmode=False,
+        font=dict(family=FUENTE, color=tk["ink2"]),
+    )
+    return fig

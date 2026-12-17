@@ -305,7 +305,9 @@ def test_ningun_texto_quedo_sin_traducir():
                   "eje_genero", "proc_local",
                   # "<{valor}": el signo menor-que es el mismo en los dos
                   # idiomas. Es la excepción, y por eso se escribe acá.
-                  "menor_que"}
+                  "menor_que",
+                  # LATAM se escribe igual en los dos idiomas.
+                  "esc_latam"}
     iguales = {
         k for k, v in TEXTOS["es"].items()
         if TEXTOS["en"].get(k) == v and k not in permitidas
@@ -905,3 +907,47 @@ def test_la_portada_es_la_vista_que_se_abre():
 
     # Y el estado arranca ahí.
     assert 'vista = reactive.value("inicio")' in app_py
+
+
+def test_los_render_de_la_portada_viven_dentro_del_servidor():
+    """Un `@render_*` fuera del server no da error: gira para siempre.
+
+    El `@render_plotly` del mapa quedó pegado al final del archivo, dentro de
+    una función auxiliar de módulo. No hubo excepción, ni log, ni mensaje en
+    consola: la página mostró el spinner de shinywidgets indefinidamente,
+    esperando un valor que nadie iba a producir. Es la misma familia de fallas
+    que las puertas sin namespace — se ve bien y no funciona.
+    """
+    import ast
+    import pathlib
+
+    arbol = ast.parse(
+        pathlib.Path("src/modules/inicio.py").read_text(encoding="utf-8")
+    )
+
+    adentro: set[str] = set()
+    for nodo in ast.walk(arbol):
+        if isinstance(nodo, ast.FunctionDef) and nodo.name == "inicio_server":
+            adentro = {
+                h.name for h in nodo.body if isinstance(h, ast.FunctionDef)
+            }
+            break
+    assert adentro, "no se encontró inicio_server"
+
+    # Todo lo decorado con @render.* o @render_* tiene que estar ahí adentro.
+    renders: list[str] = []
+    for nodo in ast.walk(arbol):
+        if not isinstance(nodo, ast.FunctionDef):
+            continue
+        for dec in nodo.decorator_list:
+            texto = ast.dump(dec)
+            if "render" in texto:
+                renders.append(nodo.name)
+                break
+
+    assert renders, "la portada no tiene ningún render"
+    huerfanos = [r for r in renders if r not in adentro]
+    assert not huerfanos, (
+        f"estos render quedaron fuera de inicio_server y nunca se registran: "
+        f"{huerfanos}"
+    )

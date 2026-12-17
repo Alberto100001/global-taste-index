@@ -21,19 +21,58 @@ from __future__ import annotations
 
 import pandas as pd
 from shiny import module, reactive, render, ui
+from shinywidgets import output_widget, render_plotly
 
-from src import metrics, narrative
+from src import charts, metrics, narrative
 from src.i18n import pais_label, t
 
 # El umbral que separa "gusto propio alto" de "bajo" en el texto de la
 # portada. No es un número de industria: es la mediana observada, y por eso
 # la portada no lo dice como si fuera una ley, sino que muestra los dos
 # extremos y deja que el lector vea la distancia.
-_EXTREMOS = 1
+_LATAM = ["Argentina", "Brazil", "Mexico", "Chile", "Colombia", "Peru", "Uruguay"]
+_POSTER = "https://image.tmdb.org/t/p/w342"
 
 
 def _num(valor, lang: str, dec: int = 3) -> str:
     return metrics._miles(valor, dec, lang) if valor is not None else "—"
+
+
+
+def _marca(valor: float, etiqueta: str, cifra: str, clase: str = "") -> ui.Tag:
+    """Una marca sobre la escala 0–1, posicionada por su propio valor."""
+    return ui.div(
+        ui.div(class_="esc-aguja"),
+        ui.div(
+            ui.div(cifra, class_="esc-cifra"),
+            ui.div(etiqueta, class_="esc-et"),
+            class_="esc-texto",
+        ),
+        class_=f"esc-marca {clase}",
+        style=f"left: {max(0.0, min(1.0, valor)) * 100:.2f}%",
+    )
+
+
+def _tira_caratulas(items: list) -> ui.Tag:
+    """Las carátulas de la semana. Evidencia, no decoración."""
+    if not items:
+        return ui.div()
+    return ui.div(
+        ui.div(
+            *[
+                ui.img(
+                    src=f"{_POSTER}{it['poster']}",
+                    alt=it["titulo"],
+                    title=it["titulo"],
+                    loading="lazy",
+                    class_="tapa",
+                )
+                for it in items
+            ],
+            class_="tira-pista",
+        ),
+        class_="tira revelar",
+    )
 
 
 @module.ui
@@ -54,6 +93,8 @@ def inicio_server(
     lang,
     activa,
     destino,
+    idioma,
+    tk,
 ):
     """`destino` es un `reactive.value` que el padre vigila para cambiar de vista.
 
@@ -65,6 +106,21 @@ def inicio_server(
     El módulo sólo **anuncia** a dónde quiere ir. Quién mueve la vista, y en
     qué sesión, lo decide el padre.
     """
+
+    # El selector de idioma de la barra lateral no se ve en la portada: la
+    # barra arranca plegada y acá no hay filtros. Quien entra en inglés no
+    # tiene cómo cambiarlo sin desplegar un panel que no sabe que existe.
+    # Mismo patrón que las puertas: el módulo anuncia, el padre actúa, porque
+    # `update_select` acá adentro buscaría un "inicio-lang" que no existe.
+    @reactive.effect
+    @reactive.event(input.idioma_es)
+    def _a_espaniol():
+        idioma.set(("es", input.idioma_es()))
+
+    @reactive.effect
+    @reactive.event(input.idioma_en)
+    def _a_ingles():
+        idioma.set(("en", input.idioma_en()))
 
     @reactive.effect
     @reactive.event(input.ir_tablero)
@@ -108,6 +164,86 @@ def inicio_server(
         return narrative.hallazgos(b, datos()[1], datos()[2], lang()) or {}
 
     @reactive.calc
+    def escala() -> dict:
+        """Dónde cae cada cosa en la escala del índice.
+
+        Los dos extremos solos no ubican a nadie: 0,866 y 0,396 son dos
+        números sueltos hasta que se ve el promedio en el medio y el mercado
+        propio al lado. Alberto pidió exactamente esto — "no me dice cuánto
+        es el promedio".
+        """
+        b = base()
+        if b.empty:
+            return {}
+        g = metrics.ranking_paises_por_gusto(b)
+        if g.empty:
+            return {}
+        lat = g[g["pais"].isin(_LATAM)]
+        g2 = g.sort_values("indice_local", ascending=False).reset_index(drop=True)
+        fila_ar = g2.index[g2["pais"] == "Argentina"]
+        return {
+            "promedio": float(g["indice_local"].mean()),
+            "mediana": float(g["indice_local"].median()),
+            "latam": float(lat["indice_local"].mean()) if not lat.empty else None,
+            "latam_min": float(lat["indice_local"].min()) if not lat.empty else None,
+            "latam_max": float(lat["indice_local"].max()) if not lat.empty else None,
+            "latam_n": int(len(lat)),
+            "ar": float(g2.loc[fila_ar[0], "indice_local"]) if len(fila_ar) else None,
+            "ar_puesto": int(fila_ar[0]) + 1 if len(fila_ar) else None,
+            "total": int(len(g2)),
+        }
+
+    @reactive.calc
+    def mapa_df() -> pd.DataFrame:
+        b = base()
+        if b.empty:
+            return pd.DataFrame()
+        g = metrics.ranking_paises_por_gusto(b)
+        if g.empty:
+            return pd.DataFrame()
+        g = g.copy()
+        g["pais"] = g["pais"].astype(str)
+        return g
+
+    @reactive.calc
+    def caratulas() -> list:
+        """Las carátulas de los títulos más vistos de la semana.
+
+        Son evidencia, no decoración: salen de los mismos títulos que el
+        índice está midiendo, así que cambian cuando cambia el dato. El
+        cruce va por `titulo` porque `titulos.parquet` no tiene la columna
+        `clave` del ranking — mismo camino que usa la presentación.
+        """
+        b = base()
+        titulos = datos()[2]
+        if b.empty or titulos is None or titulos.empty:
+            return []
+        if "poster_path" not in titulos.columns:
+            return []
+        tapas = {
+            str(f.titulo): str(f.poster_path)
+            for f in titulos.dropna(subset=["poster_path"]).itertuples()
+        }
+        if not tapas:
+            return []
+        ultima = b["semana"].max()
+        sem = b[b["semana"] == ultima]
+        top = (
+            sem.groupby("titulo", observed=True)
+            .agg(paises=("pais", "nunique"))
+            .reset_index()
+            .sort_values("paises", ascending=False)
+        )
+        salida = []
+        for _, fila in top.iterrows():
+            nombre = str(fila["titulo"])
+            if nombre in tapas:
+                salida.append({"titulo": nombre, "poster": tapas[nombre]})
+            if len(salida) == 12:
+                break
+        return salida
+
+    @reactive.calc
     def tamanio() -> dict:
         b = base()
         if b.empty:
@@ -119,6 +255,10 @@ def inicio_server(
         }
 
     # ------------------------------------------------------------------ #
+    @render_plotly
+    def mapa():
+        return charts.mapa_de_gusto(mapa_df(), tk(), lang())
+
     @render.ui
     def portada():
         lg = lang()
@@ -130,10 +270,23 @@ def inicio_server(
             return ui.div(ui.p(t("inicio_sin_datos", lg)), class_="inicio-vacio")
 
         lider = (h.get("lider") or {}) if h else {}
+        esc = escala()
         pais_alto = pais_label(str(alto.get("pais", "")), lg) if alto else "—"
         pais_bajo = pais_label(str(bajo.get("pais", "")), lg) if bajo else "—"
 
         return ui.TagList(
+            # --- 0. El idioma -------------------------------------------
+            ui.div(
+                ui.input_action_button(
+                    "idioma_es", "ES",
+                    class_="inicio-idioma" + (" es-actual" if lg == "es" else ""),
+                ),
+                ui.input_action_button(
+                    "idioma_en", "EN",
+                    class_="inicio-idioma" + (" es-actual" if lg == "en" else ""),
+                ),
+                class_="inicio-idiomas",
+            ),
             # --- 1. El titular, con la prueba de que esto está vivo ------
             ui.div(
                 ui.div(t("inicio_sobretitulo", lg), class_="inicio-sobre"),
@@ -153,31 +306,87 @@ def inicio_server(
                 ),
                 class_="inicio-hero",
             ),
+            _tira_caratulas(caratulas()),
 
             # --- 2. Qué es el índice, con los dos extremos reales --------
             ui.div(
                 ui.h2(t("inicio_que_es_tit", lg), class_="inicio-h2"),
                 ui.p(ui.HTML(t("inicio_que_es", lg)), class_="inicio-parrafo"),
+                # La escala. Antes eran dos números sueltos, 0,866 y 0,396,
+                # sin nada que los ubicara: no se veía que fueran los bordes
+                # de algo. Ahora se ven sobre la recta de 0 a 1, con el
+                # promedio en el medio y LATAM al lado — que es lo que
+                # Alberto pidió saber y no estaba.
                 ui.div(
-                    _extremo(
-                        t("inicio_extremo_alto", lg), pais_alto,
-                        _num(alto.get("indice_local"), lg), t("gloss_alto", lg),
-                        "alto",
+                    ui.div(
+                        ui.div(t("esc_cero", lg), class_="esc-tope esc-izq"),
+                        ui.div(t("esc_uno", lg), class_="esc-tope esc-der"),
+                        class_="esc-topes",
                     ),
-                    ui.div(class_="inicio-regla"),
-                    _extremo(
-                        t("inicio_extremo_bajo", lg), pais_bajo,
-                        _num(bajo.get("indice_local"), lg), t("gloss_bajo", lg),
-                        "bajo",
+                    ui.div(
+                        ui.div(class_="esc-via"),
+                        (
+                            ui.div(
+                                class_="esc-tramo",
+                                style=(
+                                    f"left: {bajo.get('indice_local', 0) * 100:.2f}%;"
+                                    f"width: {(alto.get('indice_local', 0) - bajo.get('indice_local', 0)) * 100:.2f}%"
+                                ),
+                            ) if alto and bajo else None
+                        ),
+                        (
+                            ui.div(
+                                class_="esc-latam",
+                                style=(
+                                    f"left: {esc['latam_min'] * 100:.2f}%;"
+                                    f"width: {(esc['latam_max'] - esc['latam_min']) * 100:.2f}%"
+                                ),
+                            ) if esc.get("latam_min") is not None else None
+                        ),
+                        _marca(bajo.get("indice_local", 0), pais_bajo,
+                               _num(bajo.get("indice_local"), lg), "esc-bajo"),
+                        (
+                            _marca(esc["latam"], t("esc_latam", lg),
+                                   _num(esc["latam"], lg), "esc-mid")
+                            if esc.get("latam") is not None else None
+                        ),
+                        (
+                            _marca(esc["promedio"], t("esc_promedio", lg),
+                                   _num(esc["promedio"], lg), "esc-prom")
+                            if esc.get("promedio") is not None else None
+                        ),
+                        _marca(alto.get("indice_local", 0), pais_alto,
+                               _num(alto.get("indice_local"), lg), "esc-alto"),
+                        class_="esc-pista",
                     ),
-                    class_="inicio-extremos",
+                    class_="escala",
+                ),
+                ui.p(
+                    ui.HTML(t(
+                        "esc_lectura", lg,
+                        n=metrics.fmt_entero(esc.get("latam_n", 0), lg),
+                        latam=_num(esc.get("latam"), lg),
+                        prom=_num(esc.get("promedio"), lg),
+                        puesto=metrics.fmt_entero(esc.get("ar_puesto"), lg),
+                        total=metrics.fmt_entero(esc.get("total"), lg),
+                    )) if esc.get("latam") is not None else "",
+                    class_="inicio-parrafo esc-lectura",
                 ),
                 ui.p(
                     t("inicio_extremos_pie", lg,
                       paises=metrics.fmt_entero(cuantos, lg)),
                     class_="inicio-nota",
                 ),
-                class_="inicio-bloque",
+                class_="inicio-bloque revelar",
+            ),
+
+            # --- 2b. El mapa -------------------------------------------
+            ui.div(
+                ui.h2(t("inicio_mapa_tit", lg), class_="inicio-h2"),
+                ui.p(ui.HTML(t("inicio_mapa", lg)), class_="inicio-parrafo"),
+                output_widget("mapa", height="460px"),
+                ui.p(t("inicio_mapa_pie", lg), class_="inicio-nota"),
+                class_="inicio-bloque revelar",
             ),
 
             # --- 3. De dónde sale, y qué NO mide ------------------------
@@ -194,7 +403,7 @@ def inicio_server(
                 ),
                 ui.p(ui.HTML(t("inicio_fuente", lg)), class_="inicio-parrafo"),
                 ui.p(ui.HTML(t("inicio_limite", lg)), class_="inicio-limite"),
-                class_="inicio-bloque",
+                class_="inicio-bloque revelar",
             ),
 
             # --- 4. Las dos puertas -------------------------------------
@@ -207,7 +416,7 @@ def inicio_server(
                             t("inicio_puerta_tab_sub", lg), "secundaria"),
                     class_="inicio-puertas",
                 ),
-                class_="inicio-bloque inicio-final",
+                class_="inicio-bloque inicio-final revelar",
             ),
         )
 
