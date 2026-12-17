@@ -366,7 +366,7 @@ _LOGO = ui.HTML(
 )
 
 
-def _sello_draft():
+def _sello_draft(lg: str = "es"):
     """Chapa de borrador al lado del título. Vacía `GTI_MARCA_AGUA` la saca.
 
     Sin el nombre propio. El CRO fue claro: "si esto se muestra a un cliente,
@@ -376,7 +376,7 @@ def _sello_draft():
     """
     if not config.MARCA_AGUA:
         return None
-    return ui.span("Borrador", class_="sello-draft")
+    return ui.span(t("sello_borrador", lg), class_="sello-draft")
 
 
 def _bilingue(clave: str) -> str:
@@ -709,7 +709,7 @@ def server(input, output, session):
                         ui.div(t("app_titulo", lg), class_="banda-titulo"),
                         ui.div(t("app_subtitulo", lg), class_="banda-sub"),
                     ),
-                    _sello_draft(),
+                    _sello_draft(lg),
                     class_="banda-marca",
                 ),
                 ui.div(
