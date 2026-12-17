@@ -895,3 +895,52 @@ def aciertos_por_semana(historial: list, tk: dict, lang: str = "es"):
         legend=dict(orientation="h", yanchor="bottom", y=1.0, x=0),
     )
     return fig
+
+
+def barridos(serie: pd.DataFrame, tk: dict, lang: str = "es"):
+    """Cuánto del mundo mira lo mismo, semana a semana.
+
+    Cada punto es el título más visto de esa semana y en qué proporción de
+    los países fue número uno. La línea se mueve entre el 25% y el 90%; que
+    toque el techo significa que **ningún país** puso otra cosa primero, y
+    eso pasó cuatro veces en cinco años y medio.
+
+    El eje llega hasta 100 exactos a propósito: si Plotly eligiera el rango,
+    el techo quedaría flotando y los cuatro barridos dejarían de leerse como
+    lo que son, un límite alcanzado.
+    """
+    if serie.empty:
+        return vacio(tk, lang, 360)
+
+    plenos = serie[serie["share"] >= 1.0]
+    fig = _base(tk, alto=360)
+
+    fig.add_hline(y=100, line=dict(color=tk["axis"], width=1, dash="dash"))
+    fig.add_trace(go.Scatter(
+        x=serie["semana"], y=serie["share"] * 100, mode="lines",
+        line=dict(color=tk["principal"], width=1.6),
+        customdata=serie[["titulo", "paises", "de"]],
+        hovertemplate=(
+            "%{customdata[0]}<br>%{customdata[1]:,} / %{customdata[2]:,} "
+            + t("barr_paises", lang) + "<extra></extra>"
+        ),
+        showlegend=False,
+    ))
+    if not plenos.empty:
+        fig.add_trace(go.Scatter(
+            x=plenos["semana"], y=plenos["share"] * 100, mode="markers",
+            marker=dict(size=13, color=tk["acento"],
+                        line=dict(color=tk["surface"], width=2)),
+            customdata=plenos[["titulo", "de"]],
+            hovertemplate=(
+                "<b>%{customdata[0]}</b><br>"
+                + t("barr_pleno", lang) + " %{customdata[1]:,}"
+                + "<extra></extra>"
+            ),
+            showlegend=False,
+        ))
+    fig.update_yaxes(title_text="", ticksuffix="%", range=[20, 104],
+                     showgrid=True, dtick=20)
+    fig.update_xaxes(title_text="", showgrid=False)
+    fig.update_layout(margin=dict(l=10, r=18, t=14, b=34))
+    return fig

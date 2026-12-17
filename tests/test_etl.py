@@ -965,8 +965,8 @@ def test_ninguna_lamina_imprime_el_signo_de_porcentaje_dos_veces():
     Un primer intento buscaba `{hueco}%` en los textos y marcaba por nombre
     de hueco. Daba falso positivo en `expl_promedio`, donde `{pct}` se llena
     con un número pelado y el `%` de la plantilla es correcto. El nombre del
-    hueco no dice quién lo llena; el texto armado, sí. Así que se arman las
-    ocho láminas con los datos reales y se mira lo que sale.
+    hueco no dice quién lo llena; el texto armado, sí. Así que se arman
+    todas las láminas con los datos reales y se mira lo que sale.
     """
     import pandas as pd
 
@@ -996,6 +996,9 @@ def test_ninguna_lamina_imprime_el_signo_de_porcentaje_dos_veces():
         curva_global=metrics.curva_de_vida(base),
         desglose=metrics.desglose_del_indice(base, pais_expl),
         gusto=gusto, pais_expl=pais_expl, tapas={}, seleccion=[],
+        # Sobre el ranking ENTERO, no sobre la ventana: los barridos son
+        # cuatro semanas de 2021 y 2025, y ninguna cae en las últimas 52.
+        barridos=metrics.dominio_semanal(ranking),
     )
     contexto.pop("gem_")
 

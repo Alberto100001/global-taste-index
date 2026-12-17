@@ -564,3 +564,38 @@ def desglose_del_indice(
         .sort_values("puesto")
         .reset_index(drop=True)
     )
+
+
+def dominio_semanal(ranking: pd.DataFrame) -> pd.DataFrame:
+    """Por semana: el título más extendido en el puesto 1, y hasta dónde llegó.
+
+    Devuelve `semana`, `titulo`, `paises`, `de` y `share`. El denominador es
+    **el padrón de esa semana**, no el de hoy: el número de países con datos
+    cambia a lo largo de la serie, y mezclarlos daría cosas como «número uno
+    en 94 de 93 países».
+
+    `share == 1` es un barrido completo: ningún país puso otra cosa primero.
+    """
+    vacia = pd.DataFrame(columns=["semana", "titulo", "paises", "de", "share"])
+    if ranking.empty or "puesto" not in ranking.columns:
+        return vacia
+
+    por_semana = ranking.groupby("semana", observed=True)["pais"].nunique()
+    primeros = ranking[ranking["puesto"] == 1]
+    if primeros.empty:
+        return vacia
+
+    serie = (
+        primeros.groupby(["semana", "titulo"], observed=True)["pais"]
+        .nunique().rename("paises").reset_index()
+        # Empate dentro de una semana: gana el que ordene primero por
+        # nombre, para que la serie sea estable entre corridas.
+        .sort_values(["paises", "titulo"], ascending=[False, True])
+        .drop_duplicates("semana")
+        .sort_values("semana")
+        .reset_index(drop=True)
+    )
+    serie["titulo"] = serie["titulo"].astype(str)
+    serie["de"] = serie["semana"].map(por_semana).astype(int)
+    serie["share"] = serie["paises"] / serie["de"]
+    return serie

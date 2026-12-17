@@ -47,7 +47,7 @@ from shinywidgets import output_widget, render_plotly
 from src import charts, metrics, narrative, theme
 from src.i18n import pais_label, t
 
-TOTAL_LAMINAS = 8
+TOTAL_LAMINAS = 9
 
 # De dónde salen las tapas. El path es relativo y el ancho se elige en la URL.
 TMDB_IMG = "https://image.tmdb.org/t/p/w342"
@@ -353,6 +353,17 @@ def laminas_server(
     def desglose_df() -> pd.DataFrame:
         return metrics.desglose_del_indice(base(), pais_mas_propio())
 
+    @reactive.calc
+    def barridos_df() -> pd.DataFrame:
+        """Los barridos salen del histórico entero, no de la ventana.
+
+        El resto de la presentación respeta el filtro de período, y está
+        bien: son cifras de «ahora». Ésta no. Son cuatro semanas en cinco
+        años y medio, y con el filtro por defecto de 52 semanas ninguna de
+        ellas entraría: la lámina diría que nunca pasó.
+        """
+        return metrics.dominio_semanal(datos()[0])
+
     def _todo():
         """Los argumentos de `_construir`, en un solo lugar.
 
@@ -367,6 +378,7 @@ def laminas_server(
             desglose=desglose_df(), gusto=gusto_df(),
             pais_expl=pais_mas_propio(), tapas=tapas(),
             seleccion=seleccion(),
+            barridos=barridos_df(),
         )
 
     @reactive.calc
@@ -525,7 +537,7 @@ def _numerar(i: int, texto: str) -> str:
 
 def _construir(
     i, lg, paleta, h, base, foco, sem, af, gem, curva, curva_global, desglose,
-    gusto, pais_expl, tapas, seleccion,
+    gusto, pais_expl, tapas, seleccion, barridos,
 ) -> Lamina:
     pais = pais_label(foco, lg)
 
@@ -748,6 +760,44 @@ def _construir(
             ),
             pie=t("lam_5_pie", lg, pais=pais, global_s2=_pct(g_s2, lg)),
             figura=charts.curva_de_vida(curva, paleta, lg),
+        )
+
+    if i == 7:
+        plenos = barridos[barridos["share"] >= 1.0] if len(barridos) else barridos
+        if not len(barridos):
+            return Lamina(_numerar(i, t("lam_barr_rotulo", lg)),
+                          t("lam_sin_datos", lg), "")
+        titulos_plenos = list(dict.fromkeys(plenos["titulo"].astype(str)))
+        # Lo que estuvo más cerca sin lograrlo. Es la mitad de la historia:
+        # sin eso, «cuatro veces» no tiene con qué compararse.
+        casi = barridos[barridos["share"] < 1.0].nlargest(1, "share")
+        fila = casi.iloc[0] if len(casi) else None
+        return Lamina(
+            rotulo=_numerar(i, t("lam_barr_rotulo", lg)),
+            titular=(
+                t("lam_barr_titular", lg,
+                  veces=metrics.fmt_entero(len(plenos), lg),
+                  semanas=metrics.fmt_entero(len(barridos), lg),
+                  titulos=" · ".join(titulos_plenos))
+                if len(plenos) else t("lam_barr_ninguno", lg,
+                                      semanas=metrics.fmt_entero(len(barridos), lg))
+            ),
+            pie=(
+                t("lam_barr_pie", lg,
+                  titulo=str(fila["titulo"]),
+                  falta=metrics.fmt_entero(int(fila["de"]) - int(fila["paises"]), lg),
+                  de=metrics.fmt_entero(int(fila["de"]), lg),
+                  fecha=str(pd.Timestamp(fila["semana"]).date()))
+                if fila is not None else ""
+            ),
+            figura=charts.barridos(barridos, paleta, lg),
+            fichas=[
+                Ficha(tapas.get(x), x,
+                      metrics.fmt_entero(
+                          int(plenos[plenos["titulo"] == x]["de"].iloc[0]), lg),
+                      t("ficha_barrido", lg))
+                for x in titulos_plenos[:2]
+            ],
         )
 
     # Cierre. Sin gráfico: las tres decisiones son lo único que tiene que

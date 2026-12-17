@@ -275,6 +275,24 @@ TEXTOS: dict[str, dict[str, str]] = {
                              "recién entró tiene {nuevo}. Es al revés de lo "
                              "que parece: el veterano no está por caerse, "
                              "está probando que aguanta.",
+        # --- Lámina: los barridos completos ------------------------------
+        "lam_barr_rotulo": "Cuando el mundo entero mira lo mismo",
+        "lam_barr_titular": "En {semanas} semanas de datos, el planeta se "
+                            "puso de acuerdo {veces} veces. Dos títulos, "
+                            "nada más: {titulos}.",
+        "lam_barr_ninguno": "En {semanas} semanas de datos no hubo una sola "
+                            "en que todos los países pusieran lo mismo "
+                            "primero.",
+        "lam_barr_pie": "Un barrido es que <b>ningún</b> país haya puesto "
+                        "otra cosa en el primer puesto. Lo más cerca que se "
+                        "estuvo sin lograrlo fue «{titulo}», el {fecha}: le "
+                        "faltó {falta} de {de} países. Ese país fue "
+                        "<b>Dinamarca</b>, que esa semana estaba mirando "
+                        "<i>The Chestnut Man</i>, una serie danesa. Es, en "
+                        "una línea, lo que mide todo este tablero.",
+        "barr_paises": "países",
+        "barr_pleno": "Número uno en los",
+        "ficha_barrido": "países, todos",
         "volver_inicio": "Portada",
         "inicio_sin_datos": "Todavía no hay datos procesados.",
         "inicio_sobretitulo": "Netflix Top 10 · 93 países · una pregunta",
@@ -769,6 +787,22 @@ TEXTOS: dict[str, dict[str, str]] = {
                              "just arrived has {nuevo}. It is the opposite "
                              "of what it looks like: the veteran is not "
                              "about to fall, it is proving it can hold.",
+        # --- Slide: the clean sweeps --------------------------------------
+        "lam_barr_rotulo": "When the whole world watches the same thing",
+        "lam_barr_titular": "In {semanas} weeks of data, the planet agreed "
+                            "{veces} times. Two titles, and only two: "
+                            "{titulos}.",
+        "lam_barr_ninguno": "In {semanas} weeks of data there was never one "
+                            "where every country put the same thing first.",
+        "lam_barr_pie": "A sweep means <b>no</b> country put anything else "
+                        "at number one. The closest miss was “{titulo}” on "
+                        "{fecha}, short by {falta} of {de} countries. That "
+                        "country was <b>Denmark</b>, which was watching "
+                        "<i>The Chestnut Man</i>, a Danish series, that "
+                        "week. That is this whole dashboard in one line.",
+        "barr_paises": "countries",
+        "barr_pleno": "Number one in all",
+        "ficha_barrido": "countries, every one",
         "volver_inicio": "Home",
         "inicio_sin_datos": "No processed data yet.",
         "inicio_sobretitulo": "Netflix Top 10 · 93 countries · one question",
