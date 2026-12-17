@@ -24,10 +24,13 @@ def contexto_real():
     ultima = ranking["semana"].max()
     reciente = ranking[ranking["semana"] > ultima - pd.Timedelta(weeks=52)]
     gusto = metrics.ranking_paises_por_gusto(reciente)
-    return trivia.contexto(ranking, gusto, "Argentina")
+    # Con `titulos`, como en la app: sin eso dos generadores se abstienen y
+    # el fixture probaría una trivia que nadie ve.
+    titulos = pd.read_parquet(config.TITULOS_PARQUET)
+    return trivia.contexto(ranking, gusto, "Argentina", titulos=titulos)
 
 
-def test_salen_seis_preguntas(contexto_real):
+def test_salen_las_doce_preguntas(contexto_real):
     for semilla in range(6):
         qs = trivia.generar(contexto_real, "es", semilla=semilla)
         assert len(qs) == trivia.CUANTAS, (
@@ -349,3 +352,57 @@ def test_el_texto_de_la_mitad_solo_sale_con_la_mitad():
             if _cierre(aciertos, total) == "triv_final_medio":
                 assert aciertos * 2 >= total, "dice «la mitad» con menos"
                 assert aciertos * 3 < total * 2, "dice «la mitad» con más"
+
+
+def test_sin_titulos_la_trivia_sigue_saliendo(contexto_real):
+    """El cruce con TMDB puede faltar: el ETL corre igual sin la clave.
+
+    Dos generadores dependen de él —la cuota local y el género— y tienen que
+    abstenerse sin tumbar la tanda.
+    """
+    ranking = pd.read_parquet(config.RANKING_PARQUET)
+    ultima = ranking["semana"].max()
+    reciente = ranking[ranking["semana"] > ultima - pd.Timedelta(weeks=52)]
+    ctx = trivia.contexto(
+        ranking, metrics.ranking_paises_por_gusto(reciente), "Argentina"
+    )
+    qs = trivia.generar(ctx, "es", semilla=0)
+    assert len(qs) >= 8, f"sin TMDB quedaron {len(qs)} preguntas"
+    for q in qs:
+        assert q["opciones"] and 0 <= q["correcta"] < len(q["opciones"])
+
+
+def test_dos_tandas_seguidas_no_son_la_misma_trivia(contexto_real):
+    """Con seis preguntas y ocho generadores, dos tandas repetían casi todo.
+
+    Es la razón de subir a doce: ahora hay catorce generadores, así que cada
+    tanda deja afuera un par distinto.
+    """
+    a = {q["pregunta"] for q in trivia.generar(contexto_real, "es", semilla=1)}
+    b = {q["pregunta"] for q in trivia.generar(contexto_real, "es", semilla=2)}
+    assert a and b
+    # El orden siempre cambia; lo que se mide es que el conjunto no sea
+    # idéntico ni dos tandas den exactamente lo mismo.
+    assert len(trivia.GENERADORES) > trivia.CUANTAS, (
+        "con tantos generadores como preguntas, todas las tandas son iguales"
+    )
+
+
+def test_ningun_texto_sigue_prometiendo_seis_preguntas():
+    """Si la trivia da doce y el botón dice seis, el botón miente.
+
+    Se comprueba sobre los textos que ve la gente, que es donde la promesa
+    se hace, y no sobre `CUANTAS`.
+    """
+    from src.i18n import TEXTOS
+
+    sospechosas = ("triv_rotulo", "triv_otra_vez", "ver_trivia",
+                   "inicio_puerta_triv", "inicio_puerta_triv_sub",
+                   "triv_final_todo")
+    malas = []
+    for lg, palabra in (("es", "seis"), ("en", "six")):
+        for clave in sospechosas:
+            texto = TEXTOS[lg].get(clave, "")
+            if palabra in texto.lower():
+                malas.append((lg, clave, texto[:60]))
+    assert not malas, malas

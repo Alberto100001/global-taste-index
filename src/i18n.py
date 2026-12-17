@@ -195,13 +195,13 @@ TEXTOS: dict[str, dict[str, str]] = {
         "acc_tonto": "Modelo tonto",
         "ver_modelo": "El modelo",
         # --- La trivia ---------------------------------------------------
-        "triv_rotulo": "Seis preguntas",
+        "triv_rotulo": "Doce preguntas",
         "triv_titulo": "¿Cuánto creés que sabés del gusto global?",
         "triv_bajada": "Las respuestas salen del dato de esta semana, no de "
                        "un guión. Al final de cada una está el número real y "
                        "dónde vive dentro del tablero.",
         "triv_empezar": "Empezar",
-        "triv_otra_vez": "Otras seis",
+        "triv_otra_vez": "Otras doce",
         "triv_siguiente": "Siguiente",
         "triv_ver_resultado": "Ver el resultado",
         "triv_progreso": "{n} de {total}",
@@ -212,7 +212,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "triv_ir_presentacion": "Verlo en la presentación →",
         "triv_ir_modelo": "Verlo en el modelo →",
         "triv_final_tit": "{aciertos} de {total}",
-        "triv_final_todo": "Las seis. O ya conocías el tablero, o tenés "
+        "triv_final_todo": "Las doce. O ya conocías el tablero, o tenés "
                            "buen olfato para los datos.",
         "triv_final_casi": "Bien. Las que fallaste son las que más dicen: "
                            "son los lugares donde la intuición y el dato no "
@@ -226,7 +226,7 @@ TEXTOS: dict[str, dict[str, str]] = {
                             "que es justo para lo que sirve medirlo.",
         "triv_sin_preguntas": "No hay datos suficientes para armar las "
                               "preguntas.",
-        "ver_trivia": "Seis preguntas",
+        "ver_trivia": "Doce preguntas",
 
         "triv_formato_q": "A igual puesto —digamos el {puesto}—, ¿qué "
                           "aguanta más en el Top 10?",
@@ -235,6 +235,29 @@ TEXTOS: dict[str, dict[str, str]] = {
         "triv_formato_dato": "En el puesto {puesto}, una serie sigue ahí la "
                              "semana siguiente el {serie} de las veces; una "
                              "película, el {peli}.",
+        "triv_gemelo_q": "¿Con qué país comparte más títulos el Top 10 de {pais}?",
+        "triv_gemelo_dato": "{pais} y {otro} comparten el {pct} de los títulos "
+                            "que pasaron por sus Top 10. Dos mercados así se "
+                            "negocian juntos.",
+        "triv_cuota_q": "¿Qué país llena más su Top 10 con contenido producido "
+                        "en su propio país?",
+        "triv_cuota_dato": "En {pais} el {pct} del Top 10 es producción local. "
+                           "Es la medida de cuánta pantalla gana la industria "
+                           "de cada país.",
+        "triv_paises_q": "¿Cuántos países llegó a medir este tablero en todo "
+                         "el histórico?",
+        "triv_paises_dato": "{n} países con Top 10 publicado alguna vez. En una "
+                            "semana dada son algunos menos: el padrón cambió, "
+                            "y por eso el encabezado muestra otro número.",
+        "triv_efimeros_q": "¿Qué parte de los títulos aparece una sola semana "
+                           "en el Top 10 y no vuelve nunca?",
+        "triv_efimeros_dato": "El {pct}. La mayor parte del catálogo que entra "
+                              "al Top 10 pasa una vez y desaparece.",
+        "triv_veterano_q": "¿Qué título aguantó más semanas en algún Top 10?",
+        "triv_veterano_dato": "«{titulo}», con {n} semanas. Un título que "
+                              "aguanta es pantalla que no hay que reponer.",
+        "triv_genero_q": "¿Qué género aparece más veces en los Top 10 del mundo?",
+        "triv_genero_dato": "{genero}, con el {pct} de las apariciones.",
         "triv_propio_q": "¿Qué país mira lo más distinto del resto del mundo?",
         "triv_propio_dato": "{pais}, con un índice de {v}. Es el más alto de "
                             "los {total} países con datos: lo que ve casi no "
@@ -321,12 +344,27 @@ TEXTOS: dict[str, dict[str, str]] = {
         "inicio_puerta_pres": "Ver la presentación",
         "inicio_puerta_pres_sub": "Ocho láminas con los hallazgos, para pasar "
                                   "de corrido. Se descarga.",
+        "rango_ok": "{n} semanas en el rango.",
+        "rango_vacio": "No hay ninguna semana entre esas dos fechas. Ampliá el rango.",
+        "fm_titulo": "{pais} frente al mundo",
+        "fm_indice": "Gusto propio",
+        "fm_puesto": "Puesto",
+        "fm_puesto_det": "De {top}, el más propio, a {fondo}, el más global.",
+        "fm_cuota": "Cuota local",
+        "fm_cuota_det": "Puesto {puesto} de {de}. La mediana es {mediana}.",
+        "fm_gemelo": "Mercado más parecido",
+        "fm_gemelo_det": "Comparten el {pct} de los títulos.",
+        "fm_igual_mediana": "Justo en la mediana de los países.",
+        "fm_sobre_mediana": "{cuanto} por encima de la mediana.",
+        "fm_bajo_mediana": "{cuanto} por debajo de la mediana.",
+        "fm_pie": "Sobre el período y el contenido filtrados. El puesto es "
+                  "entre los países con datos en esa ventana.",
         "inicio_puerta_mod": "Ver el modelo",
         "inicio_puerta_mod_sub": "Qué títulos siguen en el Top 10 la semana "
                                  "que viene, con el acierto, la calibración y "
                                  "los coeficientes a la vista.",
-        "inicio_puerta_triv": "Jugar seis preguntas",
-        "inicio_puerta_triv_sub": "Seis preguntas armadas con los datos de "
+        "inicio_puerta_triv": "Jugar doce preguntas",
+        "inicio_puerta_triv_sub": "Doce preguntas armadas con los datos de "
                                   "esta semana. El dato se pega cuando uno se "
                                   "equivoca.",
         "inicio_puerta_tab": "Entrar al tablero",
@@ -341,12 +379,25 @@ TEXTOS: dict[str, dict[str, str]] = {
         "descarga_lista": "Presentación descargada",
         "pie_descarga": "Se descarga como una página web: se abre con doble clic y se imprime a PDF desde el navegador.",
         "ver_tablero": "Volver al tablero",
+        "lam_6_sin_datos": "El período elegido es demasiado corto para "
+                           "sacar conclusiones. Ampliá la ventana.",
+        "lam_3_uno_solo": "En {pais}, «{titulo}» hizo {x} lo esperable. Es el "
+                          "único título con datos suficientes en este período.",
+        "lam_3_uno_solo_pie": "Con un solo título no hay contraste que mostrar. "
+                              "Ampliá el período y aparecen los dos extremos: "
+                              "lo que rinde de más acá y lo que rinde de menos.",
+        "lam_2_corto": "El período elegido es demasiado corto para comparar "
+                       "el gusto de los países.",
+        "lam_2_corto_pie": "El índice de un país se promedia sobre sus "
+                           "semanas, y con menos de {minimo} ese promedio "
+                           "mide ruido, no gusto. Elegí un período más largo "
+                           "y esta lámina vuelve.",
         "lam_sin_datos_rotulo": "Sin datos",
         "lam_sin_datos": "El filtro activo no deja ninguna fila. Ampliá el período o sacá algún país.",
         "lam_0_pie": "{periodo} · {paises} países · {semanas} semanas. Esta semana, «{titulo}» estuvo en el Top 10 del {pct} del mapa.",
         "lam_1_rotulo": "Lo que el mundo mira a la vez",
         "lam_1_titular": "«{titulo}» fue el título más visto en {paises} de los {total} países.",
-        "lam_1_pie": "Pero no todo viaja: de {distintos} títulos que llegaron al #1 en alguna parte, {de_uno} lo hicieron en un solo país. El catálogo global domina la foto y tapa esa otra mitad.",
+        "lam_1_pie": "Pero no todo viaja: **esta semana**, de {distintos} títulos que llegaron al #1 en alguna parte, {de_uno} lo hicieron en un solo país. El catálogo global domina la foto y tapa esa otra mitad. Esta lámina es la foto de la última semana publicada, así que estos dos números no cambian con el período.",
         "lam_2_rotulo": "Pero cada país mira lo suyo",
         "lam_2_titular": "{alto} {g_alto}: su índice es {i_alto} sobre 1. {bajo} {g_bajo}: {i_bajo}.",
         "lam_2_pie": "Un mercado con gusto propio alto no se programa con la lista global: necesita catálogo propio. Uno bajo es barato de programar y difícil de diferenciar.",
@@ -716,13 +767,13 @@ TEXTOS: dict[str, dict[str, str]] = {
         "acc_tonto": "Naive model",
         "ver_modelo": "The model",
         # --- The quiz ------------------------------------------------------
-        "triv_rotulo": "Six questions",
+        "triv_rotulo": "Twelve questions",
         "triv_titulo": "How much do you think you know about global taste?",
         "triv_bajada": "The answers come from this week's data, not from a "
                        "script. Each one ends with the real figure and where "
                        "it lives in the dashboard.",
         "triv_empezar": "Start",
-        "triv_otra_vez": "Six more",
+        "triv_otra_vez": "Twelve more",
         "triv_siguiente": "Next",
         "triv_ver_resultado": "See the result",
         "triv_progreso": "{n} of {total}",
@@ -733,7 +784,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "triv_ir_presentacion": "See it in the presentation →",
         "triv_ir_modelo": "See it in the model →",
         "triv_final_tit": "{aciertos} out of {total}",
-        "triv_final_todo": "All six. Either you already knew the dashboard, "
+        "triv_final_todo": "All twelve. Either you already knew the dashboard, "
                            "or you have a good nose for data.",
         "triv_final_casi": "Good. The ones you missed are the telling ones: "
                            "they are where intuition and the data part ways.",
@@ -745,7 +796,7 @@ TEXTOS: dict[str, dict[str, str]] = {
                             "looks like, which is exactly why it is worth "
                             "measuring.",
         "triv_sin_preguntas": "Not enough data to build the questions.",
-        "ver_trivia": "Six questions",
+        "ver_trivia": "Twelve questions",
 
         "triv_formato_q": "At the same rank — say number {puesto} — what "
                           "holds on longer in the Top 10?",
@@ -754,6 +805,30 @@ TEXTOS: dict[str, dict[str, str]] = {
         "triv_formato_dato": "At number {puesto}, a series is still there "
                              "the following week {serie} of the time; a "
                              "film, {peli}.",
+        "triv_gemelo_q": "Which country shares the most titles with {pais}'s Top 10?",
+        "triv_gemelo_dato": "{pais} and {otro} share {pct} of the titles that "
+                            "passed through their Top 10s. Two markets like "
+                            "that get negotiated together.",
+        "triv_cuota_q": "Which country fills its Top 10 most with content made "
+                        "at home?",
+        "triv_cuota_dato": "In {pais}, {pct} of the Top 10 is local production. "
+                           "It measures how much screen each country's industry "
+                           "wins.",
+        "triv_paises_q": "How many countries has this dashboard measured across "
+                         "its whole history?",
+        "triv_paises_dato": "{n} countries with a Top 10 published at some point. "
+                            "In any given week it is a few less: the roster "
+                            "changed, which is why the header shows another "
+                            "number.",
+        "triv_efimeros_q": "What share of titles show up for one week in the Top "
+                           "10 and never return?",
+        "triv_efimeros_dato": "{pct}. Most of the catalogue that reaches the Top "
+                              "10 passes through once and disappears.",
+        "triv_veterano_q": "Which title lasted the most weeks in any Top 10?",
+        "triv_veterano_dato": "\"{titulo}\", with {n} weeks. A title that holds "
+                              "is screen you do not have to refill.",
+        "triv_genero_q": "Which genre appears most often in the world's Top 10s?",
+        "triv_genero_dato": "{genero}, with {pct} of all appearances.",
         "triv_propio_q": "Which country watches the least like the rest of "
                          "the world?",
         "triv_propio_dato": "{pais}, with an index of {v}. It is the highest "
@@ -841,12 +916,28 @@ TEXTOS: dict[str, dict[str, str]] = {
         "inicio_puerta_pres": "View the presentation",
         "inicio_puerta_pres_sub": "Eight slides with the findings, made to be "
                                   "walked through. Downloadable.",
+        "rango_ok": "{n} weeks in range.",
+        "rango_vacio": "No week falls between those two dates. Widen the range.",
+        "fm_titulo": "{pais} against the world",
+        "fm_indice": "Own taste",
+        "fm_puesto": "Rank",
+        "fm_puesto_det": "From {top}, the most distinctive, to {fondo}, the "
+                         "most global.",
+        "fm_cuota": "Local share",
+        "fm_cuota_det": "Rank {puesto} of {de}. The median is {mediana}.",
+        "fm_gemelo": "Closest market",
+        "fm_gemelo_det": "They share {pct} of their titles.",
+        "fm_igual_mediana": "Right at the median of all countries.",
+        "fm_sobre_mediana": "{cuanto} above the median.",
+        "fm_bajo_mediana": "{cuanto} below the median.",
+        "fm_pie": "Over the selected period and content. The rank is among "
+                  "countries with data in that window.",
         "inicio_puerta_mod": "See the model",
         "inicio_puerta_mod_sub": "Which titles stay in the Top 10 next week, "
                                  "with accuracy, calibration and coefficients "
                                  "in plain sight.",
-        "inicio_puerta_triv": "Play six questions",
-        "inicio_puerta_triv_sub": "Six questions built from this week's data. "
+        "inicio_puerta_triv": "Play twelve questions",
+        "inicio_puerta_triv_sub": "Twelve questions built from this week's data. "
                                   "A fact sticks when you get it wrong.",
         "inicio_puerta_tab": "Open the dashboard",
         "inicio_puerta_tab_sub": "Every chart, with filters by market, period "
@@ -860,12 +951,25 @@ TEXTOS: dict[str, dict[str, str]] = {
         "descarga_lista": "Presentation downloaded",
         "pie_descarga": "It downloads as a web page: double-click to open it and print to PDF from the browser.",
         "ver_tablero": "Back to the dashboard",
+        "lam_6_sin_datos": "The selected period is too short to draw "
+                           "conclusions. Widen the window.",
+        "lam_3_uno_solo": "In {pais}, \"{titulo}\" did {x} what was expected. "
+                          "It is the only title with enough data in this period.",
+        "lam_3_uno_solo_pie": "With a single title there is no contrast to show. "
+                              "Widen the period and both ends appear: what "
+                              "over-indexes here and what under-indexes.",
+        "lam_2_corto": "The selected period is too short to compare "
+                       "countries' taste.",
+        "lam_2_corto_pie": "A country's index is averaged over its weeks, and "
+                           "with fewer than {minimo} that average measures "
+                           "noise, not taste. Pick a longer period and this "
+                           "slide comes back.",
         "lam_sin_datos_rotulo": "No data",
         "lam_sin_datos": "The active filter leaves no rows. Widen the period or drop a country.",
         "lam_0_pie": "{periodo} · {paises} countries · {semanas} weeks. This week \"{titulo}\" was in the Top 10 of {pct} of the map.",
         "lam_1_rotulo": "What the world watches at once",
         "lam_1_titular": "\"{titulo}\" was the most-watched title in {paises} of the {total} countries.",
-        "lam_1_pie": "But not everything travels: of {distintos} titles that reached #1 somewhere, {de_uno} did so in a single country. The global catalogue dominates the snapshot and hides that other half.",
+        "lam_1_pie": "But not everything travels: **this week**, of {distintos} titles that reached #1 somewhere, {de_uno} did so in a single country. The global catalogue dominates the snapshot and hides that other half. This slide is the snapshot of the latest published week, so these two numbers do not move with the period.",
         "lam_2_rotulo": "Yet each country watches its own",
         "lam_2_titular": "{alto} {g_alto}: its index is {i_alto} out of 1. {bajo} {g_bajo}: {i_bajo}.",
         "lam_2_pie": "A market with high own taste cannot be programmed off the global list: it needs its own catalogue. A low one is cheap to programme and hard to differentiate.",

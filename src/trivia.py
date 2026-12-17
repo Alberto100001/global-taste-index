@@ -28,7 +28,7 @@ import random
 import pandas as pd
 
 from src import metrics
-from src.i18n import pais_label, t
+from src.i18n import genero_label, pais_label, t
 
 LATAM = ["Argentina", "Brazil", "Mexico", "Chile",
          "Colombia", "Peru", "Uruguay"]
@@ -36,7 +36,10 @@ LATAM = ["Argentina", "Brazil", "Mexico", "Chile",
 # Cuántas preguntas ve alguien de una sentada. Seis: suficiente para que
 # aparezca algo que sorprenda, poco para que un director no sienta que le
 # hicieron perder el tiempo.
-CUANTAS = 6
+# Doce y no seis: con seis, dos tandas seguidas repetían casi todo, porque
+# los generadores eran ocho. Ahora son catorce, así que cada tanda deja
+# afuera un par y dos tandas seguidas no se parecen.
+CUANTAS = 12
 
 
 def _mezclar(opciones: list[str], correcta: int, rnd: random.Random):
@@ -275,6 +278,148 @@ def _pelicula_o_serie(ctx, lang, rnd):
     }
 
 
+
+# --------------------------------------------------------------------------- #
+# Seis más, para que doce preguntas no sean las mismas ocho de siempre
+# --------------------------------------------------------------------------- #
+def _mercado_gemelo(ctx, lang, rnd):
+    """Con qué país comparte catálogo el mercado elegido.
+
+    Es la pregunta que un Country Manager hace de verdad: si dos mercados
+    ven lo mismo, se negocian juntos.
+    """
+    gem, pais = ctx.get("gemelos"), ctx["mercado"]
+    if gem is None or len(gem) < 6 or not pais:
+        return None
+    correcto = str(gem.iloc[0]["pais"])
+    # Los señuelos salen de la mitad que menos se parece: claramente
+    # equivocados, no a un pelo de ser ciertos.
+    pozo = [str(x) for x in gem.iloc[len(gem) // 2:]["pais"]]
+    ops = [correcto] + rnd.sample(pozo, 3)
+    ops, correcta = _mezclar([pais_label(x, lang) for x in ops], 0, rnd)
+    return {
+        "pregunta": t("triv_gemelo_q", lang, pais=pais_label(pais, lang)),
+        "opciones": ops,
+        "correcta": correcta,
+        "dato": t("triv_gemelo_dato", lang, pais=pais_label(pais, lang),
+                  otro=pais_label(correcto, lang),
+                  pct=metrics.fmt_pct(float(gem.iloc[0]["solapamiento"]), 1, lang)),
+        "donde": "tablero",
+    }
+
+
+def _cuota_local(ctx, lang, rnd):
+    """Qué parte del Top 10 de un mercado es contenido de ese mismo país."""
+    cuota = ctx.get("cuota")
+    if cuota is None or len(cuota) < 8:
+        return None
+    fila = cuota.iloc[0]
+    correcto = str(fila["pais"])
+    pozo = [str(x) for x in cuota.iloc[len(cuota) // 2:]["pais"]]
+    ops = [correcto] + rnd.sample(pozo, 3)
+    ops, correcta = _mezclar([pais_label(x, lang) for x in ops], 0, rnd)
+    return {
+        "pregunta": t("triv_cuota_q", lang),
+        "opciones": ops,
+        "correcta": correcta,
+        "dato": t("triv_cuota_dato", lang, pais=pais_label(correcto, lang),
+                  pct=metrics.fmt_pct(float(fila["cuota_local"]), 1, lang)),
+        "donde": "tablero",
+    }
+
+
+def _cuantos_paises(ctx, lang, rnd):
+    """Cuántos países mide el tablero. La escala, que casi nadie registra."""
+    total = ctx.get("paises_total") or 0
+    if total < 10:
+        return None
+    # Señuelos a distancia suficiente para que no sea adivinar por un pelo.
+    opciones = sorted({total, max(5, total // 2), total * 2, total + 35})
+    if len(opciones) < 4:
+        return None
+    ops = [metrics.fmt_entero(x, lang) for x in opciones]
+    correcta = opciones.index(total)
+    ops, correcta = _mezclar(ops, correcta, rnd)
+    return {
+        "pregunta": t("triv_paises_q", lang),
+        "opciones": ops,
+        "correcta": correcta,
+        "dato": t("triv_paises_dato", lang, n=metrics.fmt_entero(total, lang)),
+        "donde": "tablero",
+    }
+
+
+def _efimeros(ctx, lang, rnd):
+    """Qué parte del catálogo aparece una semana y no vuelve."""
+    ef = ctx.get("efimeros")
+    if ef is None:
+        return None
+    real = round(float(ef) * 100)
+    candidatos = sorted({real, max(5, real - 25), min(95, real + 25),
+                         max(2, real - 45)})
+    if len(candidatos) < 4:
+        return None
+    ops = [metrics.fmt_pct(x, 0, lang) for x in candidatos]
+    correcta = candidatos.index(real)
+    ops, correcta = _mezclar(ops, correcta, rnd)
+    return {
+        "pregunta": t("triv_efimeros_q", lang),
+        "opciones": ops,
+        "correcta": correcta,
+        "dato": t("triv_efimeros_dato", lang,
+                  pct=metrics.fmt_pct(real, 0, lang)),
+        "donde": "tablero",
+    }
+
+
+def _titulo_mas_semanas(ctx, lang, rnd):
+    """El título que más aguantó en el Top 10, contando semanas."""
+    perm = ctx.get("perm")
+    if perm is None or len(perm) < 6:
+        return None
+    correcto = str(perm.iloc[0]["titulo"])
+    # Un empate en el tope deja la pregunta sin respuesta única.
+    if len(perm) > 1 and int(perm.iloc[0]["semanas"]) == int(perm.iloc[1]["semanas"]):
+        return None
+    pozo = [str(x) for x in perm.iloc[len(perm) // 2:]["titulo"]]
+    if len(pozo) < 3:
+        return None
+    ops = [correcto] + rnd.sample(pozo, 3)
+    ops, correcta = _mezclar(ops, 0, rnd)
+    return {
+        "pregunta": t("triv_veterano_q", lang),
+        "opciones": ops,
+        "correcta": correcta,
+        "dato": t("triv_veterano_dato", lang, titulo=correcto,
+                  n=metrics.fmt_entero(int(perm.iloc[0]["semanas"]), lang)),
+        "donde": "tablero",
+    }
+
+
+def _genero_mas_visto(ctx, lang, rnd):
+    """El género que más aparece en los Top 10 del mundo."""
+    gen = ctx.get("generos")
+    if gen is None or len(gen) < 5:
+        return None
+    correcto = str(gen.index[0])
+    if len(gen) > 1 and int(gen.iloc[0]) == int(gen.iloc[1]):
+        return None
+    pozo = [str(x) for x in gen.index[len(gen) // 2:]]
+    if len(pozo) < 3:
+        return None
+    ops = [correcto] + rnd.sample(pozo, 3)
+    ops, correcta = _mezclar([genero_label(x, lang) for x in ops], 0, rnd)
+    return {
+        "pregunta": t("triv_genero_q", lang),
+        "opciones": ops,
+        "correcta": correcta,
+        "dato": t("triv_genero_dato", lang, genero=genero_label(correcto, lang),
+                  pct=metrics.fmt_pct(
+                      100.0 * float(gen.iloc[0]) / float(gen.sum()), 1, lang)),
+        "donde": "tablero",
+    }
+
+
 GENERADORES = [
     _pelicula_o_serie,
     _pais_mas_propio,
@@ -284,14 +429,23 @@ GENERADORES = [
     _titulo_de_la_semana,
     _momento_mas_global,
     _aguante_del_veterano,
+    _mercado_gemelo,
+    _cuota_local,
+    _cuantos_paises,
+    _efimeros,
+    _titulo_mas_semanas,
+    _genero_mas_visto,
 ]
 
 
-def contexto(ranking: pd.DataFrame, gusto: pd.DataFrame, mercado: str) -> dict:
+def contexto(ranking: pd.DataFrame, gusto: pd.DataFrame, mercado: str,
+             titulos: pd.DataFrame | None = None) -> dict:
     """Todo lo que los generadores necesitan, calculado una sola vez."""
     ctx = {
         "gusto": gusto,
         "mercado": mercado,
+        "ranking": ranking,
+        "titulos": titulos if titulos is not None else pd.DataFrame(),
         "paises_total": int(ranking["pais"].nunique()) if not ranking.empty else 0,
         "alcance_semana": pd.DataFrame(columns=["titulo", "paises"]),
         "cumbres": pd.DataFrame(columns=["titulo", "semana", "paises"]),
@@ -336,6 +490,33 @@ def contexto(ranking: pd.DataFrame, gusto: pd.DataFrame, mercado: str) -> dict:
     # con una tabla y no dependa de que alguien crea en la regresión.
     ctx["aguante"] = _medir_aguante(ranking)
     ctx["formato"] = _medir_formato(ranking)
+
+    # --- Lo que piden los seis generadores nuevos -------------------------
+    if mercado:
+        ctx["gemelos"] = metrics.mercados_gemelos(ranking, mercado)
+
+    perm = metrics.permanencia(ranking)
+    if not perm.empty:
+        ctx["perm"] = perm.sort_values("semanas", ascending=False).reset_index(
+            drop=True
+        )
+        # Qué parte del catálogo aparece una vez y no vuelve.
+        ctx["efimeros"] = float((perm["semanas"] == 1).mean())
+
+    titulos = ctx.get("titulos")
+    if titulos is not None and not titulos.empty:
+        cuota = metrics.cuota_local(ranking, titulos)
+        if not cuota.empty:
+            ctx["cuota"] = cuota.sort_values(
+                "cuota_local", ascending=False
+            ).reset_index(drop=True)
+        if "genero_principal" in titulos.columns:
+            cruce = ranking.merge(
+                titulos[["titulo", "genero_principal"]].drop_duplicates("titulo"),
+                on="titulo", how="left",
+            ).dropna(subset=["genero_principal"])
+            if not cruce.empty:
+                ctx["generos"] = cruce["genero_principal"].value_counts()
     return ctx
 
 

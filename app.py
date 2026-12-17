@@ -699,6 +699,21 @@ _REGLAS_CSS += """
         /* La implicancia: el hecho arriba, la lectura abajo. Se distingue
            con una guia a la izquierda y menos peso, no con otro color, para
            que no parezca una alerta. */
+        /* La ficha del mercado elegido. Numeros grandes y en fila: la
+           respuesta tiene que leerse sin buscarla. */
+        .rango-aviso { font-size: .72rem; opacity: .7; margin-top: .3rem; }
+        .rango-mal { color: var(--gti-malo, #B4352F); opacity: 1; font-weight: 500; }
+        .fm-fila { display: flex; flex-wrap: wrap; gap: 1.1rem 2.2rem;
+                   padding: .35rem 1rem .5rem; }
+        .fm-dato { flex: 1 1 11rem; min-width: 10rem; }
+        .fm-num { font-size: 1.62rem; font-weight: 600; line-height: 1.15;
+                  color: var(--gti-principal); }
+        .fm-rot { font-size: .7rem; letter-spacing: .055em; font-weight: 600;
+                  text-transform: uppercase; color: var(--gti-muted);
+                  margin-top: .12rem; }
+        .fm-det { font-size: .76rem; line-height: 1.4; color: var(--gti-muted);
+                  margin-top: .22rem; }
+        .fm-pie { font-size: .68rem; opacity: .55; padding: 0 1rem .7rem; }
         .vineta-implica { font-size: .82rem; line-height: 1.45; margin: .15rem 0 .1rem;
                           padding-left: .62rem; border-left: 2px solid var(--gti-borde,
                           rgba(128,128,128,.32)); color: var(--gti-muted); }
@@ -1039,7 +1054,14 @@ PERIODOS = {
     "26": ("Últimos 6 meses", "Last 6 months"),
     "52": ("Último año", "Last year"),
     "0": ("Toda la serie", "Full history"),
+    # Las ventanas de arriba cuelgan siempre de la última semana publicada.
+    # Ésta no: deja elegir las dos puntas, que es lo que hace falta para
+    # mirar un trimestre concreto o el mismo mes del año pasado.
+    "custom": ("Entre dos fechas…", "Between two dates…"),
 }
+
+PRIMERA_SEMANA = SEMANAS[0] if SEMANAS else None
+ULTIMA_SEMANA = SEMANAS[-1] if SEMANAS else None
 
 # El mercado en foco. El Round 4 lo pidió por su cuenta —dos de los seis
 # panelistas, sin conocer el Round 3— y es lo que vuelve contestable la
@@ -1095,6 +1117,21 @@ app_ui = ui.page_sidebar(
                 "ventana", "Período",
                 choices={k: v[0] for k, v in PERIODOS.items()},
                 selected="52",
+            ),
+            # Aparece sólo con "Entre dos fechas". Ocupar lugar con un
+            # control que no hace nada es peor que no tenerlo.
+            ui.panel_conditional(
+                "input.ventana === 'custom'",
+                ui.input_date_range(
+                    "rango", "",
+                    start=(PRIMERA_SEMANA if ULTIMA_SEMANA is None
+                           else max(PRIMERA_SEMANA,
+                                    ULTIMA_SEMANA - pd.Timedelta(weeks=52))),
+                    end=ULTIMA_SEMANA,
+                    min=PRIMERA_SEMANA, max=ULTIMA_SEMANA,
+                    format="dd/mm/yyyy", separator=" – ", width="100%",
+                ),
+                ui.output_ui("aviso_rango"),
             ),
             ui.input_select(
                 "categorias_sel", "Contenido",
@@ -1268,14 +1305,35 @@ def server(input, output, session):
     @reactive.calc
     def ventana_semanas() -> int:
         """Cuántas semanas pide el período elegido. 0 significa toda la serie."""
-        pedido = int(input.ventana() or 52)
+        elegido = input.ventana() or "52"
+        if elegido == "custom":
+            # El largo lo define el rango, no un número fijo. Se mide acá
+            # para que el período anterior siga siendo "otro tanto".
+            return len(semanas_filtro())
+        pedido = int(elegido)
         return len(SEMANAS) if pedido == 0 else min(pedido, len(SEMANAS))
 
     @reactive.calc
     def semanas_filtro() -> list:
+        """Las semanas que quedan dentro del período elegido.
+
+        Con "Entre dos fechas" el recorte es por fecha y no por cantidad: se
+        toman las semanas cuyo cierre cae dentro del rango. Si el rango no
+        contiene ninguna —se puede elegir una semana al medio de dos— se
+        devuelve vacío y el tablero avisa, en vez de mostrar el último año
+        como si nada hubiera cambiado.
+        """
         if not SEMANAS:
             return []
-        return SEMANAS[-ventana_semanas():]
+        if (input.ventana() or "") != "custom":
+            return SEMANAS[-ventana_semanas():]
+        rango = input.rango()
+        if not rango or len(rango) != 2 or not rango[0] or not rango[1]:
+            return SEMANAS[-52:]
+        desde, hasta = (pd.Timestamp(rango[0]), pd.Timestamp(rango[1]))
+        if desde > hasta:
+            desde, hasta = hasta, desde
+        return [s for s in SEMANAS if desde <= pd.Timestamp(s) <= hasta]
 
     @reactive.calc
     def categorias_filtro() -> list[str]:
@@ -1315,9 +1373,19 @@ def server(input, output, session):
         if ranking.empty:
             return ranking
         n = ventana_semanas()
-        if len(SEMANAS) < 2 * n:
+        if not n:
             return ranking.iloc[0:0]
-        sem = SEMANAS[-2 * n:-n]
+        # Las n semanas inmediatamente ANTERIORES a la ventana elegida, no
+        # las anteriores al final de la serie. Con "Entre dos fechas" en el
+        # medio del histórico, lo segundo comparaba contra un bloque que no
+        # tiene nada que ver, y los deltas de los KPIs quedaban mintiendo.
+        actuales = semanas_filtro()
+        if not actuales:
+            return ranking.iloc[0:0]
+        corte = SEMANAS.index(actuales[0])
+        if corte < n:
+            return ranking.iloc[0:0]
+        sem = SEMANAS[corte - n:corte]
         df = ranking[ranking["semana"].isin(sem)]
         cats = categorias_filtro()
         if cats:
@@ -1776,6 +1844,12 @@ def server(input, output, session):
             ),
             ui.nav_panel(
                 _acto("tab_gusto"),
+                # Round 3: va ANTES del ranking, no después. El ranking dibuja
+                # doce arriba y doce abajo, así que un país del medio no está
+                # — y Argentina, que es el mercado por defecto, cae justo en
+                # el puesto 47 de 93. Quien abre esta pestaña buscando su
+                # mercado lo encontraba en ninguna parte.
+                ui.output_ui("ficha_mercado"),
                 ui.card(
                     _cabecera_grafico(t("g_ranking_gusto", lg),
                                       t("g_ranking_gusto_sub", lg)),
@@ -2048,6 +2122,83 @@ def server(input, output, session):
     @render_plotly
     def g_alcance():
         return charts.alcance_vs_horas(titulos_con_alcance(), tk(), lang())
+
+    @render.ui
+    def aviso_rango():
+        """Qué quedó dentro del rango, dicho en semanas.
+
+        El selector habla en fechas y el tablero piensa en semanas: entre
+        dos martes puede no haber ninguna. Sin esto, elegir un rango flaco
+        deja todo vacío sin que nada diga por qué.
+        """
+        if (input.ventana() or "") != "custom":
+            return None
+        lg = lang()
+        n = len(semanas_filtro())
+        if not n:
+            return ui.div(t("rango_vacio", lg), class_="rango-aviso rango-mal")
+        return ui.div(t("rango_ok", lg, n=n), class_="rango-aviso")
+
+    @render.ui
+    def ficha_mercado():
+        """Dónde cae el mercado elegido, dicho en números y no en un gráfico.
+
+        El Round 3 lo pidió así: *"si mi cliente está en el medio,
+        desaparece"*. El ranking de al lado dibuja las puntas; esto contesta
+        por el país que eligió quien mira, esté donde esté.
+        """
+        lg = lang()
+        pais = mercado()
+        if not pais:
+            return None
+        f = metrics.ficha_mercado(ranking_filtrado(), datos()[2], pais)
+        if not f:
+            return None
+
+        def dato(valor, rotulo, detalle=None):
+            return ui.div(
+                ui.div(valor, class_="fm-num"),
+                ui.div(rotulo, class_="fm-rot"),
+                (ui.div(detalle, class_="fm-det") if detalle else None),
+                class_="fm-dato",
+            )
+
+        # Dónde cae respecto de la mediana, que es la comparación que se
+        # entiende sin explicar: la mitad de los países está de cada lado.
+        dif = f["indice"] - f["mediana"]
+        if abs(dif) < 0.005:
+            glosa = t("fm_igual_mediana", lg)
+        else:
+            glosa = t("fm_sobre_mediana" if dif > 0 else "fm_bajo_mediana", lg,
+                      cuanto=metrics._miles(abs(dif), 3, lg))
+
+        piezas = [
+            dato(metrics._miles(f["indice"], 3, lg), t("fm_indice", lg), glosa),
+            dato(f"{f['puesto']} / {f['de']}", t("fm_puesto", lg),
+                 t("fm_puesto_det", lg, top=f["mas_propio"]["pais"],
+                   fondo=f["mas_global"]["pais"])),
+        ]
+        cuota = f.get("cuota")
+        if cuota:
+            piezas.append(dato(
+                metrics.fmt_pct(cuota["valor"], 1, lg), t("fm_cuota", lg),
+                t("fm_cuota_det", lg, puesto=cuota["puesto"], de=cuota["de"],
+                  mediana=metrics.fmt_pct(cuota["mediana"], 1, lg)),
+            ))
+        gem = f.get("gemelo")
+        if gem:
+            piezas.append(dato(
+                gem["pais"], t("fm_gemelo", lg),
+                t("fm_gemelo_det", lg,
+                  pct=metrics.fmt_pct(gem["solapamiento"], 1, lg)),
+            ))
+
+        return ui.card(
+            ui.card_header(t("fm_titulo", lg, pais=pais)),
+            ui.div(*piezas, class_="fm-fila"),
+            ui.div(t("fm_pie", lg), class_="fm-pie"),
+            class_="fm-card mb-3",
+        )
 
     @render.data_frame
     def tabla_titulos():

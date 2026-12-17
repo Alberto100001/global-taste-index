@@ -566,6 +566,83 @@ def desglose_del_indice(
     )
 
 
+def ficha_mercado(
+    ranking: pd.DataFrame, titulos: pd.DataFrame, pais: str
+) -> dict:
+    """Dónde cae un mercado concreto dentro del total.
+
+    El Round 3 la pidió con una frase que no tiene vuelta: *"el ranking
+    muestra doce arriba y doce abajo; si mi cliente está en el medio,
+    desaparece"*. Un ranking de 93 países que sólo dibuja las puntas no
+    contesta la única pregunta que trae quien trabaja en un país.
+
+    Devuelve siempre el **puesto sobre el total**, esté donde esté, y lo
+    mismo con la cuota local, que el mismo round señaló como *"el dato más
+    fuerte del tablero"* escondido en el segundo gráfico de la segunda
+    pestaña.
+
+    El puesto del índice se cuenta de mayor a menor: 1 es el gusto más
+    propio. El de la cuota, igual. Los empates comparten puesto (`min`), que
+    es como se leen los rankings: dos primeros y ningún segundo, no dos
+    países con puestos distintos y el mismo número.
+
+    `{}` si el país no está en la ventana: antes de mostrar una ficha a
+    medias, no mostrar ninguna.
+    """
+    if ranking.empty or not pais:
+        return {}
+
+    orden = ranking_paises_por_gusto(ranking)
+    if orden.empty or pais not in set(orden["pais"]):
+        return {}
+
+    orden = orden.copy()
+    orden["puesto"] = orden["indice_local"].rank(ascending=False, method="min")
+    fila = orden[orden["pais"] == pais].iloc[0]
+
+    ficha = {
+        "pais": pais,
+        "indice": round(float(fila["indice_local"]), 4),
+        "puesto": int(fila["puesto"]),
+        "de": int(len(orden)),
+        "mediana": round(float(orden["indice_local"].median()), 4),
+        "mas_propio": {
+            "pais": str(orden.iloc[0]["pais"]),
+            "indice": round(float(orden.iloc[0]["indice_local"]), 4),
+        },
+        "mas_global": {
+            "pais": str(orden.iloc[-1]["pais"]),
+            "indice": round(float(orden.iloc[-1]["indice_local"]), 4),
+        },
+    }
+
+    # La cuota local, con su propio puesto. Puede faltar: depende de que el
+    # cruce con TMDB sepa el país de origen del título.
+    cuota = cuota_local(ranking, titulos)
+    if not cuota.empty and pais in set(cuota["pais"]):
+        cuota = cuota.copy()
+        cuota["puesto"] = cuota["cuota_local"].rank(ascending=False, method="min")
+        f = cuota[cuota["pais"] == pais].iloc[0]
+        ficha["cuota"] = {
+            "valor": round(float(f["cuota_local"]), 2),
+            "puesto": int(f["puesto"]),
+            "de": int(len(cuota)),
+            "mediana": round(float(cuota["cuota_local"].median()), 2),
+        }
+
+    # Con quién se parece. Para un Country Manager es la pregunta siguiente:
+    # si dos mercados ven lo mismo, se negocian juntos.
+    gemelos = mercados_gemelos(ranking, pais)
+    if not gemelos.empty:
+        g = gemelos.iloc[0]
+        ficha["gemelo"] = {
+            "pais": str(g["pais"]),
+            "solapamiento": round(float(g["solapamiento"]), 1),
+        }
+
+    return ficha
+
+
 def dominio_semanal(ranking: pd.DataFrame) -> pd.DataFrame:
     """Por semana: el título más extendido en el puesto 1, y hasta dónde llegó.
 

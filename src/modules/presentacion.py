@@ -44,7 +44,7 @@ from faicons import icon_svg
 from shiny import module, reactive, render, ui
 from shinywidgets import output_widget, render_plotly
 
-from src import charts, metrics, narrative, theme
+from src import config, charts, metrics, narrative, theme
 from src.i18n import pais_label, t
 
 TOTAL_LAMINAS = 9
@@ -588,7 +588,9 @@ def _construir(
                 periodo=periodo,
                 paises=metrics.fmt_entero(h.get("paises"), lg),
                 semanas=metrics.fmt_entero(h.get("semanas"), lg),
-                titulo=lider.get("titulo", "—"),
+                # Sin líder no se escribe la frase: el pie se arma aparte,
+                # abajo, en vez de poner una raya donde va el título.
+                titulo=lider.get("titulo") or "",
                 pct=_pct((lider.get("alcance") or 0) * 100, lg),
             ),
         )
@@ -624,9 +626,11 @@ def _construir(
                       paises=int(conteo.iloc[0]),
                       total=int(primeros["pais"].nunique())),
             pie=(
-                t("lam_1_pie", lg,
-                  distintos=h.get("lideres_distintos", "—"),
-                  de_uno=h.get("lideres_de_un_pais", "—"))
+                (t("lam_1_pie", lg,
+                   distintos=h.get("lideres_distintos"),
+                   de_uno=h.get("lideres_de_un_pais"))
+                 if h.get("lideres_distintos") and h.get("lideres_de_un_pais")
+                 else "")
                 + t("lam_1_alcance", lg,
                     n=metrics.fmt_entero(int(primeros["pais"].nunique()), lg),
                     ambito=(t("ambito_seleccion", lg) if seleccion
@@ -686,13 +690,25 @@ def _construir(
     if i == 3:
         g = h.get("gusto") or {}
         alto, bajo = g.get("mas_propio") or {}, g.get("mas_global") or {}
+        # Sin esto la lámina imprime "— ve cosas que casi nadie ve: su índice
+        # es — sobre 1" en cuerpo 30, proyectado. Pasa de verdad: con el
+        # período en "Último mes" son 4 semanas, y ningún país llega al
+        # mínimo de 12 que pide el ranking, así que `gusto` viene vacío.
+        # Una lámina no puede quedar con rayas donde van los datos; si no
+        # hay con qué comparar, lo que corresponde es decir por qué.
+        if not alto or not bajo:
+            return Lamina(
+                rotulo=_numerar(i, t("lam_2_rotulo", lg)),
+                titular=t("lam_2_corto", lg, minimo=config.SENAL_MIN_SEMANAS_PAIS),
+                pie=t("lam_2_corto_pie", lg, minimo=config.SENAL_MIN_SEMANAS_PAIS),
+            )
         return Lamina(
             rotulo=_numerar(i, t("lam_2_rotulo", lg)),
             titular=t(
                 "lam_2_titular", lg,
-                alto=alto.get("pais", "—"), g_alto=t("gloss_alto", lg),
+                alto=alto["pais"], g_alto=t("gloss_alto", lg),
                 i_alto=metrics._miles(alto.get("indice"), 3, lg),
-                bajo=bajo.get("pais", "—"), g_bajo=t("gloss_bajo", lg),
+                bajo=bajo["pais"], g_bajo=t("gloss_bajo", lg),
                 i_bajo=metrics._miles(bajo.get("indice"), 3, lg),
             ),
             pie=t("lam_2_pie", lg),
@@ -708,6 +724,19 @@ def _construir(
         if arriba is None:
             return Lamina(_numerar(i, t("lam_3_rotulo", lg, pais=pais)), t("lam_sin_datos", lg), "")
         t_arr, t_aba = str(arriba["titulo"]), str(abajo["titulo"])
+        # La lámina contrasta "lo que rinde acá" con "lo que no". Con una
+        # ventana corta puede quedar un solo título con datos suficientes, y
+        # entonces decía «"The Body" hizo 1,4× ... "The Body", 1,4×»:
+        # el título contra sí mismo, con las dos tapas iguales al lado. Un
+        # contraste necesita dos cosas distintas.
+        if t_arr == t_aba:
+            return Lamina(
+                rotulo=_numerar(i, t("lam_3_rotulo", lg, pais=pais)),
+                titular=t("lam_3_uno_solo", lg, titulo=t_arr, pais=pais,
+                          x=_veces(float(arriba["afinidad"]), lg)),
+                pie=t("lam_3_uno_solo_pie", lg),
+                figura=charts.afinidad(af, paleta, lg),
+            )
         return Lamina(
             rotulo=_numerar(i, t("lam_3_rotulo", lg, pais=pais)),
             titular=t("lam_3_titular", lg, arriba=t_arr,
@@ -803,22 +832,28 @@ def _construir(
     # Cierre. Sin gráfico: las tres decisiones son lo único que tiene que
     # quedar, y un gráfico acá competiría con ellas.
     g = h.get("gusto") or {}
-    alto = (g.get("mas_propio") or {}).get("pais", "—")
-    cerca = pais_label(str(gem.iloc[0]["pais"]), lg) if len(gem) else "—"
-    titulo_af = str(af.iloc[0]["titulo"]) if len(af) else "—"
-    s2 = _pct(float(curva.iloc[1]["supervivencia"]), lg) if len(curva) > 1 else "—"
+    alto = (g.get("mas_propio") or {}).get("pais")
+    cerca = pais_label(str(gem.iloc[0]["pais"]), lg) if len(gem) else None
+    titulo_af = str(af.iloc[0]["titulo"]) if len(af) else None
+    s2 = _pct(float(curva.iloc[1]["supervivencia"]), lg) if len(curva) > 1 else None
     return Lamina(
         rotulo=t("lam_6_rotulo", lg),
         titular=t("lam_6_titular", lg),
-        puntos=[
+        # Cada decisión sale sólo si tiene su dato. Antes se imprimían con
+        # una raya en el medio —"lo que funciona en — se compra para
+        # Argentina"— y ésta es la lámina que queda proyectada al final,
+        # con las tres cosas que la gente se lleva. Una decisión sin su
+        # número no es una decisión; es mejor que no esté.
+        puntos=[p for p in (
             # Cuando el mercado elegido ES el de gusto más propio, la frase
             # larga decía "Japón ... en Japón". Es la misma decisión; sólo
             # cambia cómo se dice.
-            t("lam_6_p1_mismo" if alto == pais else "lam_6_p1", lg,
-              pais=alto, titulo=titulo_af, mercado=pais),
-            t("lam_6_p2", lg, pais=pais, gemelo=cerca),
-            t("lam_6_p3", lg, s2=s2),
-        ],
+            (t("lam_6_p1_mismo" if alto == pais else "lam_6_p1", lg,
+               pais=alto, titulo=titulo_af, mercado=pais)
+             if alto and titulo_af else None),
+            (t("lam_6_p2", lg, pais=pais, gemelo=cerca) if cerca else None),
+            (t("lam_6_p3", lg, s2=s2) if s2 else None),
+        ) if p] or [t("lam_6_sin_datos", lg)],
         pie=(
             t("lam_6_pie", lg, cobertura=_pct(h.get("cobertura"), lg, 1))
             + " " + t("lam_6_limite", lg)

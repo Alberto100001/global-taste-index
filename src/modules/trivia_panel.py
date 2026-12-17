@@ -1,4 +1,4 @@
-"""La vista de las seis preguntas.
+"""La vista de las doce preguntas.
 
 **El riesgo de esto no es técnico, es de tono.** La audiencia son
 directores y headhunters: si parece un juego de celular, juega en contra.
@@ -50,7 +50,8 @@ def trivia_server(input, output, session, datos, ranking_sin_filtro,
         if ranking.empty:
             return {}
         return trivia.contexto(
-            ranking, metrics.ranking_paises_por_gusto(gusto), mercado()
+            ranking, metrics.ranking_paises_por_gusto(gusto), mercado(),
+            titulos=datos()[2],
         )
 
     @reactive.calc
