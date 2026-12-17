@@ -1,6 +1,6 @@
 """Módulo Shiny: el tablero contado como presentación.
 
-Siete láminas con el mismo dato que el tablero, no una copia exportada. Cada
+Ocho láminas con el mismo dato que el tablero, no una copia exportada. Cada
 titular se arma con las cifras del filtro activo, así que cambiar el período,
 el mercado o el idioma reescribe la presentación entera. Es la diferencia
 entre una presentación que se actualiza y una que se rehace a mano cada
@@ -13,6 +13,21 @@ porque quien mira elige dónde detenerse. Una presentación existe para
 **conducir**, y ahí el que elige es el que habla. Una lámina = una afirmación
 = un gráfico. Lo que no entra en esa frase no entra en la lámina.
 
+## La lámina 02 explica el índice antes de usarlo
+
+Alberto lo pidió el 2026-12-16: "no todo el mundo sabe lo que es el gusto
+global; ¿qué quiere decir gusto propio alto?". La respuesta no es una
+definición en prosa sino **la cuenta dibujada**: el Top 10 de un país con el
+alcance real de cada título. Con nueve barras en el 1% y una en el 97%, la
+idea se entiende antes de leer la palabra "ponderado".
+
+## Los pósters
+
+Un título es un nombre hasta que se le ve la tapa. «Moria ×20,7» es un dato;
+la tapa de Moria al lado de la de Stranger Things es un argumento. Vienen de
+TMDB —`poster_path`, que el ETL ya trae en el mismo request que el resto— y
+se sirven desde image.tmdb.org, no se guardan acá.
+
 ## El cierre no tiene gráfico
 
 La última lámina son tres decisiones y una advertencia. Un gráfico ahí
@@ -20,17 +35,26 @@ competiría con lo único que uno quiere que quede: qué hacer con esto.
 """
 from __future__ import annotations
 
+import html as _html
 from dataclasses import dataclass, field
+from datetime import date
 
 import pandas as pd
 from faicons import icon_svg
 from shiny import module, reactive, render, ui
 from shinywidgets import output_widget, render_plotly
 
-from src import charts, metrics, narrative
+from src import charts, metrics, narrative, theme
 from src.i18n import pais_label, t
 
-TOTAL_LAMINAS = 7
+TOTAL_LAMINAS = 8
+
+# De dónde salen las tapas. El path es relativo y el ancho se elige en la URL.
+TMDB_IMG = "https://image.tmdb.org/t/p/w342"
+
+# Debajo de esto, un título se considera "no existe afuera". Es el corte que
+# usa el titular de la lámina 02 para contar cuántos del Top 10 son locales.
+UMBRAL_LOCAL = 0.10
 
 # El salto de lámina se hace con teclado porque es como se pasa una
 # presentación: flechas, barra espaciadora, Re/Av Pág y el clicker, que manda
@@ -69,6 +93,16 @@ _JS_TECLADO = """
 
 
 @dataclass
+class Ficha:
+    """Una tapa con su número. Lo que convierte un título en un argumento."""
+
+    url: str | None
+    titulo: str
+    dato: str = ""
+    etiqueta: str = ""
+
+
+@dataclass
 class Lamina:
     """Lo que se dibuja. `figura` None es una lámina de puro texto."""
 
@@ -77,6 +111,7 @@ class Lamina:
     pie: str
     figura: object | None = None
     puntos: list[str] = field(default_factory=list)
+    fichas: list[Ficha] = field(default_factory=list)
 
     @property
     def alto(self) -> str:
@@ -99,13 +134,15 @@ def laminas_ui():
         ui.div(ui.output_ui("progreso"), class_="lam-progreso"),
         ui.div(
             ui.output_ui("encabezado"),
-            # El widget es **uno solo** y cambia de contenido. Siete widgets,
-            # uno por lámina, obligarían a calcular los siete gráficos para
+            ui.output_ui("fichas"),
+            # El widget es **uno solo** y cambia de contenido. Ocho widgets,
+            # uno por lámina, obligarían a calcular los ocho gráficos para
             # mostrar el primero.
             ui.div(output_widget("figura", height="100%"), class_="lam-figura"),
             ui.output_ui("cierre"),
             class_="lam-cuerpo",
         ),
+        ui.output_ui("membrete"),
         ui.div(
             ui.input_action_button(
                 "anterior", "", icon=icon_svg("chevron-left", height="0.9em"),
@@ -116,15 +153,31 @@ def laminas_ui():
                 "siguiente", "", icon=icon_svg("chevron-right", height="0.9em"),
                 class_="btn btn-sm lam-siguiente",
             ),
-            ui.input_action_button(
-                "pantalla", "", icon=icon_svg("expand", height="0.8em"),
-                class_="btn btn-sm lam-pantalla",
+            ui.div(
+                ui.download_button(
+                    "bajar", ui.output_text("texto_bajar", inline=True),
+                    icon=icon_svg("download", height="0.75em"),
+                    class_="btn btn-sm lam-bajar",
+                ),
+                ui.input_action_button(
+                    "pantalla", "", icon=icon_svg("expand", height="0.8em"),
+                    class_="btn btn-sm lam-pantalla",
+                ),
+                class_="lam-barra-der",
             ),
             class_="lam-barra",
         ),
         id="gti-laminas",
         class_="lam-caja",
     )
+
+
+def _pct(valor, lang: str, dec: int = 0) -> str:
+    return metrics.fmt_pct(valor, dec, lang) if valor is not None else "—"
+
+
+def _veces(valor, lang: str) -> str:
+    return f"{metrics._miles(valor, 1, lang)}×" if valor is not None else "—"
 
 
 def _extremos(ranking: pd.DataFrame, foco: str, n: int = 7) -> pd.DataFrame:
@@ -140,14 +193,6 @@ def _extremos(ranking: pd.DataFrame, foco: str, n: int = 7) -> pd.DataFrame:
     if foco in set(ranking["pais"]) and foco not in set(recorte["pais"]):
         recorte = pd.concat([recorte, ranking[ranking["pais"] == foco]])
     return recorte.drop_duplicates(subset="pais")
-
-
-def _pct(valor, lang: str, dec: int = 0) -> str:
-    return metrics.fmt_pct(valor, dec, lang) if valor is not None else "—"
-
-
-def _veces(valor, lang: str) -> str:
-    return f"{metrics._miles(valor, 1, lang)}×" if valor is not None else "—"
 
 
 @module.server
@@ -190,6 +235,18 @@ def laminas_server(
         return ranking_sin_filtro()
 
     @reactive.calc
+    def tapas() -> dict[str, str]:
+        """título → URL del póster. Vacío si el ETL corrió sin TMDB."""
+        titulos = datos()[2]
+        if titulos.empty or "poster_path" not in titulos.columns:
+            return {}
+        con_tapa = titulos.dropna(subset=["poster_path"])
+        return {
+            str(fila.titulo): f"{TMDB_IMG}{fila.poster_path}"
+            for fila in con_tapa.itertuples()
+        }
+
+    @reactive.calc
     def hechos() -> dict:
         ranking = ranking_filtrado()
         if ranking.empty:
@@ -209,163 +266,39 @@ def laminas_server(
         return metrics.curva_de_vida(ranking_filtrado())
 
     @reactive.calc
-    def lamina() -> Lamina:
-        lg = lang()
-        i = indice()
-        h = hechos()
-        paleta = tk()
-        pais = pais_label(mercado(), lg)
-        sem = semanas_filtro()
+    def pais_mas_propio() -> str:
+        """El país que protagoniza la lámina explicativa.
 
-        if h.get("vacio"):
-            return Lamina(
-                rotulo=t("lam_sin_datos_rotulo", lg),
-                titular=t("lam_sin_datos", lg),
-                pie="",
-            )
+        El de gusto más propio y no el mercado del usuario: la lámina enseña
+        el concepto, y se enseña con el caso extremo. Con Argentina en 0,46
+        el gráfico no muestra nada obvio; con Japón en 0,92, sí.
+        """
+        ranking = metrics.ranking_paises_por_gusto(base())
+        if ranking.empty:
+            return mercado()
+        return str(ranking.iloc[0]["pais"])
 
-        if i == 0:
-            periodo = (
-                f"{min(sem).strftime('%m/%Y')} – {max(sem).strftime('%m/%Y')}"
-                if sem else "—"
-            )
-            lider = h.get("lider") or {}
-            return Lamina(
-                rotulo=t("app_subtitulo", lg),
-                titular=t("app_titulo", lg),
-                pie=t(
-                    "lam_0_pie", lg,
-                    periodo=periodo,
-                    paises=metrics.fmt_entero(h.get("paises"), lg),
-                    semanas=metrics.fmt_entero(h.get("semanas"), lg),
-                    titulo=lider.get("titulo", "—"),
-                    pct=_pct((lider.get("alcance") or 0) * 100, lg),
-                ),
-            )
+    @reactive.calc
+    def desglose_df() -> pd.DataFrame:
+        return metrics.desglose_del_indice(base(), pais_mas_propio())
 
-        if i == 1:
-            # El titular sale del MISMO frame que dibuja la barra. Antes venía
-            # de `hallazgos` —presencia en el Top 10, 90 países— mientras el
-            # gráfico contaba primeros puestos, 64. Dos cifras ciertas, una al
-            # lado de la otra, que se leían como un error.
-            ultima = base()[base()["semana"] == base()["semana"].max()]
-            primeros = ultima[ultima["puesto"] == 1]
-            conteo = (
-                primeros.groupby("titulo", observed=True)["pais"]
-                .nunique().sort_values(ascending=False)
-            )
-            return Lamina(
-                rotulo=t("lam_1_rotulo", lg),
-                titular=(
-                    t("lam_1_titular", lg,
-                      titulo=str(conteo.index[0]),
-                      paises=int(conteo.iloc[0]),
-                      total=int(ultima["pais"].nunique()))
-                    if len(conteo) else t("lam_sin_datos", lg)
-                ),
-                pie=t("lam_1_pie", lg,
-                      distintos=h.get("lideres_distintos", "—"),
-                      de_uno=h.get("lideres_de_un_pais", "—")),
-                figura=charts.lideres_por_pais(primeros, paleta, lg),
-            )
+    def _todo():
+        """Los argumentos de `_construir`, en un solo lugar.
 
-        if i == 2:
-            g = h.get("gusto") or {}
-            alto, bajo = g.get("mas_propio") or {}, g.get("mas_global") or {}
-            return Lamina(
-                rotulo=t("lam_2_rotulo", lg),
-                titular=t(
-                    "lam_2_titular", lg,
-                    alto=alto.get("pais", "—"),
-                    i_alto=metrics._miles(alto.get("indice"), 3, lg),
-                    bajo=bajo.get("pais", "—"),
-                    i_bajo=metrics._miles(bajo.get("indice"), 3, lg),
-                ),
-                pie=t("lam_2_pie", lg),
-                figura=charts.ranking_gusto(_extremos(
-                    metrics.ranking_paises_por_gusto(base()), mercado()
-                ), paleta, lg, destacados={mercado()}),
-            )
-
-        if i == 3:
-            af = afinidad_df()
-            arriba = af.iloc[0] if len(af) else None
-            abajo = af.iloc[-1] if len(af) else None
-            return Lamina(
-                rotulo=t("lam_3_rotulo", lg, pais=pais),
-                titular=(
-                    t("lam_3_titular", lg,
-                      arriba=str(arriba["titulo"]),
-                      x_arriba=_veces(float(arriba["afinidad"]), lg),
-                      abajo=str(abajo["titulo"]),
-                      x_abajo=_veces(float(abajo["afinidad"]), lg),
-                      pais=pais)
-                    if arriba is not None else t("lam_sin_datos", lg)
-                ),
-                pie=t("lam_3_pie", lg),
-                figura=charts.afinidad(af, paleta, lg),
-            )
-
-        if i == 4:
-            gem = gemelos_df()
-            cerca = gem.iloc[0] if len(gem) else None
-            lejos = gem.iloc[-1] if len(gem) else None
-            return Lamina(
-                rotulo=t("lam_4_rotulo", lg),
-                titular=(
-                    t("lam_4_titular", lg,
-                      pais=pais,
-                      gemelo=pais_label(str(cerca["pais"]), lg),
-                      pct_alto=_pct(float(cerca["solapamiento"]), lg),
-                      lejano=pais_label(str(lejos["pais"]), lg),
-                      pct_bajo=_pct(float(lejos["solapamiento"]), lg))
-                    if cerca is not None else t("lam_sin_datos", lg)
-                ),
-                pie=t("lam_4_pie", lg),
-                figura=charts.mercados_gemelos(gem, paleta, lg),
-            )
-
-        if i == 5:
-            c = curva_df()
-            s2 = float(c.iloc[1]["supervivencia"]) if len(c) > 1 else None
-            fin = c.iloc[-1] if len(c) else None
-            return Lamina(
-                rotulo=t("lam_5_rotulo", lg),
-                titular=(
-                    t("lam_5_titular", lg,
-                      s2=_pct(s2, lg),
-                      s_fin=_pct(float(fin["supervivencia"]), lg),
-                      n_fin=int(fin["semana_de_vida"]))
-                    if fin is not None else t("lam_sin_datos", lg)
-                ),
-                pie=t("lam_5_pie", lg),
-                figura=charts.curva_de_vida(c, paleta, lg),
-            )
-
-        # Cierre. Sin gráfico: las tres decisiones son lo único que tiene que
-        # quedar, y un gráfico acá competiría con ellas.
-        g = h.get("gusto") or {}
-        alto = (g.get("mas_propio") or {}).get("pais", "—")
-        gem = gemelos_df()
-        cerca = pais_label(str(gem.iloc[0]["pais"]), lg) if len(gem) else "—"
-        af = afinidad_df()
-        titulo_af = str(af.iloc[0]["titulo"]) if len(af) else "—"
-        c = curva_df()
-        s2 = _pct(float(c.iloc[1]["supervivencia"]), lg) if len(c) > 1 else "—"
-        return Lamina(
-            rotulo=t("lam_6_rotulo", lg),
-            titular=t("lam_6_titular", lg),
-            puntos=[
-                # Cuando el mercado elegido ES el de gusto más propio, la
-                # frase larga decía "Japón ... en Japón". Es la misma
-                # decisión; sólo cambia cómo se dice.
-                t("lam_6_p1_mismo" if alto == pais else "lam_6_p1", lg,
-                  pais=alto, titulo=titulo_af, mercado=pais),
-                t("lam_6_p2", lg, pais=pais, gemelo=cerca),
-                t("lam_6_p3", lg, s2=s2),
-            ],
-            pie=t("lam_6_pie", lg, cobertura=_pct(h.get("cobertura"), lg, 1)),
+        La pantalla y el descargable tienen que armar las MISMAS láminas: si
+        el export recalculara por su cuenta, el archivo que Alberto manda por
+        mail diría cosas distintas a las que acaba de mostrar.
+        """
+        return dict(
+            lg=lang(), paleta=tk(), h=hechos(), base=base(), foco=mercado(),
+            sem=semanas_filtro(), af=afinidad_df(), gem=gemelos_df(),
+            curva=curva_df(), desglose=desglose_df(),
+            pais_expl=pais_mas_propio(), tapas=tapas(),
         )
+
+    @reactive.calc
+    def lamina() -> Lamina:
+        return _construir(indice(), **_todo())
 
     # ----------------------------------------------------------------- #
     # Lo que se dibuja
@@ -378,6 +311,13 @@ def laminas_server(
             ui.div(lam.titular, class_="lam-titular"),
             class_="lam-texto",
         )
+
+    @render.ui
+    def fichas():
+        lam = lamina()
+        if not lam.fichas:
+            return None
+        return ui.div(*[_ficha_ui(f) for f in lam.fichas], class_="lam-fichas")
 
     @render.ui
     def cierre():
@@ -395,9 +335,8 @@ def laminas_server(
         # La altura del hueco del gráfico se fija acá y no en el UI estático
         # porque cambia por lámina: el ranking de 93 países necesita más alto
         # que la curva de vida, y una altura única deja la mitad en blanco.
-        alto = "0px" if lam.figura is None else lam.alto
         bloques.append(
-            ui.tags.style(f"#gti-laminas .lam-figura {{ height: {alto}; }}")
+            ui.tags.style(f"#gti-laminas .lam-figura {{ height: {lam.alto}; }}")
         )
         return ui.div(*bloques, class_="lam-abajo")
 
@@ -408,6 +347,29 @@ def laminas_server(
             # Una figura vacía y transparente: devolver None rompe el widget.
             return charts.vacio(tk(), lang(), 10)
         return lam.figura
+
+    @render.ui
+    def membrete():
+        """El pie membretado, en TODAS las láminas.
+
+        Una presentación que se comparte sale de su contexto: la lámina 4 se
+        saca por pantalla, se pega en un mail, se proyecta sola. Si la firma y
+        el aviso de borrador están sólo en la portada, esa lámina viaja sin
+        decir de quién es ni qué es.
+        """
+        lg = lang()
+        sem = semanas_filtro()
+        periodo = (
+            f"{min(sem).strftime('%m/%Y')} – {max(sem).strftime('%m/%Y')}"
+            if sem else "—"
+        )
+        return ui.div(
+            ui.span(t("sello_borrador", lg), class_="sello-chapa"),
+            ui.span(theme.AUTOR, class_="lam-firma"),
+            ui.span(f"{t('fuente', lg)}: Netflix Top 10 · TMDB", class_="lam-fuente"),
+            ui.span(periodo, class_="lam-periodo"),
+            class_="lam-membrete",
+        )
 
     @render.ui
     def progreso():
@@ -423,3 +385,355 @@ def laminas_server(
     @render.text
     def contador():
         return f"{indice() + 1} / {TOTAL_LAMINAS}"
+
+    @render.text
+    def texto_bajar():
+        return t("descargar_presentacion", lang())
+
+    @render.download(
+        filename=lambda: (
+            f"Indice de Gusto Global - {date.today():%Y%m%d} - {theme.AUTOR}.html"
+        )
+    )
+    def bajar():
+        contexto = _todo()
+        laminas = [_construir(i, **contexto) for i in range(TOTAL_LAMINAS)]
+        yield _exportar_html(
+            laminas, contexto["lg"], contexto["paleta"], contexto["sem"]
+        )
+
+
+def _ficha_ui(f: Ficha):
+    tapa = (
+        ui.img(src=f.url, alt=f.titulo, class_="lam-tapa", loading="lazy")
+        if f.url
+        # Sin tapa, un rectángulo con el nombre. Un hueco vacío donde debería
+        # haber una imagen se lee como un error de carga.
+        else ui.div(f.titulo[:28], class_="lam-tapa lam-tapa-vacia")
+    )
+    return ui.div(
+        tapa,
+        ui.div(
+            ui.div(f.dato, class_="lam-ficha-dato"),
+            ui.div(f.titulo, class_="lam-ficha-titulo"),
+            ui.div(f.etiqueta, class_="lam-ficha-etiqueta"),
+            class_="lam-ficha-texto",
+        ),
+        class_="lam-ficha",
+    )
+
+
+# ---------------------------------------------------------------------- #
+# El contenido de cada lámina
+#
+# Función libre y no un método del servidor: la usan el render reactivo y la
+# exportación. Un solo lugar donde se decide qué dice cada lámina.
+# ---------------------------------------------------------------------- #
+def _numerar(i: int, texto: str) -> str:
+    """El número del rótulo sale del índice, no del texto.
+
+    Estaba escrito a mano en cada string de i18n ("02 · Pero cada país…") y
+    al insertar la lámina explicativa quedaron DOS láminas "02", en los dos
+    idiomas. Un número que se escribe a mano se desfasa la primera vez que
+    alguien reordena. La portada y el cierre no se numeran.
+    """
+    if i == 0 or i == TOTAL_LAMINAS - 1:
+        return texto
+    return f"{i:02d} · {texto}"
+
+
+def _construir(
+    i, lg, paleta, h, base, foco, sem, af, gem, curva, desglose, pais_expl, tapas,
+) -> Lamina:
+    pais = pais_label(foco, lg)
+
+    if h.get("vacio"):
+        return Lamina(
+            rotulo=t("lam_sin_datos_rotulo", lg),
+            titular=t("lam_sin_datos", lg),
+            pie="",
+        )
+
+    if i == 0:
+        periodo = (
+            f"{min(sem).strftime('%m/%Y')} – {max(sem).strftime('%m/%Y')}"
+            if sem else "—"
+        )
+        lider = h.get("lider") or {}
+        return Lamina(
+            rotulo=t("app_subtitulo", lg),
+            titular=t("app_titulo", lg),
+            pie=t(
+                "lam_0_pie", lg,
+                periodo=periodo,
+                paises=metrics.fmt_entero(h.get("paises"), lg),
+                semanas=metrics.fmt_entero(h.get("semanas"), lg),
+                titulo=lider.get("titulo", "—"),
+                pct=_pct((lider.get("alcance") or 0) * 100, lg),
+            ),
+        )
+
+    if i == 1:
+        # El titular sale del MISMO frame que dibuja la barra. Antes venía de
+        # `hallazgos` —presencia en el Top 10, 90 países— mientras el gráfico
+        # contaba primeros puestos, 64. Dos cifras ciertas, una al lado de la
+        # otra, que se leían como un error.
+        ultima = base[base["semana"] == base["semana"].max()]
+        primeros = ultima[ultima["puesto"] == 1]
+        conteo = (
+            primeros.groupby("titulo", observed=True)["pais"]
+            .nunique().sort_values(ascending=False)
+        )
+        if not len(conteo):
+            return Lamina(_numerar(i, t("lam_1_rotulo", lg)), t("lam_sin_datos", lg), "")
+        lider_tt = str(conteo.index[0])
+        return Lamina(
+            rotulo=_numerar(i, t("lam_1_rotulo", lg)),
+            titular=t("lam_1_titular", lg, titulo=lider_tt,
+                      paises=int(conteo.iloc[0]),
+                      total=int(ultima["pais"].nunique())),
+            pie=t("lam_1_pie", lg,
+                  distintos=h.get("lideres_distintos", "—"),
+                  de_uno=h.get("lideres_de_un_pais", "—")),
+            figura=charts.lideres_por_pais(primeros, paleta, lg),
+            fichas=[Ficha(tapas.get(lider_tt), lider_tt,
+                          f"#1 × {int(conteo.iloc[0])}", t("eje_paises", lg))],
+        )
+
+    if i == 2:
+        # La lámina que explica el índice ANTES de usarlo.
+        pais_e = pais_label(pais_expl, lg)
+        if desglose.empty:
+            return Lamina(_numerar(i, t("lam_expl_rotulo", lg)), t("lam_sin_datos", lg), "")
+        locales = int((desglose["alcance"] < UMBRAL_LOCAL).sum())
+        prom = float(desglose["aporte"].sum() / desglose["peso"].sum())
+        return Lamina(
+            rotulo=_numerar(i, t("lam_expl_rotulo", lg)),
+            titular=t("lam_expl_titular", lg, n=locales, pais=pais_e),
+            pie=t("lam_expl_pie", lg,
+                  prom=_pct(prom * 100, lg),
+                  indice=metrics._miles(1 - prom, 3, lg)),
+            figura=charts.explicacion_indice(desglose, paleta, lg, pais_e),
+        )
+
+    if i == 3:
+        g = h.get("gusto") or {}
+        alto, bajo = g.get("mas_propio") or {}, g.get("mas_global") or {}
+        return Lamina(
+            rotulo=_numerar(i, t("lam_2_rotulo", lg)),
+            titular=t(
+                "lam_2_titular", lg,
+                alto=alto.get("pais", "—"), g_alto=t("gloss_alto", lg),
+                i_alto=metrics._miles(alto.get("indice"), 3, lg),
+                bajo=bajo.get("pais", "—"), g_bajo=t("gloss_bajo", lg),
+                i_bajo=metrics._miles(bajo.get("indice"), 3, lg),
+            ),
+            pie=t("lam_2_pie", lg),
+            figura=charts.ranking_gusto(
+                _extremos(metrics.ranking_paises_por_gusto(base), foco),
+                paleta, lg, destacados={foco},
+            ),
+        )
+
+    if i == 4:
+        arriba = af.iloc[0] if len(af) else None
+        abajo = af.iloc[-1] if len(af) else None
+        if arriba is None:
+            return Lamina(_numerar(i, t("lam_3_rotulo", lg, pais=pais)), t("lam_sin_datos", lg), "")
+        t_arr, t_aba = str(arriba["titulo"]), str(abajo["titulo"])
+        return Lamina(
+            rotulo=_numerar(i, t("lam_3_rotulo", lg, pais=pais)),
+            titular=t("lam_3_titular", lg, arriba=t_arr,
+                      x_arriba=_veces(float(arriba["afinidad"]), lg),
+                      abajo=t_aba,
+                      x_abajo=_veces(float(abajo["afinidad"]), lg), pais=pais),
+            pie=t("lam_3_pie", lg),
+            figura=charts.afinidad(af, paleta, lg),
+            # Las dos tapas, una al lado de la otra: es lo que convierte
+            # "×20,7 contra ×0,7" en algo que se discute en una reunión.
+            fichas=[
+                Ficha(tapas.get(t_arr), t_arr,
+                      _veces(float(arriba["afinidad"]), lg), t("ficha_rinde", lg)),
+                Ficha(tapas.get(t_aba), t_aba,
+                      _veces(float(abajo["afinidad"]), lg), t("ficha_no_rinde", lg)),
+            ],
+        )
+
+    if i == 5:
+        cerca = gem.iloc[0] if len(gem) else None
+        lejos = gem.iloc[-1] if len(gem) else None
+        return Lamina(
+            rotulo=_numerar(i, t("lam_4_rotulo", lg)),
+            titular=(
+                t("lam_4_titular", lg, pais=pais,
+                  gemelo=pais_label(str(cerca["pais"]), lg),
+                  pct_alto=_pct(float(cerca["solapamiento"]), lg),
+                  lejano=pais_label(str(lejos["pais"]), lg),
+                  pct_bajo=_pct(float(lejos["solapamiento"]), lg))
+                if cerca is not None else t("lam_sin_datos", lg)
+            ),
+            pie=t("lam_4_pie", lg),
+            figura=charts.mercados_gemelos(gem, paleta, lg),
+        )
+
+    if i == 6:
+        s2 = float(curva.iloc[1]["supervivencia"]) if len(curva) > 1 else None
+        fin = curva.iloc[-1] if len(curva) else None
+        return Lamina(
+            rotulo=_numerar(i, t("lam_5_rotulo", lg)),
+            titular=(
+                t("lam_5_titular", lg, s2=_pct(s2, lg),
+                  s_fin=_pct(float(fin["supervivencia"]), lg),
+                  n_fin=int(fin["semana_de_vida"]))
+                if fin is not None else t("lam_sin_datos", lg)
+            ),
+            pie=t("lam_5_pie", lg),
+            figura=charts.curva_de_vida(curva, paleta, lg),
+        )
+
+    # Cierre. Sin gráfico: las tres decisiones son lo único que tiene que
+    # quedar, y un gráfico acá competiría con ellas.
+    g = h.get("gusto") or {}
+    alto = (g.get("mas_propio") or {}).get("pais", "—")
+    cerca = pais_label(str(gem.iloc[0]["pais"]), lg) if len(gem) else "—"
+    titulo_af = str(af.iloc[0]["titulo"]) if len(af) else "—"
+    s2 = _pct(float(curva.iloc[1]["supervivencia"]), lg) if len(curva) > 1 else "—"
+    return Lamina(
+        rotulo=t("lam_6_rotulo", lg),
+        titular=t("lam_6_titular", lg),
+        puntos=[
+            # Cuando el mercado elegido ES el de gusto más propio, la frase
+            # larga decía "Japón ... en Japón". Es la misma decisión; sólo
+            # cambia cómo se dice.
+            t("lam_6_p1_mismo" if alto == pais else "lam_6_p1", lg,
+              pais=alto, titulo=titulo_af, mercado=pais),
+            t("lam_6_p2", lg, pais=pais, gemelo=cerca),
+            t("lam_6_p3", lg, s2=s2),
+        ],
+        pie=t("lam_6_pie", lg, cobertura=_pct(h.get("cobertura"), lg, 1)),
+    )
+
+
+# ---------------------------------------------------------------------- #
+# La exportación
+# ---------------------------------------------------------------------- #
+def _exportar_html(laminas, lg, paleta, sem) -> str:
+    """Un archivo solo, que se abre con doble clic y se imprime a PDF.
+
+    No hay PowerPoint ni LibreOffice en esta máquina, y kaleido —lo que
+    convertiría los gráficos en PNG— tampoco está. Un HTML autocontenido es
+    lo que de verdad se puede generar acá, y además es mejor: los gráficos
+    siguen teniendo tooltips.
+
+    **plotly.js va embebido, no por CDN.** El archivo pesa unos 4 MB, pero se
+    abre en un avión. Un deck que necesita internet para dibujar sus propios
+    gráficos no es un deck que uno manda por mail.
+    """
+    def esc(x):
+        return _html.escape(str(x))
+
+    periodo = (
+        f"{min(sem).strftime('%m/%Y')} – {max(sem).strftime('%m/%Y')}"
+        if sem else "—"
+    )
+    pie_fijo = (
+        f'<div class="pie"><span class="chapa">{esc(t("sello_borrador", lg))}</span>'
+        f'<span class="firma">{esc(theme.AUTOR)}</span>'
+        f'<span class="fuente">{esc(t("fuente", lg))}: Netflix Top 10 · TMDB</span>'
+        f'<span class="periodo">{esc(periodo)}</span></div>'
+    )
+
+    cuerpo, primera_figura = [], True
+    for n, lam in enumerate(laminas, start=1):
+        partes = [
+            f'<div class="rotulo">{esc(lam.rotulo)}</div>',
+            f"<h2>{esc(lam.titular)}</h2>",
+        ]
+        if lam.fichas:
+            tarjetas = []
+            for f in lam.fichas:
+                img = (
+                    f'<img src="{esc(f.url)}" alt="{esc(f.titulo)}">'
+                    if f.url else f'<div class="sin-tapa">{esc(f.titulo[:28])}</div>'
+                )
+                tarjetas.append(
+                    f'<div class="ficha">{img}<div><div class="dato">{esc(f.dato)}'
+                    f'</div><div class="tt">{esc(f.titulo)}</div>'
+                    f'<div class="et">{esc(f.etiqueta)}</div></div></div>'
+                )
+            partes.append(f'<div class="fichas">{"".join(tarjetas)}</div>')
+        if lam.figura is not None:
+            partes.append(lam.figura.to_html(
+                include_plotlyjs=True if primera_figura else False,
+                full_html=False, config={"displayModeBar": False},
+            ))
+            primera_figura = False
+        if lam.puntos:
+            items = "".join(f"<li>{p}</li>" for p in lam.puntos)
+            partes.append(f'<ol class="puntos">{items}</ol>')
+        if lam.pie:
+            partes.append(f'<div class="nota">{lam.pie}</div>')
+        partes.append(pie_fijo)
+        partes.append(f'<div class="folio">{n} / {len(laminas)}</div>')
+        cuerpo.append(f'<section class="lamina">{"".join(partes)}</section>')
+
+    estilo = f"""
+      :root {{ --ink:{paleta['ink']}; --ink2:{paleta['ink2']};
+               --muted:{paleta['muted']}; --rojo:{paleta['rojo']};
+               --acento:{paleta['acento']}; --borde:{paleta['borde']}; }}
+      * {{ box-sizing: border-box; }}
+      body {{ margin:0; background:#e9e9e6; color:var(--ink);
+              font-family:{theme.FUENTE}; }}
+      .lamina {{ background:{paleta['surface']}; max-width:1100px;
+                 margin:22px auto; padding:38px 46px 26px;
+                 border-top:4px solid var(--rojo);
+                 box-shadow:0 1px 4px rgba(0,0,0,.10); position:relative; }}
+      .rotulo {{ font-size:.72rem; font-weight:700; letter-spacing:.12em;
+                 text-transform:uppercase; color:var(--muted);
+                 margin-bottom:.5rem; }}
+      h2 {{ font-size:2rem; font-weight:350; line-height:1.26;
+            letter-spacing:-.022em; margin:0 0 1rem; max-width:34ch; }}
+      .fichas {{ display:flex; gap:1.5rem; margin:0 0 1.2rem; flex-wrap:wrap; }}
+      .ficha {{ display:flex; gap:.8rem; align-items:center; }}
+      .ficha img, .sin-tapa {{ width:74px; height:111px; object-fit:cover;
+                               border-radius:4px; border:1px solid var(--borde); }}
+      .sin-tapa {{ display:flex; align-items:center; justify-content:center;
+                   padding:6px; font-size:.62rem; text-align:center;
+                   color:var(--muted); }}
+      .dato {{ font-size:1.5rem; font-weight:600; line-height:1.1; }}
+      .tt {{ font-size:.9rem; font-weight:600; }}
+      .et {{ font-size:.75rem; color:var(--muted); }}
+      .puntos {{ font-size:1.1rem; line-height:1.6; max-width:80ch;
+                 margin:1.1rem 0 1.4rem; padding-left:1.3rem; }}
+      .puntos li {{ margin-bottom:.9rem; }}
+      .puntos li::marker {{ color:var(--acento); font-weight:700; }}
+      .nota {{ font-size:.95rem; line-height:1.6; max-width:86ch;
+               border-left:3px solid var(--acento); padding-left:.9rem;
+               color:var(--ink2); }}
+      .pie {{ display:flex; align-items:center; gap:.7rem; margin-top:1.6rem;
+              padding-top:.7rem; border-top:1px solid var(--borde);
+              font-size:.7rem; color:var(--muted); }}
+      .chapa {{ background:var(--rojo); color:#fff; padding:.12rem .45rem;
+                border-radius:3px; font-weight:800; letter-spacing:.1em;
+                font-size:.58rem; text-transform:uppercase; }}
+      .firma {{ font-weight:600; color:var(--ink2); }}
+      .periodo {{ margin-left:auto; }}
+      .folio {{ position:absolute; top:38px; right:46px;
+                font-size:.72rem; color:var(--muted);
+                font-variant-numeric:tabular-nums; }}
+      /* Una lámina por hoja al imprimir a PDF, que es como esto llega a ser
+         un deck de verdad. */
+      @media print {{
+        body {{ background:#fff; }}
+        .lamina {{ margin:0; max-width:none; box-shadow:none;
+                   page-break-after:always; break-after:page; min-height:19cm; }}
+      }}
+      @page {{ size: A4 landscape; margin: 10mm; }}
+    """
+    return (
+        "<!DOCTYPE html>\n"
+        f'<html lang="{esc(lg)}"><head><meta charset="utf-8">'
+        f'<meta name="viewport" content="width=device-width,initial-scale=1">'
+        f'<title>{esc(t("app_titulo", lg))} — {esc(theme.AUTOR)}</title>'
+        f"<style>{estilo}</style></head><body>{''.join(cuerpo)}</body></html>"
+    )

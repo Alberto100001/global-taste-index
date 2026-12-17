@@ -517,3 +517,50 @@ def curva_de_vida(ranking: pd.DataFrame, semanas: int = 12) -> pd.DataFrame:
         (100.0 * conteo["titulos"] / primera).round(2) if primera else 0.0
     )
     return conteo.reset_index(drop=True)
+
+
+def desglose_del_indice(
+    ranking: pd.DataFrame, pais: str, semana=None, categoria: str = "Films"
+) -> pd.DataFrame:
+    """La cuenta del índice de gusto local, abierta título por título.
+
+    No es una métrica nueva: es `indice_gusto_local()` sin agregar. Existe
+    para poder **mostrar** cómo se calcula en vez de definirlo en prosa, que
+    fue el pedido de Alberto el 2026-12-16: "no todo el mundo sabe lo que es
+    el gusto global".
+
+    Devuelve, para el Top 10 de un país en una semana: el puesto, el título,
+    en qué proporción de países entró ese título (`alcance`) y cuánto pesa su
+    puesto. El índice es `1 - sum(alcance * peso) / sum(peso)`, y con estas
+    columnas cualquiera puede rehacer la cuenta a mano.
+    """
+    vacio = pd.DataFrame(
+        columns=["puesto", "titulo", "alcance", "peso", "aporte"]
+    )
+    if ranking.empty:
+        return vacio
+
+    datos = ranking[ranking["pais"] == pais]
+    if categoria is not None:
+        datos = datos[datos["categoria"] == categoria]
+    if datos.empty:
+        return vacio
+
+    if semana is None:
+        semana = datos["semana"].max()
+    datos = datos[datos["semana"] == semana]
+    if datos.empty:
+        return vacio
+
+    # El alcance se calcula sobre el ranking COMPLETO, no sobre el del país:
+    # la pregunta es en cuántos países del mundo entró cada título.
+    alc = alcance_por_titulo(ranking)
+    datos = datos.merge(alc, on=["semana", "categoria", "titulo"], how="left")
+    datos["peso"] = datos["puesto"].map(_PESOS_PUESTO).astype(float)
+    datos = datos.dropna(subset=["alcance", "peso"])
+    datos["aporte"] = datos["alcance"] * datos["peso"]
+    return (
+        datos[["puesto", "titulo", "alcance", "peso", "aporte"]]
+        .sort_values("puesto")
+        .reset_index(drop=True)
+    )

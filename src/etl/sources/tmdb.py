@@ -133,6 +133,10 @@ def detalle(tmdb_id: int, tipo: str = "movie") -> dict | None:
         "voto_promedio": payload.get("vote_average") or None,
         "voto_cantidad": payload.get("vote_count") or None,
         "popularidad": payload.get("popularity") or None,
+        # Viene en el mismo payload que ya pedimos: no cuesta un request más.
+        # Se guarda el path relativo, no la URL: el tamaño de la imagen lo
+        # elige quien la muestra (w185 en una ficha, w342 en una lámina).
+        "poster_path": payload.get("poster_path") or None,
     }
 
 

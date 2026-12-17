@@ -33,7 +33,10 @@ from src.modules.data_quality import _fecha_http, calidad_server, calidad_ui
 from src.modules.kpis import kpis_server, kpis_ui
 from src.modules.narrative_panel import narrativa_server, narrativa_ui
 from src.modules.presentacion import laminas_server, laminas_ui
-from src.theme import CLARO, FUENTE, MARCA_NAVY, OSCURO, tema
+from src import theme
+from src.theme import (
+    CLARO, FUENTE, MARCA_NAVY, MARCA_ROJO, OSCURO, tema,
+)
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -62,10 +65,12 @@ _REGLAS_CSS = f"""
         :root {{ --gti-muted: {CLARO["muted"]};
                  --gti-principal: {CLARO["principal"]};
                  --gti-acento: {CLARO["acento"]};
-                 --gti-navy: {MARCA_NAVY}; }}
+                 --gti-navy: {MARCA_NAVY};
+                 --gti-rojo: {CLARO["rojo"]}; }}
         :root[data-bs-theme="dark"] {{ --gti-muted: {OSCURO["muted"]};
                  --gti-principal: {OSCURO["principal"]};
-                 --gti-acento: {OSCURO["acento"]}; }}
+                 --gti-acento: {OSCURO["acento"]};
+                                     --gti-rojo: {OSCURO["rojo"]}; }}
 """
 _REGLAS_CSS += """
         /* --- Encabezado ------------------------------------------------ */
@@ -197,22 +202,21 @@ _REGLAS_CSS += """
         .tabla-calidad { font-size: .8rem; margin-bottom: 0; }
         .tabla-calidad th { font-weight: 600; opacity: .7; }
 
-        /* --- Sello de borrador ------------------------------------------- */
-        .sello-draft {
-          display: inline-flex; align-items: center; gap: .35rem;
-          margin-left: .6rem; padding: .12rem .5rem;
-          border: 1px solid currentColor; border-radius: 999px;
-          font-size: .62rem; font-weight: 700; letter-spacing: .09em;
+        /* --- Membrete: chapa de borrador y firma --------------------------
+         * El rojo va como BLOQUE con texto blanco, no como texto sobre el
+         * navy de la banda: ahí da 2,42:1 y no se leería. Blanco sobre rojo
+         * da 4,79:1. */
+        .membrete { display: inline-flex; align-items: center; gap: .5rem;
+                    margin-left: .75rem; vertical-align: middle; }
+        .sello-chapa {
+          padding: .14rem .5rem; border-radius: 3px;
+          font-size: .6rem; font-weight: 800; letter-spacing: .1em;
           text-transform: uppercase; white-space: nowrap;
-          color: #9a6b00; background: rgba(250, 178, 25, 0.12);
-          vertical-align: middle;
+          color: #ffffff; background: var(--gti-rojo);
         }
-        :root[data-bs-theme="dark"] .sello-draft {
-          color: #fab219; background: rgba(250, 178, 25, 0.14);
-        }
-        .sello-autor { font-weight: 500; letter-spacing: .02em;
-                       text-transform: none; opacity: .85; }
-        @media (max-width: 575px) { .sello-autor { display: none; } }
+        .sello-firma { font-size: .72rem; font-weight: 600; letter-spacing: .03em;
+                       white-space: nowrap; color: var(--bs-body-color); }
+        @media (max-width: 575px) { .sello-firma { display: none; } }
 
         /* --- Modo oscuro: el azul de marca no sirve como color de interfaz
            ---------------------------------------------------------------
@@ -329,11 +333,17 @@ _REGLAS_CSS += """
         .card { box-shadow: 0 1px 2px rgba(11,11,11,.04); }
         .nav-tabs .nav-link { padding: .7rem 1.1rem; }
 
-        /* El sello, discreto y sin nombre propio. */
-        .sello-draft { font-size: .58rem; opacity: .75; margin-left: .75rem;
-                       color: #f3f5f9; border-color: rgba(255,255,255,.4);
-                       background: rgba(255,255,255,.10); align-self: flex-start;
-                       margin-top: .2rem; }
+        /* El membrete dentro de la banda navy: la chapa roja sólida y la
+         * firma en blanco. Es la única pieza de cromado que lleva el rojo del
+         * dominio, y por eso funciona: si estuviera en todos lados, no
+         * diría nada. */
+        .banda .membrete { align-self: flex-start; margin-top: .25rem; }
+        .banda .sello-chapa { background: var(--gti-rojo); color: #fff;
+                              box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
+        .banda .sello-firma { color: #f3f5f9; opacity: .95; }
+        /* El filete rojo del membrete: una línea arriba de la banda. Es lo
+         * que convierte un encabezado en papel membretado. */
+        .banda { border-top: 3px solid var(--gti-rojo); }
 
         /* ================================================================= *
          * LA PRESENTACION
@@ -398,6 +408,49 @@ _REGLAS_CSS += """
            presentacion compartida es ruido sobre el grafico. */
         .lam-figura .modebar { display: none !important; }
 
+
+        /* --- Fichas de título: la tapa y su número ------------------------
+         * Un título es un nombre hasta que se le ve la tapa. "Moria ×20,7"
+         * es un dato; la tapa al lado de la de Stranger Things es un
+         * argumento. */
+        .lam-fichas { display: flex; gap: 2rem; flex-wrap: wrap;
+                      margin: 0 0 1.1rem; }
+        .lam-ficha { display: flex; gap: .85rem; align-items: center; }
+        .lam-tapa { width: 72px; height: 108px; object-fit: cover;
+                    border-radius: 4px; border: 1px solid var(--bs-border-color);
+                    background: var(--bs-secondary-bg); }
+        .lam-tapa-vacia { display: flex; align-items: center;
+                          justify-content: center; padding: 6px;
+                          font-size: .6rem; text-align: center;
+                          color: var(--gti-muted); }
+        .lam-ficha-dato { font-size: 1.5rem; font-weight: 600; line-height: 1.1;
+                          font-variant-numeric: tabular-nums; }
+        .lam-ficha-titulo { font-size: .9rem; font-weight: 600; }
+        .lam-ficha-etiqueta { font-size: .75rem; color: var(--gti-muted); }
+
+        /* --- El membrete al pie de CADA lámina ----------------------------
+         * Una lámina se saca por pantalla y viaja sola. Sin esto, la lámina
+         * 4 llega a un mail sin decir de quién es ni que es un borrador. */
+        .lam-membrete { display: flex; align-items: center; gap: .7rem;
+                        margin-top: 1.4rem; padding-top: .65rem;
+                        border-top: 1px solid var(--bs-border-color);
+                        font-size: .7rem; color: var(--gti-muted); }
+        .lam-firma { font-weight: 600; color: var(--bs-body-color); }
+        .lam-periodo { margin-left: auto; font-variant-numeric: tabular-nums; }
+        .lam-barra-der { margin-left: auto; display: flex; gap: .5rem; }
+        .lam-bajar { border: 1px solid var(--bs-border-color) !important;
+                     background: transparent !important;
+                     color: var(--bs-body-color) !important;
+                     font-size: .78rem; }
+        .lam-bajar:hover { border-color: var(--gti-principal) !important;
+                           color: var(--gti-principal) !important; }
+        .lam-caja:fullscreen .lam-membrete { font-size: .85rem; }
+        .lam-caja:fullscreen .lam-ficha-dato { font-size: 2rem; }
+        .lam-caja:fullscreen .lam-tapa { width: 96px; height: 144px; }
+        @media (max-width: 767px) {
+          .lam-fichas { gap: 1rem; }
+          .lam-fuente { display: none; }
+        }
         @media (max-width: 767px) {
           .lam-titular { font-size: 1.4rem; }
           .lam-puntos { font-size: 1rem; }
@@ -463,16 +516,27 @@ _LOGO = ui.HTML(
 
 
 def _sello_draft(lg: str = "es"):
-    """Chapa de borrador al lado del título. Vacía `GTI_MARCA_AGUA` la saca.
+    """Membrete: chapa de borrador y firma. Vacía `GTI_MARCA_AGUA` lo saca.
 
-    Sin el nombre propio. El CRO fue claro: "si esto se muestra a un cliente,
-    «ALBERTO FRANCO PRUSZA» no va; en pantalla compartida se lee como una
-    marca de agua rara". El sello sigue avisando que es un borrador, que es
-    para lo que está, y deja de nombrar a una persona delante de un tercero.
+    **Esto revierte la decisión del CRO del Round 2**, que había sacado el
+    nombre propio: "si esto se muestra a un cliente, «ALBERTO FRANCO PRUSZA»
+    no va; en pantalla compartida se lee como una marca de agua rara".
+
+    Razonaba sobre un entregable a cliente, y esto no es eso: es una pieza de
+    portafolio, donde al que evalúan es al autor. Un trabajo sin firma en una
+    búsqueda laboral no es discreto, es anónimo. Alberto lo pidió explícito el
+    2026-12-16 y la decisión es suya.
+
+    La chapa de BORRADOR se queda igual: avisa que los datos son una muestra
+    y no una entrega, que es para lo que está.
     """
     if not config.MARCA_AGUA:
         return None
-    return ui.span(t("sello_borrador", lg), class_="sello-draft")
+    return ui.div(
+        ui.span(t("sello_borrador", lg), class_="sello-chapa"),
+        ui.span(theme.AUTOR, class_="sello-firma"),
+        class_="membrete",
+    )
 
 
 def _bilingue(clave: str) -> str:

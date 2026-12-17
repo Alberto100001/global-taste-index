@@ -655,3 +655,67 @@ def curva_de_vida(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
     fig.update_yaxes(title_text=t("eje_supervivencia", lang), ticksuffix="%",
                      range=[0, 105])
     return fig
+
+
+def explicacion_indice(
+    desglose: pd.DataFrame, tk: dict, lang: str = "es", pais: str = ""
+) -> go.Figure:
+    """El índice de gusto local, dibujado como la cuenta que es.
+
+    No define: **muestra**. Cada barra es un título del Top 10 del país y
+    mide en qué porcentaje de los países del mundo entró ese título. La línea
+    punteada es el promedio ponderado de esas barras, y el índice es lo que
+    sobra hasta el 100%.
+
+    Es la lámina que contesta "¿qué quiere decir gusto propio alto?" sin usar
+    la palabra "ponderado" en el titular: con el Top 10 de Japón delante —
+    nueve títulos en el 1% de los países y uno en el 97% — la idea se entiende
+    antes de leer la definición.
+    """
+    if desglose.empty:
+        return vacio(tk, lang)
+
+    datos = desglose.sort_values("puesto", ascending=False)
+    pct = _num(datos["alcance"]) * 100
+    promedio = float(
+        (_num(desglose["aporte"]).sum() / _num(desglose["peso"]).sum()) * 100
+    )
+
+    # El título que SÍ es global se separa en ámbar. No en rojo: el rojo es
+    # cromado de marca y contra el ámbar da 1,25:1 en visión deuteranópica.
+    corte = 50.0
+    colores = [tk["acento"] if v >= corte else tk["principal"] for v in pct]
+
+    etiquetas = [
+        f"#{int(p)}  {str(tt)[:34]}"
+        for p, tt in zip(datos["puesto"], datos["titulo"])
+    ]
+
+    fig = _base(tk, 420)
+    fig.add_bar(
+        x=pct,
+        y=etiquetas,
+        orientation="h",
+        marker=dict(color=colores),
+        text=[f"{v:.0f}%" if v >= 1 else "<1%" for v in pct],
+        textposition="outside",
+        outsidetextfont=dict(color=tk["ink2"], size=11),
+        hovertemplate="<b>%{y}</b><br>%{x:.1f}%<extra></extra>",
+    )
+    fig.add_vline(
+        x=promedio,
+        line=dict(color=tk["muted"], width=1.5, dash="dot"),
+    )
+    fig.add_annotation(
+        x=promedio, y=1.04, xref="x", yref="paper",
+        text=t("expl_promedio", lang, pct=f"{promedio:.0f}"),
+        showarrow=False, xanchor="left", yanchor="bottom",
+        font=dict(color=tk["ink2"], size=11),
+    )
+    fig.update_xaxes(
+        title_text=t("expl_eje", lang), range=[0, 112],
+        ticksuffix="%", showgrid=True,
+    )
+    fig.update_yaxes(title_text="", showgrid=False, automargin=True)
+    fig.update_layout(margin=dict(l=10, r=20, t=42, b=52))
+    return fig

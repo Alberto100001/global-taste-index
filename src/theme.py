@@ -86,6 +86,7 @@ CLARO = {
     "lineas": ("#15375F", "#1F4E8C", "#5B87B5",
                "#8A5A1A", "#C27C21", "#D9A86B"),
     "label_en_relleno": "#ffffff",
+    "rojo": "#E50914",   #  4,55:1
 }
 
 OSCURO = {
@@ -110,10 +111,34 @@ OSCURO = {
     "lineas": ("#CFE2F8", "#8FBDF0", "#5A86AE",
                "#E0A24A", "#B87C28", "#8A5A1A"),
     "label_en_relleno": "#ffffff",
+    "rojo": "#F6464F",   #  4,65:1
 }
 
 # Orden fijo de las categorías de contenido. El color sigue a la entidad, no a
 # su posición en el ranking: filtrar no repinta lo que queda.
+# ---------------------------------------------------------------------- #
+# El rojo del dominio
+#
+# `#E50914` es el rojo de Netflix, y la fuente de todo este tablero es el Top
+# 10 que Netflix publica. Usarlo dice de qué se habla antes de leer una
+# palabra.
+#
+# **Es cromado, no dato, y eso no es gusto: está medido.** Contra el ámbar de
+# `acento` da 1,25:1 en visión deuteranópica — dos barras rojo/ámbar serían la
+# misma barra. Así que el rojo vive en el membrete, los filetes y la
+# numeración de las láminas, y no entra nunca a `series` ni a `lineas`.
+#
+# Sobre el navy de la banda da 2,42:1, así que tampoco es texto ahí: va como
+# bloque sólido con texto blanco encima (4,79:1).
+#
+# El tono cambia por modo porque el de Netflix sólo alcanza 3,45:1 contra el
+# fondo oscuro: ahí se aclara a #F6464F, que da 4,65:1.
+# ---------------------------------------------------------------------- #
+MARCA_ROJO = "#E50914"
+
+AUTOR = "Alberto Franco Prusza"
+
+
 ORDEN_CATEGORIA = ("Films", "TV")
 
 
