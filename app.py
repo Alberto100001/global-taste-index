@@ -34,6 +34,7 @@ from src.modules.kpis import kpis_server, kpis_ui
 from src.modules.narrative_panel import narrativa_server, narrativa_ui
 from src.modules.inicio import inicio_server, inicio_ui
 from src.modules.modelo_panel import modelo_server, modelo_ui
+from src.modules.trivia_panel import trivia_server, trivia_ui
 from src.modules.presentacion import laminas_server, laminas_ui
 from src import theme
 from src.theme import (
@@ -559,6 +560,75 @@ _REGLAS_CSS += """
         .mod-sig { text-align: center; }
         .mod-tabla-coef { font-size: .88rem; }
 
+
+        /* --- La trivia ----------------------------------------------- */
+        .triv { max-width: 44rem; margin: 0 auto; padding: 2.5rem 1.2rem 4rem; }
+        .triv-rotulo { font-size: .72rem; font-weight: 700; letter-spacing: .12em;
+                       text-transform: uppercase; color: var(--gti-rojo);
+                       margin-bottom: .7rem; }
+        .triv-titulo { font-size: clamp(1.7rem, 3.4vw, 2.5rem); font-weight: 300;
+                       letter-spacing: -.03em; line-height: 1.12; margin: 0 0 1rem; }
+        .triv-bajada { font-size: 1.05rem; line-height: 1.55; font-weight: 350;
+                       max-width: 46ch; margin: 0 0 2rem; }
+        .triv-cabecera { margin-bottom: 1.8rem; }
+        .triv-progreso { font-size: .7rem; font-weight: 700; letter-spacing: .1em;
+                         text-transform: uppercase; color: var(--gti-muted);
+                         margin-bottom: .5rem; }
+        .triv-barra { height: 2px; background: var(--bs-border-color); }
+        .triv-barra-relleno { height: 100%; background: var(--gti-rojo);
+                              transition: width .25s ease; }
+        .triv-pregunta { font-size: clamp(1.25rem, 2.4vw, 1.7rem); font-weight: 350;
+                         line-height: 1.3; letter-spacing: -.015em;
+                         margin: 0 0 1.8rem; }
+        .triv-opciones { display: flex; flex-direction: column; gap: .6rem; }
+        .triv-op, .triv-op-oculta {
+            display: block; width: 100%; text-align: left;
+            padding: .85rem 1.1rem; font-size: 1rem; font-weight: 400;
+            border: 1px solid var(--bs-border-color); border-radius: 7px;
+            background: transparent; color: inherit;
+            transition: border-color .15s, background .15s; }
+        .triv-op:hover { border-color: var(--gti-principal);
+                         background: var(--bs-secondary-bg); }
+        .triv-op-oculta { display: none; }
+        .triv-op-buena { border-color: var(--gti-bueno, #1F6B3A);
+                         background: color-mix(in srgb,
+                             var(--gti-bueno, #1F6B3A) 12%, transparent); }
+        .triv-op-mala { border-color: var(--gti-malo, #B4352F);
+                        background: color-mix(in srgb,
+                            var(--gti-malo, #B4352F) 12%, transparent); }
+        .triv-op-gris { opacity: .45; }
+        .triv-respuesta { margin-top: 1.8rem; padding-top: 1.5rem;
+                          border-top: 1px solid var(--bs-border-color); }
+        .triv-veredicto { font-size: .72rem; font-weight: 700;
+                          letter-spacing: .12em; text-transform: uppercase;
+                          margin-bottom: .6rem; }
+        .triv-bien { color: var(--gti-bueno, #1F6B3A); }
+        .triv-mal { color: var(--gti-malo, #B4352F); }
+        .triv-dato { font-size: 1rem; line-height: 1.6; font-weight: 350;
+                     margin: 0 0 1.4rem; }
+        .triv-acciones { display: flex; gap: .8rem; align-items: center;
+                         flex-wrap: wrap; }
+        .triv-btn-principal { background: var(--gti-rojo); color: #fff;
+                              border: none; border-radius: 6px;
+                              padding: .6rem 1.4rem; font-size: .92rem;
+                              font-weight: 600; letter-spacing: .01em; }
+        .triv-btn-principal:hover { filter: brightness(1.1); color: #fff; }
+        .triv-btn-link { background: transparent; border: none; padding: .6rem 0;
+                         color: var(--gti-principal); font-size: .9rem;
+                         font-weight: 500; }
+        .triv-btn-link:hover { color: var(--gti-principal);
+                               text-decoration: underline; }
+        .triv-final { text-align: left; padding: 2rem 0; }
+        .triv-marcador { font-size: clamp(2.4rem, 6vw, 4rem); font-weight: 200;
+                         letter-spacing: -.04em; line-height: 1; }
+        .triv-cierre { font-size: 1.05rem; line-height: 1.55; font-weight: 350;
+                       max-width: 46ch; margin: 1rem 0 2rem; }
+        /* Los filtros no pintan nada mientras alguien contesta, asi que se
+           van. La BANDA se queda: es la que tiene el boton de volver a la
+           portada, y ocultarla dejaria a la persona encerrada en el juego
+           sin salida visible. Ya pasó una vez con el modo presentación. */
+        body:has(.tab-pane.active .triv) .barra { display: none; }
+
         .inicio { max-width: 62rem; margin: 0 auto; padding: 0 1.2rem 4rem; }
         .inicio-hero { padding: 2.5rem 0 3rem; border-bottom: 1px solid var(--bs-border-color); }
         .inicio-sobre { font-size: .72rem; font-weight: 700; letter-spacing: .12em;
@@ -1039,6 +1109,7 @@ app_ui = ui.page_sidebar(
         # sin saber qué es esto tiene que poder entenderlo antes de juzgarlo.
         ui.nav_panel("", inicio_ui("inicio"), value="inicio"),
         ui.nav_panel("", modelo_ui("modelo"), value="modelo"),
+        ui.nav_panel("", trivia_ui("trivia"), value="trivia"),
         ui.nav_panel(
             "",
             narrativa_ui("narrativa"),
@@ -1297,6 +1368,11 @@ def server(input, output, session):
     def _ver_el_modelo():
         _ir("modelo")
 
+    @reactive.effect
+    @reactive.event(input.ir_trivia)
+    def _jugar():
+        _ir("trivia")
+
     @render.ui
     def banda():
         """La banda de apertura: marca, período y la frase de la semana.
@@ -1381,6 +1457,12 @@ def server(input, output, session):
                     "ir_inicio",
                     t("volver_inicio", lg),
                     icon=icon_svg("house", height="0.75em"),
+                    class_="btn btn-sm banda-conmutar",
+                ),
+                ui.input_action_button(
+                    "ir_trivia",
+                    t("ver_trivia", lg),
+                    icon=icon_svg("circle-question", height="0.75em"),
                     class_="btn btn-sm banda-conmutar",
                 ),
                 ui.input_action_button(
@@ -1940,6 +2022,19 @@ def server(input, output, session):
         lang=lang,
         tk=tk,
         activa=reactive.calc(lambda: vista() == "modelo"),
+    )
+
+    trivia_server(
+        "trivia",
+        datos=datos,
+        ranking_sin_filtro=ranking_sin_filtro_pais,
+        mercado=mercado,
+        lang=lang,
+        # Reusa el mismo canal que la portada: el módulo avisa a dónde
+        # quiere ir y el padre navega. Llamar a `update_navs` desde adentro
+        # no funciona, porque toma el namespace del módulo.
+        destino=destino_portada,
+        activa=reactive.calc(lambda: vista() == "trivia"),
     )
 
     laminas_server(

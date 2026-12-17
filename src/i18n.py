@@ -194,6 +194,87 @@ TEXTOS: dict[str, dict[str, str]] = {
         "acc_modelo": "El modelo",
         "acc_tonto": "Modelo tonto",
         "ver_modelo": "El modelo",
+        # --- La trivia ---------------------------------------------------
+        "triv_rotulo": "Seis preguntas",
+        "triv_titulo": "¿Cuánto creés que sabés del gusto global?",
+        "triv_bajada": "Las respuestas salen del dato de esta semana, no de "
+                       "un guión. Al final de cada una está el número real y "
+                       "dónde vive dentro del tablero.",
+        "triv_empezar": "Empezar",
+        "triv_otra_vez": "Otras seis",
+        "triv_siguiente": "Siguiente",
+        "triv_ver_resultado": "Ver el resultado",
+        "triv_progreso": "{n} de {total}",
+        "triv_bien": "Correcto",
+        "triv_mal": "No",
+        "triv_donde": "Dónde vive este dato",
+        "triv_ir_tablero": "Verlo en el tablero →",
+        "triv_ir_presentacion": "Verlo en la presentación →",
+        "triv_ir_modelo": "Verlo en el modelo →",
+        "triv_final_tit": "{aciertos} de {total}",
+        "triv_final_todo": "Las seis. O ya conocías el tablero, o tenés "
+                           "buen olfato para los datos.",
+        "triv_final_casi": "Bien. Las que fallaste son las que más dicen: "
+                           "son los lugares donde la intuición y el dato no "
+                           "coinciden.",
+        "triv_final_medio": "La mitad. Es el resultado esperable de alguien "
+                            "que no vio el tablero: casi todas estas "
+                            "preguntas tienen una respuesta intuitiva que "
+                            "está mal.",
+        "triv_final_pocas": "Pocas. No es un mal resultado: significa que "
+                            "el dato dice algo distinto de lo que parece, "
+                            "que es justo para lo que sirve medirlo.",
+        "triv_sin_preguntas": "No hay datos suficientes para armar las "
+                              "preguntas.",
+        "ver_trivia": "Seis preguntas",
+
+        "triv_formato_q": "A igual puesto —digamos el {puesto}—, ¿qué "
+                          "aguanta más en el Top 10?",
+        "triv_formato_serie": "Una serie",
+        "triv_formato_peli": "Una película",
+        "triv_formato_dato": "En el puesto {puesto}, una serie sigue ahí la "
+                             "semana siguiente el {serie} de las veces; una "
+                             "película, el {peli}.",
+        "triv_propio_q": "¿Qué país mira lo más distinto del resto del mundo?",
+        "triv_propio_dato": "{pais}, con un índice de {v}. Es el más alto de "
+                            "los {total} países con datos: lo que ve casi no "
+                            "se superpone con lo que ve el resto.",
+        "triv_global_q": "¿Y cuál mira lo más parecido a todos los demás?",
+        "triv_global_dato": "{pais}, con {v}. Es el índice más bajo: su Top "
+                            "10 es casi el Top 10 del mundo.",
+        "triv_banda_q": "Entre todos los países medidos, ¿dónde cae {pais}?",
+        "triv_banda_alta": "Entre los de gusto más propio",
+        "triv_banda_media": "En el medio",
+        "triv_banda_baja": "Entre los más alineados con el mundo",
+        "triv_banda_dato": "{pais} está en el puesto {pos} de {total}.",
+        "triv_latam_q": "De los {total} países de América Latina con datos, "
+                        "¿cuántos están por encima del promedio mundial del "
+                        "índice?",
+        "triv_latam_dato": "{sobre} de {total}. El promedio mundial es "
+                           "{prom}, y toda la región queda por debajo: "
+                           "América Latina mira lo mismo que el resto del "
+                           "mundo más que casi cualquier otra región.",
+        "triv_titulo_q": "¿Qué título entró esta semana al Top 10 de más "
+                         "países?",
+        "triv_titulo_dato": "«{titulo}», en {paises} de los {total} países "
+                            "con datos.",
+        "triv_cumbre_q": "En cinco años de datos, ¿qué título llegó a ser "
+                         "número uno en más países a la vez?",
+        "triv_cumbre_pleno": "«{titulo}». Fue número uno en <b>los {total} "
+                             "países</b> que tenían datos esa semana, la del "
+                             "{fecha}: ni uno solo miró otra cosa primero. "
+                             "Es el momento más global que registran estos "
+                             "datos.",
+        "triv_cumbre_dato": "«{titulo}», número uno en {paises} de {total} "
+                            "países la misma semana, la del {fecha}. Es el "
+                            "momento más global que registran estos datos.",
+        "triv_aguante_q": "Un título en el puesto {puesto} que ya lleva "
+                          "diecisiete semanas en el Top 10: ¿qué chance "
+                          "tiene de seguir la semana que viene?",
+        "triv_aguante_dato": "{viejo}. En el mismo puesto {puesto}, uno que "
+                             "recién entró tiene {nuevo}. Es al revés de lo "
+                             "que parece: el veterano no está por caerse, "
+                             "está probando que aguanta.",
         "volver_inicio": "Portada",
         "inicio_sin_datos": "Todavía no hay datos procesados.",
         "inicio_sobretitulo": "Netflix Top 10 · 93 países · una pregunta",
@@ -607,6 +688,87 @@ TEXTOS: dict[str, dict[str, str]] = {
         "acc_modelo": "The model",
         "acc_tonto": "Naive model",
         "ver_modelo": "The model",
+        # --- The quiz ------------------------------------------------------
+        "triv_rotulo": "Six questions",
+        "triv_titulo": "How much do you think you know about global taste?",
+        "triv_bajada": "The answers come from this week's data, not from a "
+                       "script. Each one ends with the real figure and where "
+                       "it lives in the dashboard.",
+        "triv_empezar": "Start",
+        "triv_otra_vez": "Six more",
+        "triv_siguiente": "Next",
+        "triv_ver_resultado": "See the result",
+        "triv_progreso": "{n} of {total}",
+        "triv_bien": "Correct",
+        "triv_mal": "Not quite",
+        "triv_donde": "Where this figure lives",
+        "triv_ir_tablero": "See it in the dashboard →",
+        "triv_ir_presentacion": "See it in the presentation →",
+        "triv_ir_modelo": "See it in the model →",
+        "triv_final_tit": "{aciertos} out of {total}",
+        "triv_final_todo": "All six. Either you already knew the dashboard, "
+                           "or you have a good nose for data.",
+        "triv_final_casi": "Good. The ones you missed are the telling ones: "
+                           "they are where intuition and the data part ways.",
+        "triv_final_medio": "Half. That is what someone who has not seen the "
+                            "dashboard should score: almost every question "
+                            "here has an intuitive answer that is wrong.",
+        "triv_final_pocas": "Not many. That is not a bad result: it means "
+                            "the data says something other than what it "
+                            "looks like, which is exactly why it is worth "
+                            "measuring.",
+        "triv_sin_preguntas": "Not enough data to build the questions.",
+        "ver_trivia": "Six questions",
+
+        "triv_formato_q": "At the same rank — say number {puesto} — what "
+                          "holds on longer in the Top 10?",
+        "triv_formato_serie": "A series",
+        "triv_formato_peli": "A film",
+        "triv_formato_dato": "At number {puesto}, a series is still there "
+                             "the following week {serie} of the time; a "
+                             "film, {peli}.",
+        "triv_propio_q": "Which country watches the least like the rest of "
+                         "the world?",
+        "triv_propio_dato": "{pais}, with an index of {v}. It is the highest "
+                            "of the {total} countries with data: what it "
+                            "watches barely overlaps with what everyone "
+                            "else does.",
+        "triv_global_q": "And which one watches most like everybody else?",
+        "triv_global_dato": "{pais}, at {v}. The lowest index there is: its "
+                            "Top 10 is very nearly the world's Top 10.",
+        "triv_banda_q": "Among all the countries measured, where does {pais} "
+                        "fall?",
+        "triv_banda_alta": "Among the most distinctive",
+        "triv_banda_media": "In the middle",
+        "triv_banda_baja": "Among those closest to the world",
+        "triv_banda_dato": "{pais} sits at number {pos} of {total}.",
+        "triv_latam_q": "Of the {total} Latin American countries with data, "
+                        "how many are above the world average of the index?",
+        "triv_latam_dato": "{sobre} of {total}. The world average is {prom}, "
+                           "and the whole region falls below it: Latin "
+                           "America watches what the rest of the world "
+                           "watches more than almost any other region.",
+        "triv_titulo_q": "Which title entered the most countries' Top 10 "
+                         "this week?",
+        "triv_titulo_dato": "“{titulo}”, in {paises} of the {total} "
+                            "countries with data.",
+        "triv_cumbre_q": "In five years of data, which title reached number "
+                         "one in the most countries at once?",
+        "triv_cumbre_pleno": "“{titulo}”. It was number one in <b>all "
+                             "{total} countries</b> with data that week, "
+                             "{fecha}: not one of them put anything else "
+                             "first. It is the most global moment in this "
+                             "data.",
+        "triv_cumbre_dato": "“{titulo}”, number one in {paises} of {total} "
+                            "countries in the same week, {fecha}. It is the "
+                            "most global moment in this data.",
+        "triv_aguante_q": "A title at number {puesto} that has already spent "
+                          "seventeen weeks in the Top 10 — what are its "
+                          "chances of still being there next week?",
+        "triv_aguante_dato": "{viejo}. At the same number {puesto}, one that "
+                             "just arrived has {nuevo}. It is the opposite "
+                             "of what it looks like: the veteran is not "
+                             "about to fall, it is proving it can hold.",
         "volver_inicio": "Home",
         "inicio_sin_datos": "No processed data yet.",
         "inicio_sobretitulo": "Netflix Top 10 · 93 countries · one question",
