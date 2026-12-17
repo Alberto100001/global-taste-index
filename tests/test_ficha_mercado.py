@@ -110,3 +110,21 @@ def test_la_mediana_parte_a_los_paises_por_la_mitad(datos):
     arriba = (orden["indice_local"] > f["mediana"]).sum()
     abajo = (orden["indice_local"] < f["mediana"]).sum()
     assert abs(arriba - abajo) <= 1, (arriba, abajo)
+
+
+def test_la_ficha_traduce_los_nombres_de_pais():
+    """La ficha decía «De Japan, el más propio» en español.
+
+    `ficha_mercado` devuelve los nombres como vienen del dato, en inglés;
+    quien los muestra tiene que pasarlos por `pais_label`. Se comprueba sobre
+    el código, porque el nombre crudo y el traducido coinciden en la mayoría
+    de los países —Uruguay, Chile— y un test con Argentina no lo veía.
+    """
+    import pathlib
+    import re
+
+    fuente = pathlib.Path("app.py").read_text(encoding="utf-8")
+    i = fuente.index("def ficha_mercado():")
+    cuerpo = fuente[i:fuente.index("@render", i + 10)]
+    crudos = re.findall(r'(?<!pais_label\()\b\w+\["pais"\]', cuerpo)
+    assert not crudos, f"nombres de pais sin traducir en la ficha: {crudos}"

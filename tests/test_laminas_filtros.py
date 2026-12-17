@@ -184,3 +184,17 @@ def test_ninguna_lamina_contrasta_algo_consigo_mismo(ventana):
                 f"lámina {i} con ventana {ventana} compara "
                 f"«{titulos[0]}» consigo mismo"
             )
+
+
+def test_ningun_texto_lleva_markdown_crudo():
+    """El pie de una lámina es texto plano, no markdown.
+
+    Se escribió `**esta semana**` para destacarlo y salió con los asteriscos
+    impresos en pantalla, proyectado. Si algún día hace falta destacar algo
+    ahí, hay que hacerlo con CSS.
+    """
+    from src.i18n import TEXTOS
+
+    malas = [(lg, k) for lg in ("es", "en") for k, v in TEXTOS[lg].items()
+             if isinstance(v, str) and ("**" in v or v.startswith("# "))]
+    assert not malas, f"markdown crudo en textos que se muestran tal cual: {malas}"

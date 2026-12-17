@@ -2175,8 +2175,8 @@ def server(input, output, session):
         piezas = [
             dato(metrics._miles(f["indice"], 3, lg), t("fm_indice", lg), glosa),
             dato(f"{f['puesto']} / {f['de']}", t("fm_puesto", lg),
-                 t("fm_puesto_det", lg, top=f["mas_propio"]["pais"],
-                   fondo=f["mas_global"]["pais"])),
+                 t("fm_puesto_det", lg, top=pais_label(f["mas_propio"]["pais"], lg),
+                   fondo=pais_label(f["mas_global"]["pais"], lg))),
         ]
         cuota = f.get("cuota")
         if cuota:
@@ -2188,13 +2188,13 @@ def server(input, output, session):
         gem = f.get("gemelo")
         if gem:
             piezas.append(dato(
-                gem["pais"], t("fm_gemelo", lg),
+                pais_label(gem["pais"], lg), t("fm_gemelo", lg),
                 t("fm_gemelo_det", lg,
                   pct=metrics.fmt_pct(gem["solapamiento"], 1, lg)),
             ))
 
         return ui.card(
-            ui.card_header(t("fm_titulo", lg, pais=pais)),
+            ui.card_header(t("fm_titulo", lg, pais=pais_label(pais, lg))),
             ui.div(*piezas, class_="fm-fila"),
             ui.div(t("fm_pie", lg), class_="fm-pie"),
             class_="fm-card mb-3",
