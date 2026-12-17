@@ -951,3 +951,61 @@ def test_los_render_de_la_portada_viven_dentro_del_servidor():
         f"estos render quedaron fuera de inicio_server y nunca se registran: "
         f"{huerfanos}"
     )
+
+
+def test_ninguna_lamina_imprime_el_signo_de_porcentaje_dos_veces():
+    """Se verifica el RESULTADO, no la plantilla.
+
+    La lámina que enseña la fórmula imprimía "100% − 8,4%% = 0,916". Es un
+    error de formato, no de cuenta, pero cae justo donde el deck pide que le
+    crean la aritmética.
+
+    Un primer intento buscaba `{hueco}%` en los textos y marcaba por nombre
+    de hueco. Daba falso positivo en `expl_promedio`, donde `{pct}` se llena
+    con un número pelado y el `%` de la plantilla es correcto. El nombre del
+    hueco no dice quién lo llena; el texto armado, sí. Así que se arman las
+    ocho láminas con los datos reales y se mira lo que sale.
+    """
+    import pandas as pd
+
+    from src import config, metrics, narrative, theme
+    from src.modules.presentacion import TOTAL_LAMINAS, _construir
+
+    if not pathlib.Path(config.RANKING_PARQUET).exists():
+        pytest.skip("todavía no hay parquet")
+
+    ranking = pd.read_parquet(config.RANKING_PARQUET)
+    semanas = sorted(ranking["semana"].unique())[-52:]
+    base = ranking[ranking["semana"].isin(semanas)]
+    titulos = pd.read_parquet(config.TITULOS_PARQUET)
+    glob = pd.read_parquet(config.GLOBAL_PARQUET)
+    glob = glob[glob["semana"].isin(semanas)] if "semana" in glob.columns else glob
+    foco = "Argentina"
+
+    gusto = metrics.ranking_paises_por_gusto(base)
+    pais_expl = str(gusto.iloc[0]["pais"]) if not gusto.empty else foco
+    contexto = dict(
+        lg="es", paleta=theme.CLARO,
+        h=narrative.hallazgos(base, glob, titulos, "es"),
+        base=base, foco=foco, sem=semanas,
+        af=metrics.afinidad_por_titulo(base, foco),
+        gem=metrics.mercados_gemelos(base, foco), gem_=None,
+        curva=metrics.curva_de_vida(base[base["pais"] == foco]),
+        curva_global=metrics.curva_de_vida(base),
+        desglose=metrics.desglose_del_indice(base, pais_expl),
+        gusto=gusto, pais_expl=pais_expl, tapas={}, seleccion=[],
+    )
+    contexto.pop("gem_")
+
+    sucias = []
+    for i in range(TOTAL_LAMINAS):
+        lam = _construir(i, **contexto)
+        for campo in ("rotulo", "titular", "pie"):
+            texto = getattr(lam, campo, "") or ""
+            if "%%" in texto:
+                sucias.append(f"lámina {i}, {campo}")
+        for punto in (getattr(lam, "puntos", None) or []):
+            if "%%" in str(punto):
+                sucias.append(f"lámina {i}, punto")
+
+    assert not sucias, f"signo de porcentaje duplicado en: {sucias}"

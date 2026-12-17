@@ -52,8 +52,8 @@ TEXTOS: dict[str, dict[str, str]] = {
         "expl_promedio": "promedio ponderado: {pct}%",
         "lam_expl_rotulo": "Cómo se lee este índice",
         "lam_expl_titular": "{n} de los 10 títulos que {pais} puso en su Top 10 casi no existen fuera de {pais}.",
-        "lam_expl_pie": "<b>Así se calcula.</b> De cada título del Top 10 de un país preguntamos en qué porcentaje de los países del mundo entró. Se promedian esos porcentajes, pesando más los primeros puestos. <b>El índice es lo que falta para llegar al 100%.</b> Un país que ve exactamente lo que ve el mundo da 0; uno cuyo Top 10 no aparece en ningún otro lado da 1. Acá: 100% − {prom}% = <b>{indice}</b>.",
-        "lam_expl_pie_corto": "<b>Así se calcula.</b> De cada título del Top 10 preguntamos en qué porcentaje de los países del mundo entró; se promedian pesando más los primeros puestos, y el índice es lo que falta para llegar al 100%. Acá: 100% − {prom}% = <b>{indice}</b>.",
+        "lam_expl_pie": "<b>Así se calcula.</b> De cada título del Top 10 de un país preguntamos en qué porcentaje de los países del mundo entró. Se promedian esos porcentajes, pesando más los primeros puestos. <b>El índice es lo que falta para llegar al 100%.</b> Un país que ve exactamente lo que ve el mundo da 0; uno cuyo Top 10 no aparece en ningún otro lado da 1. Acá: 100% − {prom} = <b>{indice}</b>.",
+        "lam_expl_pie_corto": "<b>Así se calcula.</b> De cada título del Top 10 preguntamos en qué porcentaje de los países del mundo entró; se promedian pesando más los primeros puestos, y el índice es lo que falta para llegar al 100%. Acá: 100% − {prom} = <b>{indice}</b>.",
         "ficha_rinde": "lo que rinde acá",
         "ficha_no_rinde": "lo que no",
         "lam_expl_alcance": " Ojo con el alcance: esto es <b>una semana y sólo películas</b>, porque un Top 10 es una lista semanal. El índice que usa el resto de la presentación promedia las {semanas} semanas y las dos categorías, y para {pais} da <b>{panel}</b>.",
@@ -82,6 +82,26 @@ TEXTOS: dict[str, dict[str, str]] = {
                            "tiene semanas suficientes para entrar al ranking.",
         "mapa_leyenda": "Índice",
         "mapa_hover": "Gusto propio",
+        "ambito_mundo": "todos los países con datos",
+        "ambito_seleccion": "los países que elegiste",
+        "lam_1_alcance": " El gráfico cuenta <b>{n} países</b>: {ambito}.",
+        "lam_expl_por_que": " <b>¿Por qué {pais} y no {mercado}?</b> Porque el "
+                            "concepto se ve mejor en el caso extremo: {pais} "
+                            "es el país de gusto más propio del mundo. "
+                            "{mercado} está en {suyo} — la misma cuenta, con "
+                            "un resultado mucho más parejo.",
+        "lam_3_formula": " <b>Lo esperable</b> sale de repartir parejo: si un "
+                         "título funcionara igual en todos lados, de sus "
+                         "semanas globales le tocarían a este mercado las que "
+                         "dan dividiendo por la cantidad de países con datos. "
+                         "La afinidad es cuántas veces se superó ese reparto. "
+                         "Es una convención, no una ley: el Top 10 no publica "
+                         "volumen por país, así que no se puede ponderar por "
+                         "tamaño de mercado.",
+        "ficha_paises_top": "países lo tuvieron en su Top 10",
+        "lam_0_que_son": "Los seis títulos más vistos de la última semana, "
+                         "ordenados por cuántos de los {total} países "
+                         "los pusieron en su Top 10.",
         "volver_inicio": "Portada",
         "inicio_sin_datos": "Todavía no hay datos procesados.",
         "inicio_sobretitulo": "Netflix Top 10 · 93 países · una pregunta",
@@ -358,8 +378,8 @@ TEXTOS: dict[str, dict[str, str]] = {
         "expl_promedio": "weighted average: {pct}%",
         "lam_expl_rotulo": "How to read this index",
         "lam_expl_titular": "{n} of the 10 titles {pais} put in its Top 10 barely exist outside {pais}.",
-        "lam_expl_pie": "<b>How it is computed.</b> For each title in a country's Top 10 we ask what share of the world's countries it charted in. Those shares are averaged, weighting the top ranks more. <b>The index is what is left to reach 100%.</b> A country watching exactly what the world watches scores 0; one whose Top 10 appears nowhere else scores 1. Here: 100% − {prom}% = <b>{indice}</b>.",
-        "lam_expl_pie_corto": "<b>How it is computed.</b> For each title in the Top 10 we ask what share of the world's countries it charted in; those shares are averaged, weighting the top ranks more, and the index is what is left to reach 100%. Here: 100% − {prom}% = <b>{indice}</b>.",
+        "lam_expl_pie": "<b>How it is computed.</b> For each title in a country's Top 10 we ask what share of the world's countries it charted in. Those shares are averaged, weighting the top ranks more. <b>The index is what is left to reach 100%.</b> A country watching exactly what the world watches scores 0; one whose Top 10 appears nowhere else scores 1. Here: 100% − {prom} = <b>{indice}</b>.",
+        "lam_expl_pie_corto": "<b>How it is computed.</b> For each title in the Top 10 we ask what share of the world's countries it charted in; those shares are averaged, weighting the top ranks more, and the index is what is left to reach 100%. Here: 100% − {prom} = <b>{indice}</b>.",
         "ficha_rinde": "what works here",
         "ficha_no_rinde": "what does not",
         "lam_expl_alcance": " Mind the scope: this is <b>one week and films only</b>, because a Top 10 is a weekly list. The index used in the rest of this deck averages the {semanas} weeks and both categories, and for {pais} it is <b>{panel}</b>.",
@@ -385,6 +405,25 @@ TEXTOS: dict[str, dict[str, str]] = {
                            "enough weeks to enter the ranking.",
         "mapa_leyenda": "Index",
         "mapa_hover": "Distinct taste",
+        "ambito_mundo": "every country with data",
+        "ambito_seleccion": "the countries you picked",
+        "lam_1_alcance": " The chart counts <b>{n} countries</b>: {ambito}.",
+        "lam_expl_por_que": " <b>Why {pais} and not {mercado}?</b> Because the "
+                            "idea reads best in the extreme case: {pais} has "
+                            "the most distinct taste in the world. {mercado} "
+                            "sits at {suyo} — the same arithmetic, with a far "
+                            "more even result.",
+        "lam_3_formula": " <b>The expected share</b> comes from an even split: "
+                         "if a title performed the same everywhere, this "
+                         "market would get its global weeks divided by the "
+                         "number of countries with data. Affinity is how many "
+                         "times that split was beaten. It is a convention, not "
+                         "a law: the Top 10 publishes no per-country volume, "
+                         "so there is no way to weight by market size.",
+        "ficha_paises_top": "countries had it in their Top 10",
+        "lam_0_que_son": "The six most widely watched titles of the latest "
+                         "week, ordered by how many of the {total} countries "
+                         "charted them.",
         "volver_inicio": "Home",
         "inicio_sin_datos": "No processed data yet.",
         "inicio_sobretitulo": "Netflix Top 10 · 93 countries · one question",

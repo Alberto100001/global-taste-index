@@ -388,8 +388,11 @@ _REGLAS_CSS += """
         body:has(.tab-pane.active .inicio) .banda,
         body:has(.tab-pane.active .inicio) .barra { display: none; }
 
-        .inicio-idiomas { display: flex; gap: .25rem; justify-content: flex-end;
-                          padding-top: 1.2rem; }
+        .inicio-barra-sup { display: flex; align-items: center;
+                            justify-content: space-between; gap: 1rem;
+                            padding-top: 1.2rem; flex-wrap: wrap; }
+        .inicio-barra-sup .membrete { margin: 0; }
+        .inicio-idiomas { display: flex; gap: .25rem; }
         .inicio-idioma { font-size: .72rem; font-weight: 700; letter-spacing: .08em;
                          padding: .25rem .6rem; border-radius: 3px; cursor: pointer;
                          border: 1px solid var(--bs-border-color);
@@ -894,8 +897,13 @@ app_ui = ui.page_sidebar(
     # cajón de herramientas: nace cerrada y sólo tiene lo que nadie necesita
     # tocar delante de un cliente.
     ui.sidebar(
-        ui.input_select("lang", _bilingue("idioma"), choices=IDIOMAS, selected="es"),
-        ui.input_switch("oscuro", _bilingue("modo_oscuro"), value=False),
+        # Inglés y oscuro por defecto, pedido de Alberto el 2026-12-17.
+        # El default lo fija la portada, que es la puerta de entrada, y el
+        # tema es global (`data-bs-theme` en :root): dejar la portada oscura
+        # y el tablero claro haría un destello al cambiar de vista. Así que
+        # el default es de toda la app. El switch sigue estando.
+        ui.input_select("lang", _bilingue("idioma"), choices=IDIOMAS, selected="en"),
+        ui.input_switch("oscuro", _bilingue("modo_oscuro"), value=True),
         ui.hr(),
         # El botón existe sólo donde el ETL puede correr. En el servidor
         # publicado no está, y el sello de "datos al …" de la banda sigue
@@ -1035,10 +1043,10 @@ def server(input, output, session):
         """
         grupo = input.grupo()
         if grupo == "todos":
-            ui.update_selectize("paises", selected=[])
+            ui.update_selectize("paises", choices=PAISES, selected=[])
             return
         disponibles = [p for p in GRUPOS_PAISES.get(grupo, []) if p in PAISES]
-        ui.update_selectize("paises", selected=disponibles)
+        ui.update_selectize("paises", choices=PAISES, selected=disponibles)
 
     @reactive.calc
     def ventana_semanas() -> int:
@@ -1124,28 +1132,49 @@ def server(input, output, session):
     # Armarlas dentro de un `render.ui` las dejaría bilingües o, peor, las
     # recrearía en cada cambio de idioma perdiendo la selección del usuario.
     @reactive.effect
+    @reactive.event(lang)
     def _retraducir_filtros():
+        """Sólo al cambiar de idioma, y leyendo lo elegido SIN suscribirse.
+
+        Sin el `reactive.event` este efecto dependía de todos los inputs que
+        lee. Elegir "LATAM" disparaba `_aplicar_grupo`, que escribe en
+        `paises`; eso cambiaba `input.paises()`, que volvía a disparar este
+        efecto, que reconstruía el selectize y **pisaba la selección recién
+        puesta**. Resultado: el selector rápido de Mercados no hacía nada —
+        ni un chip, ni un cambio en los gráficos. Es la queja de Alberto de
+        que "LATAM, todos, habla hispana debería filtrarse correctamente".
+
+        Dos efectos escribiendo el mismo widget en el mismo flush es una
+        carrera; se corta acá, aislando las lecturas, y no con un sleep ni
+        reordenando llamadas.
+        """
         lg = lang()
+        with reactive.isolate():
+            foco_actual = input.pais_foco()
+            ventana_actual = input.ventana()
+            cats_actual = input.categorias_sel()
+            grupo_actual = input.grupo()
+            paises_actual = list(input.paises() or [])
         ui.update_select("pais_foco", label=t("f_mercado", lg),
                          choices={p: pais_label(p, lg) for p in PAISES},
-                         selected=input.pais_foco())
+                         selected=foco_actual)
         ui.update_select("ventana", label=t("barra_periodo", lg),
                          choices={k: v[0 if lg == "es" else 1]
                                   for k, v in PERIODOS.items()},
-                         selected=input.ventana())
+                         selected=ventana_actual)
         ui.update_select("categorias_sel", label=t("barra_contenido", lg),
                          choices={"ambos": t("cat_ambos", lg),
                                   "Films": t("cat_solo_films", lg),
                                   "TV": t("cat_solo_tv", lg)},
-                         selected=input.categorias_sel())
+                         selected=cats_actual)
         ui.update_select("grupo", label=t("barra_mercados", lg),
                          choices={"todos": t("f_paises_todos", lg),
                                   "hispano": t("grupo_hispano", lg),
                                   "latam": "LATAM", "g7": "G7",
                                   "asia": t("grupo_asia", lg)},
-                         selected=input.grupo())
+                         selected=grupo_actual)
         ui.update_selectize("paises", label="", choices=PAISES,
-                            selected=list(input.paises() or []),
+                            selected=paises_actual,
                             options={"placeholder": t("f_paises_agregar", lg)})
 
     # Qué vista está arriba. Es un `reactive.value` y no `input.vista()`
@@ -1824,6 +1853,7 @@ def server(input, output, session):
         destino=destino_portada,
         idioma=idioma_portada,
         tk=tk,
+        sello=_sello_draft,
     )
 
     laminas_server(

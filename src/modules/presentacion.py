@@ -191,19 +191,36 @@ def _veces(valor, lang: str) -> str:
     return f"{metrics._miles(valor, 1, lang)}×" if valor is not None else "—"
 
 
-def _extremos(ranking: pd.DataFrame, foco: str, n: int = 7) -> pd.DataFrame:
-    """Las dos puntas del ranking, más el mercado del usuario.
+def _extremos(
+    ranking: pd.DataFrame, foco: str, n: int = 7,
+    elegidos: list[str] | None = None,
+) -> pd.DataFrame:
+    """Las dos puntas del ranking, más el mercado del usuario y su selección.
 
     El tablero muestra los 93 países porque ahí se explora. Una lámina con 93
     barras mide 1.700 px: no es un argumento, es un anexo. Los extremos son
     el hallazgo; el medio no dice nada que las puntas no digan mejor.
+
+    **Pero si eligió un grupo, el grupo entra.** Elegir LATAM y no ver a
+    Colombia en la lámina que ordena países es la queja de Alberto: el filtro
+    parecía no hacer nada. Las puntas se quedan igual, porque son la escala
+    contra la que su grupo se lee.
     """
     if len(ranking) <= 2 * n + 1:
         return ranking
     recorte = pd.concat([ranking.head(n), ranking.tail(n)])
-    if foco in set(ranking["pais"]) and foco not in set(recorte["pais"]):
-        recorte = pd.concat([recorte, ranking[ranking["pais"] == foco]])
-    return recorte.drop_duplicates(subset="pais")
+    quiero = set(elegidos or []) | ({foco} if foco else set())
+    faltan = quiero - set(recorte["pais"].astype(str))
+    if faltan:
+        recorte = pd.concat([recorte, ranking[ranking["pais"].astype(str).isin(faltan)]])
+    recorte = recorte.drop_duplicates(subset="pais")
+    # Reordenar por la posición que cada país tiene en el ranking de entrada,
+    # no por una columna con nombre: el ranking ya viene ordenado y asumir
+    # "indice_local" ata esta función a una sola forma de tabla.
+    orden = {str(pp): i for i, pp in enumerate(ranking["pais"].astype(str))}
+    return recorte.assign(
+        _orden=recorte["pais"].astype(str).map(orden)
+    ).sort_values("_orden").drop(columns="_orden")
 
 
 @module.server
@@ -289,6 +306,28 @@ def laminas_server(
         return metrics.curva_de_vida(ranking_filtrado())
 
     @reactive.calc
+    def seleccion() -> list[str]:
+        """Los países que el usuario eligió con el filtro de Mercados.
+
+        El índice se **calcula** contra el mundo —así está definido, y
+        medirlo contra cinco países daría otro número con el mismo nombre—,
+        pero las láminas tienen que **mostrar** lo que él eligió. Hasta ahora
+        no: elegía LATAM y las cuatro primeras láminas seguían contando el
+        mundo entero, que es lo que lo hizo preguntar por qué veía Japón
+        comparando mercados de LATAM.
+
+        Vacío significa "todos": no hay recorte que aplicar.
+        """
+        todo = base()
+        filtrado = ranking_filtrado()
+        if filtrado.empty or todo.empty:
+            return []
+        elegidos = set(filtrado["pais"].astype(str))
+        if elegidos >= set(todo["pais"].astype(str)):
+            return []
+        return sorted(elegidos)
+
+    @reactive.calc
     def gusto_df() -> pd.DataFrame:
         """El ranking de gusto propio: lo usan la lámina 02 y la 03.
 
@@ -327,6 +366,7 @@ def laminas_server(
             curva=curva_df(), curva_global=curva_global_df(),
             desglose=desglose_df(), gusto=gusto_df(),
             pais_expl=pais_mas_propio(), tapas=tapas(),
+            seleccion=seleccion(),
         )
 
     @reactive.calc
@@ -485,7 +525,7 @@ def _numerar(i: int, texto: str) -> str:
 
 def _construir(
     i, lg, paleta, h, base, foco, sem, af, gem, curva, curva_global, desglose,
-    gusto, pais_expl, tapas,
+    gusto, pais_expl, tapas, seleccion,
 ) -> Lamina:
     pais = pais_label(foco, lg)
 
@@ -506,18 +546,31 @@ def _construir(
         # coincidieron sin haberse oído: era la única lámina sin un solo
         # dato, y la primera que se ve.
         ultima = base[base["semana"] == base["semana"].max()]
+        total_paises = int(ultima["pais"].nunique())
         top = (
             ultima.groupby("titulo", observed=True)["pais"].nunique()
             .sort_values(ascending=False).head(6)
         )
+        # Las tapas llevaban título y nada más. Alberto: "veo los títulos con
+        # las carátulas, eso me parece que está bien, pero no lo entiendo muy
+        # bien" — no decían qué eran ni por qué estaban en ese orden, así que
+        # eran seis imágenes sin argumento. Ahora cada una trae su cifra, que
+        # es además la que las ordena.
         portada = [
-            Ficha(tapas.get(str(tt)), str(tt), "", "")
-            for tt in top.index if tapas.get(str(tt))
+            Ficha(
+                tapas.get(str(tt)),
+                str(tt),
+                metrics.fmt_entero(int(n), lg),
+                t("ficha_paises_top", lg),
+            )
+            for tt, n in top.items() if tapas.get(str(tt))
         ]
         return Lamina(
             rotulo=t("app_subtitulo", lg),
             titular=t("app_titulo", lg),
             fichas=portada,
+            puntos=[t("lam_0_que_son", lg,
+                      total=metrics.fmt_entero(total_paises, lg))],
             pie=t(
                 "lam_0_pie", lg,
                 periodo=periodo,
@@ -535,6 +588,14 @@ def _construir(
         # otra, que se leían como un error.
         ultima = base[base["semana"] == base["semana"].max()]
         primeros = ultima[ultima["puesto"] == 1]
+        # El gráfico contaba el mundo aunque el usuario hubiera elegido
+        # LATAM. "No se entiende que son 93 países en el gráfico y estoy
+        # seleccionando Argentina LATAM": tenía razón dos veces — ni decía
+        # cuántos países eran, ni respetaba su elección.
+        if seleccion:
+            recorte = primeros[primeros["pais"].astype(str).isin(seleccion)]
+            if not recorte.empty:
+                primeros = recorte
         conteo = (
             primeros.groupby("titulo", observed=True)["pais"]
             .nunique().sort_values(ascending=False)
@@ -544,12 +605,21 @@ def _construir(
         lider_tt = str(conteo.index[0])
         return Lamina(
             rotulo=_numerar(i, t("lam_1_rotulo", lg)),
+            # El total tiene que salir del MISMO frame que el numerador.
+            # Con el recorte por selección decía "1 de los 93 países": la
+            # cuenta de arriba filtrada y la de abajo del mundo entero.
             titular=t("lam_1_titular", lg, titulo=lider_tt,
                       paises=int(conteo.iloc[0]),
-                      total=int(ultima["pais"].nunique())),
-            pie=t("lam_1_pie", lg,
+                      total=int(primeros["pais"].nunique())),
+            pie=(
+                t("lam_1_pie", lg,
                   distintos=h.get("lideres_distintos", "—"),
-                  de_uno=h.get("lideres_de_un_pais", "—")),
+                  de_uno=h.get("lideres_de_un_pais", "—"))
+                + t("lam_1_alcance", lg,
+                    n=metrics.fmt_entero(int(primeros["pais"].nunique()), lg),
+                    ambito=(t("ambito_seleccion", lg) if seleccion
+                            else t("ambito_mundo", lg)))
+            ),
             figura=charts.lideres_por_pais(primeros, paleta, lg),
             fichas=[Ficha(tapas.get(lider_tt), lider_tt,
                           f"#1 × {int(conteo.iloc[0])}", t("eje_paises", lg))],
@@ -582,6 +652,16 @@ def _construir(
                 + t("lam_expl_alcance", lg,
                     semanas=metrics.fmt_entero(len(sem), lg), pais=pais_e,
                     panel=metrics._miles(_indice_panel(gusto, pais_expl), 3, lg))
+                # "¿Por qué me aparecen tantos de Japón si estoy comparando
+                # mercados de LATAM?" Porque el concepto se enseña con el
+                # caso extremo — pero la lámina nunca lo decía, así que
+                # parecía que el filtro no funcionaba. Ahora lo dice, y de
+                # paso da el número del mercado propio para comparar.
+                + (
+                    t("lam_expl_por_que", lg, pais=pais_e, mercado=pais,
+                      suyo=metrics._miles(_indice_panel(gusto, foco), 3, lg))
+                    if pais_expl != foco else ""
+                )
             ),
             figura=charts.explicacion_indice(
                 desglose, paleta, lg, pais_e,
@@ -605,7 +685,8 @@ def _construir(
             ),
             pie=t("lam_2_pie", lg),
             figura=charts.ranking_gusto(
-                _extremos(gusto, foco), paleta, lg, destacados={foco},
+                _extremos(gusto, foco, elegidos=seleccion), paleta, lg,
+                destacados=set(seleccion) | {foco},
             ),
         )
 
@@ -621,7 +702,7 @@ def _construir(
                       x_arriba=_veces(float(arriba["afinidad"]), lg),
                       abajo=t_aba,
                       x_abajo=_veces(float(abajo["afinidad"]), lg), pais=pais),
-            pie=t("lam_3_pie", lg),
+            pie=t("lam_3_pie", lg) + t("lam_3_formula", lg),
             figura=charts.afinidad(af, paleta, lg),
             # Las dos tapas, una al lado de la otra: es lo que convierte
             # "×20,7 contra ×0,7" en algo que se discute en una reunión.

@@ -95,6 +95,7 @@ def inicio_server(
     destino,
     idioma,
     tk,
+    sello,
 ):
     """`destino` es un `reactive.value` que el padre vigila para cambiar de vista.
 
@@ -277,6 +278,11 @@ def inicio_server(
         return ui.TagList(
             # --- 0. El idioma -------------------------------------------
             ui.div(
+                # El membrete no se ve en la portada porque la banda está
+                # oculta acá. Un portafolio sin firma no es discreto, es
+                # anónimo — y la chapa avisa que es una muestra.
+                sello(lg),
+                ui.div(
                 ui.input_action_button(
                     "idioma_es", "ES",
                     class_="inicio-idioma" + (" es-actual" if lg == "es" else ""),
@@ -286,6 +292,8 @@ def inicio_server(
                     class_="inicio-idioma" + (" es-actual" if lg == "en" else ""),
                 ),
                 class_="inicio-idiomas",
+                ),
+                class_="inicio-barra-sup",
             ),
             # --- 1. El titular, con la prueba de que esto está vivo ------
             ui.div(
