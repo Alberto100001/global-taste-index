@@ -629,6 +629,15 @@ _REGLAS_CSS += """
            sin salida visible. Ya pasó una vez con el modo presentación. */
         body:has(.tab-pane.active .triv) .barra { display: none; }
 
+
+        .cabecera-con-boton { display: flex; align-items: center;
+                              justify-content: space-between; gap: 1rem; }
+        .btn-bajar-csv { font-size: .78rem; font-weight: 500; padding: .25rem .7rem;
+                         border: 1px solid var(--bs-border-color);
+                         background: transparent; color: inherit; }
+        .btn-bajar-csv:hover { border-color: var(--gti-principal);
+                               color: var(--gti-principal); }
+
         .inicio { max-width: 62rem; margin: 0 auto; padding: 0 1.2rem 4rem; }
         .inicio-hero { padding: 2.5rem 0 3rem; border-bottom: 1px solid var(--bs-border-color); }
         .inicio-sobre { font-size: .72rem; font-weight: 700; letter-spacing: .12em;
@@ -1143,6 +1152,65 @@ app_ui = ui.page_sidebar(
 # --------------------------------------------------------------------------- #
 # Servidor
 # --------------------------------------------------------------------------- #
+def _armar_tabla_titulos(df, lg, limite=None, crudo=False):
+    """Las columnas de la tabla de títulos, para la pantalla y para el CSV.
+
+    Vive fuera del `@render` porque si cada uno armara lo suyo, el archivo
+    que alguien baja y la tabla que acaba de mirar podrían no coincidir, y
+    nadie se enteraría hasta que alguien los comparara en una reunión.
+
+    `crudo=True` deja los números como números, para la planilla.
+    """
+    vista = df.sort_values("semanas", ascending=False)
+    if limite:
+        vista = vista.head(limite)
+
+    def pct(v):
+        if pd.isna(v):
+            return None if crudo else "—"
+        # En el archivo van cuatro decimales, no uno como en pantalla ni los
+        # dieciséis del float. El alcance es países sobre total: con 93
+        # países lo más fino que puede distinguir es 1/93 = 1,08%, así que
+        # «1,0752688172043012» no es precisión, es ruido de representación.
+        # Cuatro decimales quedan muy por debajo de esa resolución y dejan
+        # la celda legible.
+        return round(float(v) * 100, 4) if crudo else metrics.fmt_pct(v * 100, 1, lg)
+
+    salida = pd.DataFrame({
+        t("eje_titulo", lg): vista["titulo"],
+        t("eje_categoria", lg): [categoria_label(c, lg) for c in vista["categoria"]],
+        t("eje_semanas", lg): vista["semanas"],
+        t("eje_paises", lg): vista["paises"],
+        t("eje_puesto", lg): vista["mejor_puesto"],
+        t("eje_alcance", lg): [pct(v) for v in vista["alcance"]],
+    })
+    if "horas_vistas" in vista.columns:
+        col = [
+            (None if pd.isna(v) else int(v)) if crudo
+            else (metrics.fmt_compacto(v, lg) if pd.notna(v) else "—")
+            for v in vista["horas_vistas"]
+        ]
+        # `Int64` y no float: con huecos, una columna de enteros se vuelve
+        # float y sale «221800000,0». Las horas vistas no tienen decimales,
+        # y ese «,0» en cada celda es ruido en la planilla de alguien.
+        salida[t("eje_horas", lg)] = pd.array(col, dtype="Int64") if crudo else col
+    if "genero_principal" in vista.columns:
+        salida[t("eje_genero", lg)] = [
+            genero_label(g, lg) if pd.notna(g) else ("" if crudo else "—")
+            for g in vista["genero_principal"]
+        ]
+    if "anio" in vista.columns:
+        col = [
+            (int(a) if pd.notna(a) else None) if crudo
+            else (str(int(a)) if pd.notna(a) else "—")
+            for a in vista["anio"]
+        ]
+        # Un año escrito «2025,0» delata que la columna se volvió float por
+        # tener huecos. `Int64` admite el hueco sin dejar de ser entero.
+        salida[t("eje_anio", lg)] = pd.array(col, dtype="Int64") if crudo else col
+    return salida
+
+
 def server(input, output, session):
     @reactive.calc
     def lang() -> str:
@@ -1759,7 +1827,17 @@ def server(input, output, session):
                     full_screen=True,
                 ),
                 ui.card(
-                    ui.card_header(t("g_tabla_titulos", lg)),
+                    ui.card_header(
+                        ui.div(
+                            ui.span(t("g_tabla_titulos", lg)),
+                            ui.download_button(
+                                "bajar_titulos", t("bajar_csv", lg),
+                                icon=icon_svg("download", height="0.75em"),
+                                class_="btn btn-sm btn-bajar-csv",
+                            ),
+                            class_="cabecera-con-boton",
+                        )
+                    ),
                     ui.output_data_frame("tabla_titulos"),
                     full_screen=True,
                 ),
@@ -1965,34 +2043,44 @@ def server(input, output, session):
         df = titulos_con_alcance()
         if df.empty:
             return render.DataGrid(pd.DataFrame({t("sin_datos", lg): []}))
+        return render.DataGrid(
+            _armar_tabla_titulos(df, lg, limite=400, crudo=False),
+            filters=True, height="520px",
+        )
 
-        vista = df.sort_values("semanas", ascending=False).head(400)
-        salida = pd.DataFrame({
-            t("eje_titulo", lg): vista["titulo"],
-            t("eje_categoria", lg): [categoria_label(c, lg) for c in vista["categoria"]],
-            t("eje_semanas", lg): vista["semanas"],
-            t("eje_paises", lg): vista["paises"],
-            t("eje_puesto", lg): vista["mejor_puesto"],
-            t("eje_alcance", lg): [
-                metrics.fmt_pct(v * 100, 1, lg) if pd.notna(v) else "—"
-                for v in vista["alcance"]
-            ],
-        })
-        if "horas_vistas" in vista.columns:
-            salida[t("eje_horas", lg)] = [
-                metrics.fmt_compacto(v, lg) if pd.notna(v) else "—"
-                for v in vista["horas_vistas"]
-            ]
-        if "genero_principal" in vista.columns:
-            salida[t("eje_genero", lg)] = [
-                genero_label(g, lg) if pd.notna(g) else "—"
-                for g in vista["genero_principal"]
-            ]
-        if "anio" in vista.columns:
-            salida[t("eje_anio", lg)] = [
-                str(int(a)) if pd.notna(a) else "—" for a in vista["anio"]
-            ]
-        return render.DataGrid(salida, filters=True, height="520px")
+    @render.download(
+        filename=lambda: (
+            f"titulos - {mercado()} - {dt.date.today():%Y%m%d}.csv"
+        )
+    )
+    def bajar_titulos():
+        """Lo que está en pantalla, pero utilizable en una planilla.
+
+        Dos diferencias deliberadas con la tabla, y las dos a favor de quien
+        descarga:
+
+        - **Van todas las filas**, no las 400 de la vista. El tope existe
+          para que la grilla no se arrastre; en un archivo no pinta nada, y
+          quien baja datos los quiere completos.
+        - **Los números van crudos**, no formateados. «97,3%» en una celda
+          no se puede sumar. El formato es para leer en pantalla; el
+          archivo es para calcular.
+        """
+        lg = lang()
+        df = titulos_con_alcance()
+        if df.empty:
+            yield ""
+            return
+        tabla = _armar_tabla_titulos(df, lg, limite=None, crudo=True)
+        # En castellano la coma es el separador decimal, así que un CSV
+        # separado por comas abre como una sola columna en un Excel en
+        # español. Por eso punto y coma, que es lo que ese Excel espera.
+        sep = ";" if lg == "es" else ","
+        # El BOM no es decorativo: sin él, Excel en Windows lee el UTF-8
+        # como ANSI y «Japón» aparece como «JapÃ³n».
+        yield "\ufeff" + tabla.to_csv(
+            index=False, sep=sep, decimal="," if lg == "es" else ".",
+        )
 
     # ----------------------------------------------------------------- #
     # Calidad de datos
