@@ -31,3 +31,6 @@ docs/
 .gitignore
 .rscignore
 .env.example
+
+# Scripts de deploy: no hacen falta en el servidor
+*.ps1
