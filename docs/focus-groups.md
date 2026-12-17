@@ -353,6 +353,71 @@ control es la mejor evidencia que vamos a tener de que hace falta.
 
 ---
 
+# Veredicto: gana el Round 2
+
+Las tres direcciones se construyeron sobre la misma base y se miraron en el
+navegador a 1600 px. El criterio no lo puse yo: lo puso el encargo —
+**"información simple y clara de leer"**, **"moderno, estilo
+corporativo/ejecutivo"** y **"para poder ver inclusive con clientes
+potenciales"**.
+
+| | **R1** Documento de decisión | **R2** Pieza ejecutiva | **R3** Centrado en el mercado |
+|---|---|---|---|
+| Simple y claro de leer | ●●● | ●●● | ●● |
+| Moderno / ejecutivo | ●● | ●●● | ● |
+| Mostrable a un cliente | ● | ●●● | ● |
+| Lectura del dato | ●●● | ●● | ●●● |
+| Usabilidad | ●● | ●●● | ●●● |
+
+**Gana el Round 2.** Es el único de los tres que contesta la pregunta que
+ordenaba todo: *¿se puede poner esta pantalla delante de un cliente?* Los
+otros dos mejoran el tablero para quien ya trabaja con él, pero lo dejan
+pareciendo una herramienta interna.
+
+Lo decisivo fue una sola observación, la del Key Account Manager: *"lo primero
+que ve el cliente es una barra lateral con «Idioma / Language» y un botón de
+«Actualizar datos». Eso es la cocina."* Mientras la cocina esté a la vista, da
+igual lo bueno que sea el análisis. R1 y R3 no la tocan.
+
+**Por qué no R1.** Su contenido es el mejor de los tres: la implicancia debajo
+de cada viñeta y el índice con su rango de referencia son mejoras reales de
+lectura. Pero su estética —filetes, mucho blanco, cifra enorme— es la de un
+memo de consultoría. Funciona en un comité interno y se ve pobre en una demo.
+
+**Por qué no R3.** Resuelve el mejor problema de los tres —"busqué Argentina y
+no la encontré"— y la ficha *Argentina frente al mundo* vale por sí sola. Pero
+no toca el look and feel: después de aplicarlo el tablero sigue abriendo con la
+misma barra lateral bilingüe. Contesta mejor y se sigue viendo igual.
+
+## Qué quedó afuera y conviene recuperar después
+
+No lo fusiono ahora, porque la consigna era quedarse con un round. Pero estas
+cuatro piezas son mejores que lo que las reemplaza y deberían volver:
+
+1. **La implicancia debajo de cada viñeta** (R1). Es la diferencia entre un
+   hallazgo y una conclusión.
+2. **El índice con su referencia** (R1): "0,502" no significa nada; "0,502, va
+   de 0,396 (Serbia) a 0,866 (Japón)" sí.
+3. **La ficha del mercado** (R3). Es lo que convierte el tablero en algo que
+   alguien usa todas las semanas, y no sólo mira una vez.
+4. **La descarga en CSV** (R3).
+
+## Defecto que apareció construyendo, y que no era de diseño
+
+El titular decía *«Bad Day»* y la viñeta decía *«Trinity»*, las dos veces "en
+90 de 93 países". No había error de cálculo: había un **empate**, y cada lugar
+lo resolvía por su cuenta —`idxmax()` se queda con el primero de la lista,
+`sort_values().index[-1]` con el último— así que el orden alfabético decidía
+quién aparecía dónde.
+
+Dos afirmaciones del mismo hecho con nombres distintos en la misma pantalla
+valen menos que ninguna. El desempate pasó a declararse en un solo lugar
+(`metrics.lider_de_la_semana`: más países, mejor puesto promedio, alfabético
+para que sea reproducible) y los dos consumidores leen de ahí. Va con test, y
+está en las tres ramas porque es un defecto, no una decisión de diseño.
+
+---
+
 # Veredicto del Round 4: se adopta
 
 La pregunta no era *cuál de los dos*, porque el Round 4 no compite con el
