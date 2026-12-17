@@ -1,0 +1,8 @@
+# Sólo para desarrollar. NO va al deploy: shinyapps.io instala
+# `requirements.txt` y nada más, y cada paquete de más es memoria que la
+# instancia gratuita no tiene de sobra (la app ya se murió una vez por eso).
+#
+#   .venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+#
+-r requirements.txt
+pytest==9.2.0

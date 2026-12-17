@@ -317,10 +317,18 @@ TEXTOS: dict[str, dict[str, str]] = {
         "inicio_limite": "Mide lo que se ve <b>en Netflix</b>, no todo lo que "
                          "se ve. Un país con mucho cine en salas o TV abierta "
                          "puede tener un gusto propio que esto no captura.",
-        "inicio_entrar_tit": "Dos formas de verlo",
+        "inicio_entrar_tit": "Cuatro formas de verlo",
         "inicio_puerta_pres": "Ver la presentación",
         "inicio_puerta_pres_sub": "Ocho láminas con los hallazgos, para pasar "
                                   "de corrido. Se descarga.",
+        "inicio_puerta_mod": "Ver el modelo",
+        "inicio_puerta_mod_sub": "Qué títulos siguen en el Top 10 la semana "
+                                 "que viene, con el acierto, la calibración y "
+                                 "los coeficientes a la vista.",
+        "inicio_puerta_triv": "Jugar seis preguntas",
+        "inicio_puerta_triv_sub": "Seis preguntas armadas con los datos de "
+                                  "esta semana. El dato se pega cuando uno se "
+                                  "equivoca.",
         "inicio_puerta_tab": "Entrar al tablero",
         "inicio_puerta_tab_sub": "Todos los gráficos, con filtros por mercado, "
                                  "período y tipo de contenido.",
@@ -829,10 +837,17 @@ TEXTOS: dict[str, dict[str, str]] = {
                          "everything that is watched. A country with a strong "
                          "cinema or broadcast habit may have a distinct taste "
                          "this does not capture.",
-        "inicio_entrar_tit": "Two ways to see it",
+        "inicio_entrar_tit": "Four ways to see it",
         "inicio_puerta_pres": "View the presentation",
         "inicio_puerta_pres_sub": "Eight slides with the findings, made to be "
                                   "walked through. Downloadable.",
+        "inicio_puerta_mod": "See the model",
+        "inicio_puerta_mod_sub": "Which titles stay in the Top 10 next week, "
+                                 "with accuracy, calibration and coefficients "
+                                 "in plain sight.",
+        "inicio_puerta_triv": "Play six questions",
+        "inicio_puerta_triv_sub": "Six questions built from this week's data. "
+                                  "A fact sticks when you get it wrong.",
         "inicio_puerta_tab": "Open the dashboard",
         "inicio_puerta_tab_sub": "Every chart, with filters by market, period "
                                  "and content type.",

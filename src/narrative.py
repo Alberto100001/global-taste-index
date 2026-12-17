@@ -172,10 +172,55 @@ def hallazgos(
 # --------------------------------------------------------------------------- #
 # Viñetas por reglas
 # --------------------------------------------------------------------------- #
+def _escala(gusto: dict, lang: str = "es", de_quien: str = "") -> str:
+    """La referencia del índice, para que la cifra signifique algo.
+
+    "0,502" no le dice nada a quien lo ve por primera vez. La escala que
+    sirve es la observada, no el 0–1 teórico: ningún país llega a 1 ni baja
+    de 0,39, así que leer 0,502 contra el 1 hace parecer parejo a todo el
+    mundo cuando no lo es.
+
+    `de_quien` es el país del que habla la viñeta. Cuando ese país **es** uno
+    de los extremos —y en estas dos viñetas siempre lo es— nombrar el rango
+    entero lo repite: "Japón... 0,866, de 0,396 (Serbia) a 0,866 (Japón)".
+    Así que se da el extremo contrario, que es lo que aporta: contra qué se
+    lo compara.
+
+    Devuelve "" si faltan los extremos: antes de inventar una referencia, no
+    poner ninguna.
+    """
+    arriba, abajo = gusto.get("mas_propio"), gusto.get("mas_global")
+    if not arriba or not abajo:
+        return ""
+    if _dec(abajo["indice"], lang, 3) == _dec(arriba["indice"], lang, 3):
+        return ""                      # un solo país comparable
+    es = lang == "es"
+    if de_quien and de_quien == arriba["pais"]:
+        otro, val = abajo["pais"], _dec(abajo["indice"], lang, 3)
+    elif de_quien and de_quien == abajo["pais"]:
+        otro, val = arriba["pais"], _dec(arriba["indice"], lang, 3)
+    else:
+        lo = _dec(abajo["indice"], lang, 3)
+        hi = _dec(arriba["indice"], lang, 3)
+        return (f", de {lo} ({abajo['pais']}) a {hi} ({arriba['pais']})"
+                if es else
+                f", from {lo} ({abajo['pais']}) to {hi} ({arriba['pais']})")
+    return (f"; en el otro extremo, {otro} con {val}"
+            if es else
+            f"; at the other end, {otro} at {val}")
+
+
 def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
     """Dos listas de viñetas cortas, cada una con su puntero de pestaña.
 
     Una señal sin casos no se inventa: simplemente no aparece.
+
+    Cada viñeta lleva `texto` —el hallazgo, que es un hecho medido— y
+    `implicancia` —qué decisión toca, que es una lectura—. Los focus groups
+    pidieron esa segunda línea en el Round 1 y la repitieron en el 3, el 4 y
+    el 5: *"es la diferencia entre un hallazgo y una conclusión"*. Van
+    separadas a propósito: el hecho se defiende con el dato, la lectura se
+    discute, y quien lee tiene que poder ver cuál es cuál.
     """
     mejor: list[dict] = []
     alerta: list[dict] = []
@@ -196,6 +241,13 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
                 f"**{lider['titulo']}** charted in {lider['paises']} of "
                 f"{lider['de']} countries ({pct}%)."
             ),
+            "implicancia": (
+                "Con un título ocupando casi todos los mercados, la ventana de "
+                "lanzamiento de la semana ya está tomada."
+                if es else
+                "With one title filling almost every market, this week's "
+                "release window is already taken."
+            ),
         })
 
     mas_visto = h.get("mas_visto")
@@ -210,19 +262,36 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
                 f"The week's most-watched was **{mas_visto['titulo']}**, "
                 f"with {horas} hours."
             ),
+            "implicancia": (
+                "Es volumen, no alcance: sirve para dimensionar la demanda, no "
+                "para saber en cuántos mercados pegó."
+                if es else
+                "This is volume, not reach: it sizes demand, it does not say in "
+                "how many markets it landed."
+            ),
         })
 
     gusto = h.get("gusto") or {}
     if gusto.get("mas_propio"):
         p = gusto["mas_propio"]
+        # "0,866 sobre 1" no dice nada: nadie sabe si 0,866 es mucho. La
+        # escala que importa no es la teórica sino la observada, y los dos
+        # extremos ya están calculados acá al lado.
         mejor.append({
             "acto": ACTO_GUSTO,
             "texto": (
                 f"**{p['pais']}** es el país con el gusto más propio: "
-                f"{_dec(p['indice'], lang, 3)} sobre 1."
+                f"{_dec(p['indice'], lang, 3)}{_escala(gusto, lang, p['pais'])}."
                 if es else
                 f"**{p['pais']}** has the most distinctive taste: "
-                f"{_dec(p['indice'], lang, 3)} out of 1."
+                f"{_dec(p['indice'], lang, 3)}{_escala(gusto, lang, p['pais'])}."
+            ),
+            "implicancia": (
+                "Un mercado así no se programa con el catálogo global: lo que "
+                "funciona ahí hay que comprarlo o producirlo cerca."
+                if es else
+                "A market like this is not programmed from the global "
+                "catalogue: what works there has to be bought or made nearby."
             ),
         })
 
@@ -238,6 +307,13 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
                 f"{ancla['paises']} {_plural(ancla['paises'], 'country', 'countries')}'"
                 f" Top 10."
             ),
+            "implicancia": (
+                "Un título que aguanta es inventario que no hay que reponer: "
+                "libera presupuesto de adquisición para el resto del mes."
+                if es else
+                "A title that holds is inventory you do not have to replace: it "
+                "frees acquisition budget for the rest of the month."
+            ),
         })
 
     cuota = h.get("cuota_local")
@@ -250,6 +326,14 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
                 if es else
                 f"In **{cuota['pais']}**, {_dec(cuota['porcentaje'], lang, 1)}% "
                 f"of the Top 10 is home-grown."
+            ),
+            "implicancia": (
+                "Es cuánta pantalla gana la producción local: si baja, la "
+                "inversión local está perdiendo lugar frente al catálogo "
+                "global."
+                if es else
+                "This is how much screen local production wins: if it falls, "
+                "local investment is losing ground to the global catalogue."
             ),
         })
 
@@ -265,6 +349,13 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
                 f"A single title occupies the Top 10 of {pct}% of countries: "
                 f"the week is dominated by the global catalogue."
             ),
+            "implicancia": (
+                "Una semana definida por un solo título mueve los promedios del "
+                "período: conviene mirar el resto sin esa semana."
+                if es else
+                "A week defined by a single title drags the period's averages: "
+                "worth looking at the rest without it."
+            ),
         })
 
     if h.get("lideres_de_un_pais"):
@@ -279,6 +370,13 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
                 f"{n} of {total} titles that reached #1 did so in a single "
                 f"country: hits that do not travel."
             ),
+            "implicancia": (
+                "Son títulos con techo: rinden donde se produjeron y no "
+                "justifican una campaña regional."
+                if es else
+                "These have a ceiling: they pay off where they were made and do "
+                "not justify a regional campaign."
+            ),
         })
 
     if gusto.get("mas_global"):
@@ -287,10 +385,19 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
             "acto": ACTO_GUSTO,
             "texto": (
                 f"**{p['pais']}** es el que menos se despega de lo global "
-                f"({_dec(p['indice'], lang, 3)}): casi no aporta gusto propio."
+                f"({_dec(p['indice'], lang, 3)}{_escala(gusto, lang, p['pais'])}): casi no "
+                f"aporta gusto propio."
                 if es else
                 f"**{p['pais']}** drifts least from the global list "
-                f"({_dec(p['indice'], lang, 3)}): almost no local taste."
+                f"({_dec(p['indice'], lang, 3)}{_escala(gusto, lang, p['pais'])}): almost "
+                f"no local taste."
+            ),
+            "implicancia": (
+                "Se puede programar con catálogo global, pero es también el "
+                "mercado más expuesto si un competidor compra lo mismo."
+                if es else
+                "It can be programmed from the global catalogue, but it is "
+                "also the most exposed if a competitor buys the same titles."
             ),
         })
 
@@ -308,6 +415,13 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
                 f"{_dec(abs(deriva), lang, 3)} between the first and second "
                 f"half of the period."
             ),
+            "implicancia": (
+                "Si la tendencia sigue, cambia el mix de compra: más catálogo "
+                "local si sube, más global si baja."
+                if es else
+                "If the trend holds, the buying mix changes: more local "
+                "catalogue if it rises, more global if it falls."
+            ),
         })
 
     efimeros = h.get("proporcion_efimeros")
@@ -321,6 +435,13 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
                 f"{_dec(efimeros * 100, lang, 0)}% of titles show up for one "
                 f"week and never return."
             ),
+            "implicancia": (
+                "Buena parte del catálogo no deja huella: ese costo por semana "
+                "en pantalla es el que hay que mirar antes de renovar."
+                if es else
+                "A good part of the catalogue leaves no trace: that cost per "
+                "week on screen is what to check before renewing."
+            ),
         })
 
     cobertura = h.get("cobertura")
@@ -333,6 +454,13 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
                 if es else
                 f"Only {_dec(cobertura, lang, 1)}% of rows have a known genre: "
                 f"genre readings rest on that subset."
+            ),
+            "implicancia": (
+                "Antes de decidir por género, tener presente que la lectura se "
+                "apoya en esa fracción y no en el catálogo entero."
+                if es else
+                "Before deciding by genre, keep in mind the reading rests on "
+                "that fraction, not the whole catalogue."
             ),
         })
 

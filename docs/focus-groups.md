@@ -1015,3 +1015,26 @@ La dirección B pide movimiento, y el movimiento mal hecho se siente barato.
 Se acota a una sola técnica —aparición al entrar en pantalla, 300 ms, una
 vez— y nada que se repita, rebote o acompañe el scroll. Si molesta, se saca
 en una línea.
+
+---
+
+# Qué se adoptó, al 2026-12-17
+
+Los rounds dejaron cuatro piezas marcadas como *"mejores que lo que las
+reemplaza"* que ningún round llegó a aplicar. Tres ya están en el tablero.
+
+| Pieza | Round | Estado |
+|---|---|---|
+| La implicancia debajo de cada viñeta | 1 | **Adoptada.** Cada viñeta del resumen lleva debajo qué decisión toca, en un bloque aparte: arriba el hecho medido, abajo la lectura. |
+| El índice con su referencia | 1 | **Adoptada.** «0,866» pasó a «0,866; en el otro extremo, Serbia con 0,396». Un país del medio recibe el rango completo. |
+| La descarga en CSV | 3 | **Adoptada.** Botón en la tabla de títulos, con todas las filas y los números sin formatear. |
+| La ficha *«Argentina frente al mundo»* | 3 | **Pendiente.** El selector «Mi mercado» sí se adoptó; la ficha propiamente dicha, no. |
+
+El selector de idioma, el botón de volver a la portada y el sello de borrador
+con el nombre salieron de pedidos directos de Alberto, no de los rounds.
+
+**Por qué la implicancia va separada del hallazgo.** El hecho se defiende con
+el dato; la lectura se discute. Mezclarlos en un párrafo obliga a quien no
+está de acuerdo a discutir las dos cosas juntas. Separados, se puede aceptar
+el número y pelear la conclusión, que es como se usa un tablero en una
+reunión.

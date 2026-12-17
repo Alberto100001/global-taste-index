@@ -694,6 +694,18 @@ _REGLAS_CSS += """
         .inicio-puerta-primaria { background: var(--gti-navy); color: #fff;
                                   border-color: var(--gti-navy); }
         .inicio-puerta-primaria .inicio-puerta-sub { color: rgba(255,255,255,.78); }
+        /* `flex: 1 1 18rem` ya venia: con cuatro puertas se acomodan solas
+           en 2x2 en una pantalla normal y en una columna en el telefono. */
+        /* La implicancia: el hecho arriba, la lectura abajo. Se distingue
+           con una guia a la izquierda y menos peso, no con otro color, para
+           que no parezca una alerta. */
+        .vineta-implica { font-size: .82rem; line-height: 1.45; margin: .15rem 0 .1rem;
+                          padding-left: .62rem; border-left: 2px solid var(--gti-borde,
+                          rgba(128,128,128,.32)); color: var(--gti-muted); }
+        .inicio-puerta-marca { width: 1.65rem; height: 1.65rem; margin-bottom: .55rem;
+                               opacity: .72; }
+        .inicio-puerta-marca svg { width: 100%; height: 100%; display: block; }
+        .inicio-puerta:hover .inicio-puerta-marca { opacity: 1; }
         .inicio-puerta-tit { font-size: 1.12rem; font-weight: 600; margin-bottom: .3rem; }
         .inicio-puerta-sub { font-size: .9rem; line-height: 1.45; color: var(--gti-muted); }
 

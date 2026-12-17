@@ -3,7 +3,7 @@
   "configurations": [
     {
       "name": "gti",
-      "runtimeExecutable": "E:/Proyectos Claude/06-portafolio/cine-ar-insights/.venv/Scripts/python.exe",
+      "runtimeExecutable": "E:/Proyectos Claude/06-portafolio/global-taste-index/.venv/Scripts/python.exe",
       "runtimeArgs": ["-m", "shiny", "run", "app.py", "--port", "8010"],
       "port": 8010
     }

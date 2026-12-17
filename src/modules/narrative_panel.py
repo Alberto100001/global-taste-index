@@ -22,9 +22,15 @@ def _lista(titulo: str, items: list[dict], vacio: str, icono: str, tono: str, la
     if not items:
         cuerpo = [ui.p(vacio, class_="small text-muted mb-0")]
     else:
+        # La implicancia va debajo del hallazgo y se ve distinta a propósito:
+        # arriba el hecho medido, abajo la lectura. Quien discute el tablero
+        # tiene que poder señalar cuál es cuál. Las viñetas que escribe el
+        # modelo no la traen, y entonces simplemente no se dibuja.
         cuerpo = [
             ui.tags.li(
                 ui.markdown(item["texto"]),
+                (ui.div(item["implicancia"], class_="vineta-implica")
+                 if item.get("implicancia") else None),
                 ui.span(
                     f"{t('ver_pestana', lang)} {t(item['acto'], lang)}",
                     class_="vineta-pestana",

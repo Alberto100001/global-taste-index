@@ -18,6 +18,12 @@
 #
 # Los flags viven aca para que no haya que acordarse de ellos. Si se publica
 # a mano y se olvida uno, las claves vuelven a viajar sin aviso.
+#
+# El 2026-12-17, mas tarde, el proyecto gano su propio .venv (antes usaba
+# prestado el de cine-ar-insights). Son 480 MB que esta lista tiene que
+# excluir: .rscignore ya los nombraba, y .rscignore es justamente lo que no
+# funciona. Hay un test que compara esta lista contra las carpetas que
+# existen, para que la proxima no dependa de que alguien se acuerde.
 
 $ErrorActionPreference = "Stop"
 $raiz = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -33,7 +39,9 @@ $fuera = @(
     ".env", ".env.example",      # LAS CLAVES
     "data/raw", "data/snapshots", # 24.324 archivos de cache del ETL
     "tests", "docs",              # no corren en el servidor
-    "*.ps1", "*.pyc", "__pycache__", ".venv-deploy", ".pytest_cache", "*.log"
+    "*.ps1", "*.pyc", "__pycache__", ".pytest_cache", "*.log",
+    ".venv", ".venv-deploy",      # 480 MB y 52 MB de entornos locales
+    "requirements-dev.txt"        # pytest no corre en el servidor
 )
 $args = @("deploy", "shiny", $raiz,
           "--name", "albertofrancoprusza",

@@ -133,6 +133,16 @@ def inicio_server(
     def _a_laminas():
         destino.set(("presentacion", input.ir_presentacion()))
 
+    @reactive.effect
+    @reactive.event(input.ir_modelo_p)
+    def _al_modelo():
+        destino.set(("modelo", input.ir_modelo_p()))
+
+    @reactive.effect
+    @reactive.event(input.ir_trivia_p)
+    def _a_la_trivia():
+        destino.set(("trivia", input.ir_trivia_p()))
+
     @reactive.calc
     def base() -> pd.DataFrame:
         return ranking_sin_filtro()
@@ -414,14 +424,25 @@ def inicio_server(
                 class_="inicio-bloque revelar",
             ),
 
-            # --- 4. Las dos puertas -------------------------------------
+            # --- 4. Las cuatro puertas ----------------------------------
+            # El modelo y la trivia existían sólo como botones de la banda,
+            # que no se ve hasta haber entrado a algún lado. Quien llegaba a
+            # la portada y se iba no se enteraba nunca de que estaban.
             ui.div(
                 ui.h2(t("inicio_entrar_tit", lg), class_="inicio-h2"),
                 ui.div(
                     _puerta("ir_presentacion", t("inicio_puerta_pres", lg),
-                            t("inicio_puerta_pres_sub", lg), "primaria"),
+                            t("inicio_puerta_pres_sub", lg), "primaria",
+                            _MARCAS["presentacion"]),
                     _puerta("ir_tablero", t("inicio_puerta_tab", lg),
-                            t("inicio_puerta_tab_sub", lg), "secundaria"),
+                            t("inicio_puerta_tab_sub", lg), "secundaria",
+                            _MARCAS["tablero"]),
+                    _puerta("ir_modelo_p", t("inicio_puerta_mod", lg),
+                            t("inicio_puerta_mod_sub", lg), "secundaria",
+                            _MARCAS["modelo"]),
+                    _puerta("ir_trivia_p", t("inicio_puerta_triv", lg),
+                            t("inicio_puerta_triv_sub", lg), "secundaria",
+                            _MARCAS["trivia"]),
                     class_="inicio-puertas",
                 ),
                 class_="inicio-bloque inicio-final revelar",
@@ -450,7 +471,7 @@ def _cifra(valor: str, etiqueta: str):
     )
 
 
-def _puerta(id_: str, titulo: str, sub: str, clase: str):
+def _puerta(id_: str, titulo: str, sub: str, clase: str, marca: str = ""):
     """Una puerta de entrada.
 
     `input_action_button` y no `ui.tags.button`: dentro de un `@module.ui`
@@ -462,8 +483,38 @@ def _puerta(id_: str, titulo: str, sub: str, clase: str):
     return ui.input_action_button(
         id_,
         ui.TagList(
+            ui.div(ui.HTML(marca), class_="inicio-puerta-marca") if marca else None,
             ui.div(titulo, class_="inicio-puerta-tit"),
             ui.div(sub, class_="inicio-puerta-sub"),
         ),
         class_=f"inicio-puerta inicio-puerta-{clase}",
     )
+
+
+# Dibujadas acá y no traídas de afuera: son cuatro trazos, y un `<img>` a un
+# servidor ajeno sería una petición más que puede tardar o no llegar, en la
+# primera pantalla que ve alguien. `currentColor` las hace seguir el color de
+# la puerta, así la primaria las dibuja en blanco sin una regla aparte.
+_SVG = ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">')
+
+_MARCAS = {
+    # Una lámina con su triángulo de reproducción.
+    "presentacion": _SVG + '<rect x="2.5" y="4" width="19" height="13" rx="1.6"/>'
+                           '<path d="M10 8.2l4.4 2.3L10 12.8z" fill="currentColor"/>'
+                           '<path d="M8 20.5h8"/></svg>',
+    # Tres barras: el tablero.
+    "tablero": _SVG + '<path d="M3 20.5h18"/><rect x="4.5" y="11" width="3.6" height="7"/>'
+                      '<rect x="10.2" y="6" width="3.6" height="12"/>'
+                      '<rect x="15.9" y="13.5" width="3.6" height="4.5"/></svg>',
+    # Una curva que sigue y el punto que todavía no pasó.
+    "modelo": _SVG + '<path d="M3 17.5c3.5 0 5-7.5 8.5-7.5 2.6 0 3.4 3.4 5.4 3.4"/>'
+                     '<path d="M16.9 13.4L21 7.5" stroke-dasharray="2.4 2.2"/>'
+                     '<circle cx="21" cy="7.5" r="1.9" fill="currentColor" stroke="none"/>'
+                     '<path d="M3 3.5v17h18"/></svg>',
+    # El signo de pregunta de la trivia.
+    "trivia": _SVG + '<circle cx="12" cy="12" r="9"/>'
+                     '<path d="M9.4 9.4a2.7 2.7 0 1 1 3.5 2.6c-.6.2-.9.7-.9 1.3v.6"/>'
+                     '<circle cx="12" cy="17.1" r="1" fill="currentColor" stroke="none"/>'
+                     '</svg>',
+}
