@@ -32,6 +32,7 @@ from src.i18n import IDIOMAS, categoria_label, genero_label, pais_label, t
 from src.modules.data_quality import _fecha_http, calidad_server, calidad_ui
 from src.modules.kpis import kpis_server, kpis_ui
 from src.modules.narrative_panel import narrativa_server, narrativa_ui
+from src.modules.presentacion import laminas_server, laminas_ui
 from src.theme import CLARO, FUENTE, MARCA_NAVY, OSCURO, tema
 
 logging.basicConfig(
@@ -334,6 +335,75 @@ _REGLAS_CSS += """
                        background: rgba(255,255,255,.10); align-self: flex-start;
                        margin-top: .2rem; }
 
+        /* ================================================================= *
+         * LA PRESENTACION
+         * Una lamina = una afirmacion = un grafico. Escala de sala, no de
+         * monitor: el titular tiene que leerse desde el fondo.
+         * ================================================================= */
+        .banda-conmutar { margin-left: 1.1rem; align-self: center;
+                          background: rgba(255,255,255,.12);
+                          border: 1px solid rgba(255,255,255,.28);
+                          color: #f3f5f9; font-size: .78rem;
+                          padding: .32rem .85rem; white-space: nowrap; }
+        .banda-conmutar:hover { background: rgba(255,255,255,.22);
+                                color: #fff; border-color: rgba(255,255,255,.45); }
+
+        .lam-caja { display: flex; flex-direction: column;
+                    padding-top: .4rem; background: var(--bs-body-bg); }
+        /* A pantalla completa la caja es la pagina: sin esto queda una franja
+           del alto que tenia dentro del tablero, centrada en negro. */
+        .lam-caja:fullscreen { padding: 2.5rem 3.5rem; min-height: 100vh;
+                               justify-content: center; }
+        .lam-cuerpo { flex: 1 1 auto; display: flex; flex-direction: column;
+                      min-height: 0; }
+        .lam-texto { max-width: 68ch; }
+        .lam-rotulo { font-size: .72rem; font-weight: 700; letter-spacing: .12em;
+                      text-transform: uppercase; color: var(--gti-muted);
+                      margin-bottom: .5rem; }
+        .lam-titular { font-size: 2rem; font-weight: 350; line-height: 1.26;
+                       letter-spacing: -.022em; margin-bottom: .9rem; }
+        .lam-caja:fullscreen .lam-titular { font-size: 2.7rem; }
+        .lam-figura { flex: 0 0 auto; min-height: 0; margin-bottom: .5rem; }
+        .lam-abajo { flex: 0 0 auto; }
+        .lam-pie { font-size: .95rem; line-height: 1.6; max-width: 86ch;
+                   color: var(--bs-body-color); opacity: .82;
+                   border-left: 3px solid var(--gti-acento);
+                   padding-left: .9rem; }
+        .lam-caja:fullscreen .lam-pie { font-size: 1.15rem; }
+        .lam-puntos { font-size: 1.15rem; line-height: 1.6; max-width: 80ch;
+                      margin: 1.2rem 0 1.6rem; padding-left: 1.3rem; }
+        .lam-puntos li { margin-bottom: .95rem; }
+        .lam-puntos li::marker { color: var(--gti-acento); font-weight: 700; }
+        .lam-caja:fullscreen .lam-puntos { font-size: 1.45rem; }
+
+        /* --- Progreso y navegacion ---------------------------------------- */
+        .lam-progreso { margin: .1rem 0 1.1rem; }
+        .lam-puntos-fila { display: flex; gap: .4rem; }
+        .lam-punto { width: 26px; height: 3px; border-radius: 2px;
+                     background: var(--bs-border-color); display: block;
+                     transition: background .15s ease; }
+        .lam-punto.es-actual { background: var(--gti-principal); }
+        .lam-barra { display: flex; align-items: center; gap: .5rem;
+                     padding: .9rem 0 .3rem; }
+        .lam-barra .btn { border: 1px solid var(--bs-border-color);
+                          background: transparent; color: var(--bs-body-color);
+                          width: 2.2rem; }
+        .lam-barra .btn:hover { border-color: var(--gti-principal);
+                                color: var(--gti-principal); }
+        .lam-pantalla { margin-left: auto; }
+        .lam-contador { font-size: .78rem; color: var(--gti-muted);
+                        font-variant-numeric: tabular-nums; min-width: 3.4rem;
+                        text-align: center; }
+        /* Plotly dibuja su barra de herramientas al pasar el mouse: en una
+           presentacion compartida es ruido sobre el grafico. */
+        .lam-figura .modebar { display: none !important; }
+
+        @media (max-width: 767px) {
+          .lam-titular { font-size: 1.4rem; }
+          .lam-puntos { font-size: 1rem; }
+          .banda-conmutar { margin-left: 0; margin-top: .6rem; }
+        }
+
         @media (max-width: 575px) { .kpi-valor { font-size: 1.25rem; } }
 """
 
@@ -533,23 +603,35 @@ app_ui = ui.page_sidebar(
         ui.output_ui("fuentes"),
         class_="barra",
     ),
-    narrativa_ui("narrativa"),
-    kpis_ui("kpis"),
-    ui.card(
-        ui.card_header(ui.output_text("titulo_medidores")),
-        ui.layout_column_wrap(
-            output_widget("med_gusto", height="190px"),
-            output_widget("med_alcance", height="190px"),
-            output_widget("med_rotacion", height="190px"),
-            output_widget("med_cobertura", height="190px"),
-            width="15rem",
-            gap="0.5rem",
-            heights_equal="row",
+    # Dos vistas del mismo dato, en un navset **oculto**: Shiny suspende los
+    # outputs del panel que no se ve, así que entrar a la presentación no
+    # obliga a calcular los diez gráficos del tablero, ni al revés. Con
+    # `panel_conditional` se calcularían los dos juegos siempre.
+    ui.navset_hidden(
+        ui.nav_panel(
+            "",
+            narrativa_ui("narrativa"),
+            kpis_ui("kpis"),
+            ui.card(
+                ui.card_header(ui.output_text("titulo_medidores")),
+                ui.layout_column_wrap(
+                    output_widget("med_gusto", height="190px"),
+                    output_widget("med_alcance", height="190px"),
+                    output_widget("med_rotacion", height="190px"),
+                    output_widget("med_cobertura", height="190px"),
+                    width="15rem",
+                    gap="0.5rem",
+                    heights_equal="row",
+                ),
+                ui.div(ui.output_text("pie_medidores"), class_="medidores-pie"),
+                class_="medidores-card mt-3",
+            ),
+            ui.output_ui("actos"),
+            value="tablero",
         ),
-        ui.div(ui.output_text("pie_medidores"), class_="medidores-pie"),
-        class_="medidores-card mt-3",
+        ui.nav_panel("", laminas_ui("laminas"), value="presentacion"),
+        id="vista",
     ),
-    ui.output_ui("actos"),
     title=ui.output_text("titulo_pagina"),
     theme=TEMA,
     fillable=False,
@@ -709,6 +791,18 @@ def server(input, output, session):
                             selected=list(input.paises() or []),
                             options={"placeholder": t("f_paises_agregar", lg)})
 
+    # Qué vista está arriba. Es un `reactive.value` y no `input.vista()`
+    # porque el navset oculto no emite cambios cuando lo mueve el servidor:
+    # leerlo devolvería siempre la primera pestaña.
+    en_presentacion = reactive.value(False)
+
+    @reactive.effect
+    @reactive.event(input.conmutar)
+    def _conmutar_vista():
+        nueva = not en_presentacion()
+        en_presentacion.set(nueva)
+        ui.update_navs("vista", selected="presentacion" if nueva else "tablero")
+
     @render.ui
     def banda():
         """La banda de apertura: marca, período y la frase de la semana.
@@ -760,12 +854,22 @@ def server(input, output, session):
                     _sello_draft(lg),
                     class_="banda-marca",
                 ),
+
                 ui.div(
                     ui.div(ui.tags.b(periodo), ui.span(t("meta_periodo", lg)),
                            class_="banda-dato"),
                     *[ui.div(ui.tags.b(v), ui.span(k), class_="banda-dato")
                       for v, k in meta],
                     class_="banda-meta",
+                ),
+                ui.input_action_button(
+                    "conmutar",
+                    t("ver_tablero" if en_presentacion() else "ver_presentacion", lg),
+                    icon=icon_svg(
+                        "table-columns" if en_presentacion() else "play",
+                        height="0.75em",
+                    ),
+                    class_="btn btn-sm banda-conmutar",
                 ),
                 class_="banda-fila",
             ),
@@ -1284,6 +1388,21 @@ def server(input, output, session):
     # ----------------------------------------------------------------- #
     # Calidad de datos
     # ----------------------------------------------------------------- #
+    # Va acá y no junto a los otros módulos: recibe `ranking_sin_filtro_pais`
+    # y `mercado`, que se definen más abajo en este mismo cuerpo. Llamarlo
+    # antes levanta UnboundLocalError apenas abre la sesión.
+    laminas_server(
+        "laminas",
+        datos=datos,
+        ranking_filtrado=ranking_filtrado,
+        ranking_sin_filtro=ranking_sin_filtro_pais,
+        semanas_filtro=semanas_filtro,
+        mercado=mercado,
+        tk=tk,
+        lang=lang,
+        activa=en_presentacion,
+    )
+
     calidad_server(
         "calidad",
         lambda: datos()[3],
@@ -1338,7 +1457,15 @@ def server(input, output, session):
             return
         if resultado is None:
             return
-        recarga.set(recarga() + 1)
+        # `isolate` o el efecto se invalida a sí mismo. Leer `recarga()` acá
+        # adentro lo vuelve dependiente de `recarga`; al escribirlo vuelve a
+        # correr, `tarea_etl.result()` devuelve el mismo resultado cacheado y
+        # escribe otra vez: un ciclo infinito que apila carteles de "Datos
+        # actualizados" y recalcula el tablero entero sin parar. Se ve recién
+        # después de un ETL exitoso, que es justo el camino que usa Alberto
+        # cuando quiere actualizar los datos.
+        with reactive.isolate():
+            recarga.set(recarga() + 1)
         ui.notification_show("Datos actualizados", type="message", duration=5)
 
 

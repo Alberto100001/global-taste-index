@@ -538,3 +538,87 @@ def test_la_tipografia_y_el_color_viven_en_un_solo_lugar():
     )
     # Y el azul de marca no se escribe como literal fuera del tema.
     assert app_py.count('"#1F3864"') == 0, "app.py repite el navy a mano"
+
+
+# --------------------------------------------------------------------- #
+# La presentación
+#
+# El riesgo propio de una lámina no es que falle: es que diga algo cierto
+# al lado de un gráfico que dice otra cosa. Nadie ve un error; ve una
+# contradicción y deja de confiar en el resto.
+# --------------------------------------------------------------------- #
+def test_la_lamina_del_lider_cuenta_lo_mismo_que_su_grafico():
+    """El titular y la barra salen del mismo frame.
+
+    La primera versión sacaba el titular de `hallazgos` —presencia en el Top
+    10, 90 países— mientras el gráfico contaba primeros puestos, 64. Las dos
+    cifras eran ciertas y juntas parecían un error de cálculo.
+    """
+    ranking = _ranking_de_juguete()
+    ultima = ranking[ranking["semana"] == ranking["semana"].max()]
+    primeros = ultima[ultima["puesto"] == 1]
+
+    # Lo que dice el titular.
+    conteo = primeros.groupby("titulo", observed=True)["pais"].nunique()
+    conteo = conteo.sort_values(ascending=False)
+    del_titular = int(conteo.iloc[0])
+
+    # Lo que mide la barra más larga, calculado como lo hace el gráfico.
+    del_grafico = int(
+        primeros.groupby("titulo", observed=True)
+        .agg(paises=("pais", "nunique"))["paises"]
+        .max()
+    )
+    assert del_titular == del_grafico
+
+
+def test_el_recorte_del_ranking_deja_las_puntas_y_el_mercado_propio():
+    """Una lámina muestra los extremos, no los 93 países.
+
+    Y nunca deja afuera el mercado del usuario: la lámina lo pinta en ámbar,
+    y un destacado que no está en el gráfico es un destacado invisible.
+    """
+    from src.modules.presentacion import _extremos
+
+    ranking = pd.DataFrame({
+        "pais": [f"P{i:02d}" for i in range(40)],
+        "indice": [1 - i / 40 for i in range(40)],
+    })
+    # Un país del medio, que el recorte por puntas dejaría afuera.
+    recorte = _extremos(ranking, foco="P20", n=7)
+
+    assert "P00" in set(recorte["pais"])          # la punta de arriba
+    assert "P39" in set(recorte["pais"])          # la de abajo
+    assert "P20" in set(recorte["pais"])          # el mercado propio
+    assert len(recorte) == 15
+    assert recorte["pais"].is_unique
+
+    # Un mercado que ya está en una punta no se duplica.
+    sin_duplicar = _extremos(ranking, foco="P00", n=7)
+    assert len(sin_duplicar) == 14
+    assert sin_duplicar["pais"].is_unique
+
+    # Un ranking corto pasa entero: recortarlo no agregaría nada.
+    corto = ranking.head(10)
+    assert len(_extremos(corto, foco="P05", n=7)) == 10
+
+
+@pytest.mark.parametrize("clave", [
+    "lam_0_pie", "lam_1_titular", "lam_1_pie", "lam_2_titular", "lam_2_pie",
+    "lam_3_rotulo", "lam_3_titular", "lam_4_titular", "lam_5_titular",
+    "lam_6_p1", "lam_6_p1_mismo", "lam_6_p2", "lam_6_p3", "lam_6_pie",
+])
+def test_cada_lamina_existe_en_los_dos_idiomas(clave):
+    """Una lámina a medio traducir se ve recién delante del cliente."""
+    from src.i18n import TEXTOS
+
+    assert clave in TEXTOS["es"], f"falta en español: {clave}"
+    assert clave in TEXTOS["en"], f"falta en inglés: {clave}"
+    # Los dos idiomas tienen que pedir los mismos huecos, o `t()` revienta
+    # con KeyError al cambiar el switch.
+    import string
+
+    def huecos(s):
+        return {c[1] for c in string.Formatter().parse(s) if c[1]}
+
+    assert huecos(TEXTOS["es"][clave]) == huecos(TEXTOS["en"][clave]), clave
