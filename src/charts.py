@@ -97,6 +97,19 @@ def _num(serie: pd.Series) -> pd.Series:
     return pd.to_numeric(serie, errors="coerce").astype("float64")
 
 
+def _transparencia(hex_color: str, alpha: float) -> str:
+    """Un color del tema con transparencia, para rellenos.
+
+    Plotly acepta rgba pero el tema guarda hex. Se convierte acá en vez de
+    guardar una segunda paleta: dos listas de colores se desincronizan.
+    """
+    c = hex_color.lstrip("#")
+    if len(c) != 6:
+        return hex_color
+    r, g, b = (int(c[i:i + 2], 16) for i in (0, 2, 4))
+    return f"rgba({r},{g},{b},{alpha})"
+
+
 def _customdata(df: pd.DataFrame, columnas: list[str]):
     """customdata con `None` en los huecos, nunca pd.NA ni NaN.
 
@@ -443,4 +456,132 @@ def alcance_vs_horas(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
         )
     fig.update_xaxes(title_text=t("eje_horas", lang), type="log", tickformat="~s")
     fig.update_yaxes(title_text=t("eje_alcance", lang), range=[0, 100])
+    return fig
+
+
+# --------------------------------------------------------------------------- #
+# Round 4 — "Mesa de catálogo"
+# --------------------------------------------------------------------------- #
+
+def afinidad(
+    df: pd.DataFrame, tk: dict, lang: str = "es", cuantos: int = 8
+) -> go.Figure:
+    """Qué títulos sobre- y sub-indexan en un mercado.
+
+    Se dibuja como desvío contra 1, no como barra desde cero: el eje mide
+    "veces lo esperable", así que el cero no significa nada y el 1 lo significa
+    todo. Una barra que arranca en 1 y se va a la derecha se lee *de más*; a la
+    izquierda, *de menos*. Desde cero, un título con afinidad 0,9 se vería como
+    una barra casi tan larga como uno con 1,1, que es lo contrario de lo que
+    pasa.
+
+    Arriba los que más rinden y abajo los que menos, con el medio recortado:
+    la mitad de la lista cae cerca de 1 y no decide nada.
+    """
+    if df.empty:
+        return vacio(tk, lang, 420)
+
+    orden = df.sort_values("afinidad", ascending=False)
+    datos = (
+        pd.concat([orden.head(cuantos), orden.tail(cuantos)])
+        if len(orden) > 2 * cuantos
+        else orden
+    )
+    datos = datos.drop_duplicates("clave").sort_values("afinidad")
+
+    valores = _num(datos["afinidad"]).clip(lower=0.03)
+    # El eje es **logarítmico en base 2**, y eso no es un adorno: un múltiplo
+    # es multiplicativo. En escala lineal, con un título en ×20 arriba, los
+    # que rinden ×0,7 dan barras de dos píxeles y desaparecen justo los casos
+    # que hay que mirar. En log2, "la mitad" y "el doble" miden lo mismo para
+    # cada lado, que es lo que la métrica quiere decir.
+    posicion = np.log2(valores)
+    colores = [
+        tk["bueno"] if v >= 1 else tk["malo"] for v in valores.fillna(1.0)
+    ]
+
+    fig = _base(tk, max(340, 26 * len(datos)))
+    fig.add_bar(
+        x=posicion,
+        y=list(datos["titulo"]),
+        orientation="h",
+        marker=dict(color=colores),
+        customdata=_customdata(datos, ["semanas_pais", "semanas_total", "afinidad"]),
+        hovertemplate=(
+            f"<b>%{{y}}</b><br>{t('eje_afinidad', lang)}: %{{customdata[2]:.2f}}×"
+            f"<br>{t('af_semanas_aca', lang)}: %{{customdata[0]}}"
+            f"<br>{t('af_semanas_mundo', lang)}: %{{customdata[1]}}<extra></extra>"
+        ),
+    )
+    # El eje se rotula en múltiplos, no en logaritmos: nadie lee "2,3" y
+    # piensa "cinco veces". El cero del eje es el ×1.
+    tope = float(np.nanmax(np.abs(posicion))) if len(posicion) else 1.0
+    potencias = [p for p in range(-4, 7) if abs(p) <= tope + 1]
+    fig.update_xaxes(
+        title_text=t("eje_afinidad", lang),
+        tickmode="array",
+        tickvals=potencias,
+        ticktext=[("×1" if p == 0 else f"×{2.0 ** p:g}") for p in potencias],
+        zeroline=True,
+        zerolinecolor=tk["ink2"],
+        zerolinewidth=1,
+    )
+    fig.update_yaxes(title_text="", showgrid=False, automargin=True)
+    return fig
+
+
+def mercados_gemelos(
+    df: pd.DataFrame, tk: dict, lang: str = "es", cuantos: int = 10
+) -> go.Figure:
+    """Los mercados cuyo Top 10 más se parece al del mercado en foco."""
+    if df.empty:
+        return vacio(tk, lang, 360)
+
+    datos = df.head(cuantos).sort_values("solapamiento")
+    fig = _base(tk, max(300, 26 * len(datos)))
+    fig.add_bar(
+        x=_num(datos["solapamiento"]),
+        y=[pais_label(p, lang) for p in datos["pais"]],
+        orientation="h",
+        marker=dict(color=tk["series"][0]),
+        customdata=_customdata(datos, ["compartidos"]),
+        hovertemplate=(
+            f"<b>%{{y}}</b><br>{t('eje_solapamiento', lang)}: %{{x:.0f}}%"
+            f"<br>{t('mg_compartidos', lang)}: %{{customdata[0]}}<extra></extra>"
+        ),
+    )
+    fig.update_xaxes(title_text=t("eje_solapamiento", lang), ticksuffix="%",
+                     range=[0, 100])
+    fig.update_yaxes(title_text="", showgrid=False, automargin=True)
+    return fig
+
+
+def curva_de_vida(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
+    """Cuántos títulos siguen en el Top 10 N semanas después de entrar.
+
+    El eje X no es el calendario: es la edad del título. Es el único gráfico
+    del tablero donde el tiempo no corre hacia la derecha en fechas.
+    """
+    if df.empty:
+        return vacio(tk, lang, 340)
+
+    fig = _base(tk, 340)
+    fig.add_scatter(
+        x=_num(df["semana_de_vida"]),
+        y=_num(df["supervivencia"]),
+        mode="lines+markers",
+        line=dict(color=tk["series"][0], width=2.5),
+        marker=dict(size=7, color=tk["series"][0]),
+        fill="tozeroy",
+        fillcolor=_transparencia(tk["series"][0], 0.12),
+        customdata=_customdata(df, ["titulos"]),
+        hovertemplate=(
+            f"{t('eje_semana_vida', lang)} %{{x}}<br>"
+            f"{t('eje_supervivencia', lang)}: %{{y:.0f}}%"
+            f"<br>{t('cv_titulos', lang)}: %{{customdata[0]}}<extra></extra>"
+        ),
+    )
+    fig.update_xaxes(title_text=t("eje_semana_vida", lang), dtick=1)
+    fig.update_yaxes(title_text=t("eje_supervivencia", lang), ticksuffix="%",
+                     range=[0, 105])
     return fig
