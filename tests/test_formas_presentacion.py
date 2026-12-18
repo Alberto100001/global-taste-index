@@ -351,3 +351,17 @@ def test_la_presentacion_se_encuadra_tambien_al_entrar():
         "no hay encuadre al entrar a la presentación"
     )
     assert "function encuadrar" in fuente
+
+
+def test_el_encuadre_comprueba_que_llego():
+    """El scroll suave se anima con requestAnimationFrame: no corre con la
+    pestaña en segundo plano, y un cambio de alto a mitad lo cancela.
+    Medido en producción: con 'instant' caía a 12 px, con 'smooth' el
+    scroll se quedaba en cero."""
+    ruta = config.APP_DIR / "src" / "modules" / "presentacion.py"
+    fuente = ruta.read_text(encoding="utf-8")
+    assert "'instant'" in fuente, "no hay salto de respaldo si no llegó"
+    i = fuente.index("function encuadrar")
+    assert "'instant'" in fuente[i:i + 1800], (
+        "el respaldo no está dentro de encuadrar()"
+    )

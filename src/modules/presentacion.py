@@ -97,7 +97,26 @@ _JS_TECLADO = """
     if (document.fullscreenElement) return;
     var arriba = caja.getBoundingClientRect().top + window.scrollY;
     // 12 px de aire para que el filete de progreso no quede pegado al borde.
-    window.scrollTo({ top: Math.max(0, arriba - 12), behavior: 'smooth' });
+    var destino = Math.max(0, arriba - 12);
+    window.scrollTo({ top: destino, behavior: 'smooth' });
+    // Y se comprueba que haya llegado.
+    //
+    // El scroll suave se anima con requestAnimationFrame, asi que no corre
+    // si la pestaña esta en segundo plano —medido en produccion: con
+    // 'instant' la lamina caia a 12 px y con 'smooth' el scroll se quedaba
+    // en cero— y cualquier cambio de alto a mitad de camino lo cancela.
+    // Si a los 700 ms no llego, se va igual, de un salto. Prefiero el salto
+    // a una lamina cortada.
+    setTimeout(function () {
+      var caja2 = document.getElementById('gti-laminas');
+      if (!caja2 || caja2.offsetParent === null) return;
+      var t = caja2.getBoundingClientRect().top;
+      if (t < -2 || t > 40) {
+        window.scrollTo({ top: Math.max(0, caja2.getBoundingClientRect().top
+                                          + window.scrollY - 12),
+                          behavior: 'instant' });
+      }
+    }, 700);
   }
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
