@@ -78,7 +78,34 @@ _JS_TECLADO = """
     else if (e.key === 'Escape' && document.fullscreenElement) {
       document.exitFullscreen(); return;
     }
-    if (boton) { e.preventDefault(); boton.click(); }
+    if (boton) { e.preventDefault(); boton.click(); setTimeout(encuadrar, 60); }
+  });
+  // Al cambiar de lámina, acomodar la vista sola.
+  //
+  // Fuera de pantalla completa la lámina arranca debajo del encabezado y de
+  // los filtros, y con el gráfico y el pie no entra en una ventana de 1000
+  // px: medido, se pasa 235. Sin esto hay que scrollear en cada lámina, y
+  // una presentación que se scrollea no se lee como una presentación.
+  //
+  // No se esconde nada: el tablero y los filtros siguen donde estaban. Sólo
+  // se encuadra la lámina al pasar, que es lo que haría cualquiera a mano.
+  function encuadrar() {
+    var caja = document.getElementById('gti-laminas');
+    if (!caja || caja.offsetParent === null) return;
+    // En pantalla completa la caja ya ocupa todo: mover el scroll ahí no
+    // tiene sentido y además pelea con el navegador.
+    if (document.fullscreenElement) return;
+    var arriba = caja.getBoundingClientRect().top + window.scrollY;
+    // 12 px de aire para que el filete de progreso no quede pegado al borde.
+    window.scrollTo({ top: Math.max(0, arriba - 12), behavior: 'smooth' });
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    if (e.target.closest('.lam-siguiente') || e.target.closest('.lam-anterior')) {
+      // Shiny repinta la lámina después del clic; 60 ms alcanzan para que
+      // el alto nuevo esté medido cuando se calcula adónde ir.
+      setTimeout(encuadrar, 60);
+    }
   });
   document.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('.lam-pantalla') : null;
@@ -159,8 +186,13 @@ def laminas_ui():
                     icon=icon_svg("download", height="0.75em"),
                     class_="btn btn-sm lam-bajar",
                 ),
+                # Con rótulo. Era un ícono solo, y nadie sabía que estaba:
+                # Alberto pidió que la presentación ocupara la pantalla sin
+                # enterarse de que el botón que hace exactamente eso llevaba
+                # meses en esta misma barra.
                 ui.input_action_button(
-                    "pantalla", "", icon=icon_svg("expand", height="0.8em"),
+                    "pantalla", ui.output_text("texto_pantalla", inline=True),
+                    icon=icon_svg("expand", height="0.8em"),
                     class_="btn btn-sm lam-pantalla",
                 ),
                 class_="lam-barra-der",
@@ -474,6 +506,10 @@ def laminas_server(
     @render.text
     def texto_bajar():
         return t("descargar_presentacion", lang())
+
+    @render.text
+    def texto_pantalla():
+        return t("pantalla_completa", lang())
 
     @render.download(
         filename=lambda: (

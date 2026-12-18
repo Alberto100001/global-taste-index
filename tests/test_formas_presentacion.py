@@ -174,3 +174,44 @@ def test_el_enjambre_escribe_la_mediana_en_el_idioma_que_toca():
     """0,477 en español y 0.477 en inglés: la coma decimal es del idioma."""
     assert charts.metrics_miles(0.477, "es") == "0,477"
     assert charts.metrics_miles(0.477, "en") == "0.477"
+
+
+# --- Que la lámina entre en la pantalla ------------------------------------
+def test_la_lamina_se_encuadra_sola_al_pasar():
+    """Medido en el navegador: el cromado ocupa 461 px de 1000.
+
+    Sin encuadrar, cada lámina obligaba a scrollear a mano, y una
+    presentación que se scrollea no se lee como una presentación. Con el
+    encuadre, las nueve caen a 12 px del tope y entran enteras.
+    """
+    from src.modules import presentacion
+
+    fuente = presentacion.JS_LAMINAS if hasattr(presentacion, "JS_LAMINAS") else ""
+    if not fuente:
+        ruta = config.APP_DIR / "src" / "modules" / "presentacion.py"
+        fuente = ruta.read_text(encoding="utf-8")
+    assert "function encuadrar" in fuente
+    assert "lam-siguiente" in fuente and "lam-anterior" in fuente
+
+
+def test_hay_aire_abajo_para_que_la_lamina_pueda_subir():
+    """El encuadre no alcanza sin margen: el scroll llegaba a 325 de 398.
+
+    Es la clase de línea de CSS que alguien borra por parecer decorativa.
+    """
+    app = (config.APP_DIR / "app.py").read_text(encoding="utf-8")
+    assert ".lam-caja { margin-bottom:" in app, (
+        "sin el margen de abajo la lámina más alta vuelve a quedar cortada"
+    )
+
+
+def test_el_boton_de_pantalla_completa_tiene_nombre():
+    """Era un ícono solo, y por eso nadie sabía que la presentación ya podía
+    ocupar la pantalla entera."""
+    from src.i18n import TEXTOS
+
+    assert TEXTOS["es"]["pantalla_completa"]
+    assert TEXTOS["en"]["pantalla_completa"]
+    ruta = config.APP_DIR / "src" / "modules" / "presentacion.py"
+    fuente = ruta.read_text(encoding="utf-8")
+    assert "texto_pantalla" in fuente

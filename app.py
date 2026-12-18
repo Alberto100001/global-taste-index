@@ -309,6 +309,18 @@ _REGLAS_CSS += """
           .banda-frase { font-size: 1.05rem; }
         }
 
+        /* --- Aire abajo de la lamina -------------------------------------- */
+        /* La presentacion vive debajo del encabezado y los filtros, que
+           suman 461 px. Al pasar de lamina la pagina se encuadra sola, pero
+           sin este margen el scroll se queda corto —medido: llegaba a 325 de
+           los 398 que hacen falta— y la lamina mas alta quedaba cortada 73 px
+           abajo. Con el margen, cualquier lamina puede subir hasta el tope.
+
+           No esconde ni achica nada: el tablero y los filtros siguen enteros
+           y a un scroll de distancia. Y el boton "Pantalla completa" de la
+           barra de la lamina sigue siendo el camino corto. */
+        .lam-caja { margin-bottom: 26vh; }
+
         /* --- La barra de controles --------------------------------------- */
         .barra { padding: .9rem 0 .2rem; }
         .barra-controles { display: flex; align-items: flex-end; gap: .9rem;
