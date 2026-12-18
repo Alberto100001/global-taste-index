@@ -13,6 +13,7 @@ import pandas as pd
 import pytest
 
 from src import charts, config, geo, metrics, theme
+from src.i18n import t
 
 PALETAS = [theme.CLARO, theme.OSCURO]
 
@@ -296,4 +297,35 @@ def test_la_lamina_del_indice_explica_arriba_por_que_ese_pais():
     i = fuente.index('nota=(')
     assert "lam_expl_por_que" in fuente[i:i + 200], (
         "la aclaración volvió al pie"
+    )
+
+
+# --- Lo que salio de los tres rounds de exposicion -------------------------
+def test_la_portada_declara_de_que_esta_hecho_el_dato():
+    """Las tres preguntas del primer round fueron la misma: ¿93 es Netflix
+    entero? ¿el Top 10 es un volumen? Ninguna estaba contestada."""
+    for lang in ("es", "en"):
+        texto = t("lam_0_alcance", lang, total="93")
+        bajo = texto.lower()
+        assert "190" in texto, "no dice que Netflix opera en más mercados"
+        assert ("orden" in bajo or "ranking" in bajo), (
+            "no aclara que el Top 10 es un orden y no un volumen"
+        )
+
+
+def test_el_parecido_entre_mercados_trae_su_referencia():
+    """«84% de parecido. ¿Y es mucho?» Sin la mediana no se puede saber."""
+    for lang in ("es", "en"):
+        texto = t("lam_4_referencia", lang, pais="Argentina", cuantos="92",
+                  mediana="34%", alto="82%")
+        assert "34%" in texto and "92" in texto
+
+
+def test_el_titular_del_indice_no_promete_tres_decimales(ranking):
+    """Un promedio sobre 52 semanas por 10 puestos no sostiene la tercera
+    cifra. Sirve para ordenar, no para leerla."""
+    ruta = config.APP_DIR / "src" / "modules" / "presentacion.py"
+    fuente = ruta.read_text(encoding="utf-8")
+    assert 'i_alto=metrics._miles(alto.get("indice"), 2, lg)' in fuente, (
+        "el titular del índice volvió a tres decimales"
     )

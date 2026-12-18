@@ -653,6 +653,15 @@ def _construir(
             fichas=portada,
             puntos=[t("lam_0_que_son", lg,
                       total=metrics.fmt_entero(total_paises, lg))],
+            # Las tres preguntas del primer round fueron la misma: de qué
+            # está hecho este dato. "¿93 es Netflix entero?" (no: publica 93
+            # de más de 190). "El Top 10 es un orden, no un volumen, y vos
+            # sumás el #1 de Uruguay con el de Brasil" (sí, y a propósito).
+            # Ninguna estaba contestada en ninguna lámina, así que el que
+            # preguntaba se quedaba sin saber si yo lo sabía. Va en la
+            # portada, que es donde se declara el alcance de lo que sigue.
+            nota=t("lam_0_alcance", lg,
+                   total=metrics.fmt_entero(total_paises, lg)),
             pie=t(
                 "lam_0_pie", lg,
                 periodo=periodo,
@@ -798,9 +807,15 @@ def _construir(
             titular=t(
                 "lam_2_titular", lg,
                 alto=alto["pais"], g_alto=t("gloss_alto", lg),
-                i_alto=metrics._miles(alto.get("indice"), 3, lg),
+                # Dos decimales, no tres. "0,866" parece una medición;
+                # es un promedio sobre 52 semanas por 10 puestos, y la
+                # tercera cifra no sostiene esa promesa. Sirve para
+                # ORDENAR a los 93 países, que es lo que hace el enjambre,
+                # no para leerla. El gráfico conserva la precisión; el
+                # titular, que es el que se cita, no la promete.
+                i_alto=metrics._miles(alto.get("indice"), 2, lg),
                 bajo=bajo["pais"], g_bajo=t("gloss_bajo", lg),
-                i_bajo=metrics._miles(bajo.get("indice"), 3, lg),
+                i_bajo=metrics._miles(bajo.get("indice"), 2, lg),
             ),
             pie=t("lam_2_pie", lg),
             # Mostraba 24 de 93 países mientras el titular nombraba a los
@@ -863,6 +878,17 @@ def _construir(
                 if cerca is not None else t("lam_sin_datos", lg)
             ),
             pie=t("lam_4_pie", lg),
+            # "84% de parecido. ¿84% de qué? ¿Y es mucho? Si todos los pares
+            # de LATAM dan 80-85, tu titular no dice nada." La función ya
+            # devolvía los 92 pares; la lámina mostraba sólo los extremos y
+            # se quedaba sin la escala que los hace legibles.
+            nota=(
+                t("lam_4_referencia", lg, pais=pais,
+                  cuantos=metrics.fmt_entero(len(gem), lg),
+                  mediana=_pct(float(gem["solapamiento"].median()), lg),
+                  alto=_pct(float(cerca["solapamiento"]), lg))
+                if cerca is not None else ""
+            ),
             figura=charts.mercados_gemelos(gem, paleta, lg),
         )
 

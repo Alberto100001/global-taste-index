@@ -463,6 +463,21 @@ TEXTOS: dict[str, dict[str, str]] = {
             "extendido · Rotación: títulos nuevos respecto de la semana anterior · "
             "Cobertura: filas del ranking con género conocido"
         ),
+    "lam_4_referencia": (
+        "<b>Contra qué se lee.</b> La mediana de {pais} contra los otros "
+        "{cuantos} mercados es {mediana}. Un porcentaje de parecido solo no "
+        "se puede leer: {alto} dice algo recién al lado de ese número."
+    ),
+    "lam_0_alcance": (
+        "<b>De qué está hecho esto.</b> El Top 10 semanal que Netflix publica "
+        "para {total} países; opera en más de 190. Es un <b>orden, no un "
+        "volumen</b>: dice qué estuvo primero, no cuánta gente lo vio. El "
+        "puesto 1 de Uruguay y el de Brasil pesan igual acá, y es a "
+        "propósito — sin audiencia por país, un mercado un voto es el único "
+        "reparto que el dato sostiene. El índice se usa para <b>ordenar</b> "
+        "mercados, no para leer su tercera cifra. Todo lo que sigue hay que "
+        "leerlo así."
+    ),
 
         # --- Actos ---
         "tab_ahora": "Qué se está viendo",
@@ -1040,6 +1055,21 @@ TEXTOS: dict[str, dict[str, str]] = {
             "title · Turnover: titles new since last week · Coverage: ranking "
             "rows with a known genre"
         ),
+    "lam_4_referencia": (
+        "<b>What to read it against.</b> {pais}'s median against the other "
+        "{cuantos} markets is {mediana}. A similarity figure alone cannot be "
+        "read: {alto} only means something next to that number."
+    ),
+    "lam_0_alcance": (
+        "<b>What this is made of.</b> The weekly Top 10 Netflix publishes for "
+        "{total} countries; it operates in more than 190. It is a <b>ranking, "
+        "not a volume</b>: it says what came first, not how many people "
+        "watched. Uruguay's #1 and Brazil's #1 weigh the same here, and that "
+        "is deliberate — with no audience figures per country, one market one "
+        "vote is the only split the data supports. The index is for "
+        "<b>ranking</b> markets, not for reading its third digit. Read "
+        "everything that follows that way."
+    ),
 
         # --- Acts ---
         "tab_ahora": "What's being watched",
