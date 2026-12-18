@@ -633,7 +633,11 @@ _REGLAS_CSS += """
         .triv-casilla-aca { background: var(--gti-rojo);
                             box-shadow: 0 0 0 2px color-mix(in srgb,
                                         var(--gti-rojo) 28%, transparent); }
-        .triv-letra { flex: 0 0 auto; width: 1.55rem; height: 1.55rem;
+        /* `margin` y no el `gap` del flex: Shiny envuelve el contenido del
+           boton, asi que la letra y el texto no son hermanos del flex y el
+           gap no los separa. Se veia "AEcuador". */
+        .triv-letra { flex: 0 0 auto; margin-right: .7rem;
+                      vertical-align: middle; width: 1.55rem; height: 1.55rem;
                       border-radius: 50%; display: inline-grid;
                       place-items: center; font-size: .72rem; font-weight: 700;
                       border: 1px solid var(--bs-border-color);
