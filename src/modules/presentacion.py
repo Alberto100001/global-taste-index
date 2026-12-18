@@ -136,6 +136,12 @@ class Lamina:
     rotulo: str
     titular: str
     pie: str
+    # Va DEBAJO del titular, no al final del pie. La lámina del índice ya
+    # explicaba por qué muestra Japón cuando el filtro dice LATAM, pero lo
+    # decía en la cuarta oración de un párrafo que queda abajo del gráfico:
+    # Alberto lo preguntó igual, con la explicación escrita en la pantalla.
+    # La información correcta en el lugar equivocado no existe.
+    nota: str = ""
     figura: object | None = None
     puntos: list[str] = field(default_factory=list)
     fichas: list[Ficha] = field(default_factory=list)
@@ -423,11 +429,13 @@ def laminas_server(
     @render.ui
     def encabezado():
         lam = lamina()
-        return ui.div(
+        partes = [
             ui.div(lam.rotulo, class_="lam-rotulo"),
             ui.div(lam.titular, class_="lam-titular"),
-            class_="lam-texto",
-        )
+        ]
+        if lam.nota:
+            partes.append(ui.div(ui.HTML(lam.nota), class_="lam-nota"))
+        return ui.div(*partes, class_="lam-texto")
 
     @render.ui
     def fichas():
@@ -550,6 +558,32 @@ def _ficha_ui(f: Ficha):
 # Función libre y no un método del servidor: la usan el render reactivo y la
 # exportación. Un solo lugar donde se decide qué dice cada lámina.
 # ---------------------------------------------------------------------- #
+def _extremos_nombrables(
+    gusto: pd.DataFrame, seleccion, lang: str
+) -> tuple[dict, dict]:
+    """Los dos países que la lámina del índice va a nombrar.
+
+    Siempre con el índice global —el único que el enjambre dibuja— pero
+    eligiendo entre los países que el usuario filtró, si filtró alguno.
+    Nombrar a Japón cuando se está mirando LATAM no le sirve a nadie; decir
+    que Brasil está en 0,234 cuando su punto está en 0,473, menos.
+    """
+    if gusto.empty or "indice_local" not in gusto.columns:
+        return {}, {}
+    elegidos = [str(p) for p in (seleccion or [])]
+    recorte = gusto[gusto["pais"].astype(str).isin(elegidos)] if elegidos else gusto
+    # Si lo filtrado no deja a nadie con datos suficientes, se nombran los
+    # extremos del mundo antes que no decir nada.
+    if recorte.empty:
+        recorte = gusto
+    recorte = recorte.sort_values("indice_local", ascending=False)
+    def ficha(fila):
+        return {"pais": pais_label(str(fila["pais"]), lang),
+                "crudo": str(fila["pais"]),
+                "indice": round(float(fila["indice_local"]), 4)}
+    return ficha(recorte.iloc[0]), ficha(recorte.iloc[-1])
+
+
 def _indice_panel(gusto: pd.DataFrame, pais: str) -> float | None:
     """El índice agregado de un país, el que muestra el resto del deck."""
     if gusto.empty or "indice_local" not in gusto.columns:
@@ -675,11 +709,11 @@ def _construir(
             # Catorce barras iguales para un titular que habla de UN
             # título. La grilla dice "64 de 93" sin leer un número: los
             # cuadrados que faltan se cuentan solos.
-            figura=charts.grilla_de_paises(
+            figura=charts.mapa_de_mosaicos(
                 sorted(primeros[primeros["titulo"] == lider_tt]["pais"]
                        .astype(str).unique()),
                 sorted(primeros["pais"].astype(str).unique()),
-                paleta, lg, alto=270,
+                paleta, lg, alto=330,
             ),
             fichas=[Ficha(tapas.get(lider_tt), lider_tt,
                           f"#1 × {int(conteo.iloc[0])}", t("eje_paises", lg))],
@@ -717,11 +751,13 @@ def _construir(
                 # caso extremo — pero la lámina nunca lo decía, así que
                 # parecía que el filtro no funcionaba. Ahora lo dice, y de
                 # paso da el número del mercado propio para comparar.
-                + (
-                    t("lam_expl_por_que", lg, pais=pais_e, mercado=pais,
-                      suyo=metrics._miles(_indice_panel(gusto, foco), 3, lg))
-                    if pais_expl != foco else ""
-                )
+            ),
+            # Subida del pie al encabezado: es la primera pregunta que hace
+            # cualquiera que esté mirando LATAM y vea Japón en pantalla.
+            nota=(
+                t("lam_expl_por_que", lg, pais=pais_e, mercado=pais,
+                  suyo=metrics._miles(_indice_panel(gusto, foco), 3, lg))
+                if pais_expl != foco else ""
             ),
             figura=charts.explicacion_indice(
                 desglose, paleta, lg, pais_e,
@@ -732,8 +768,19 @@ def _construir(
         )
 
     if i == 3:
-        g = h.get("gusto") or {}
-        alto, bajo = g.get("mas_propio") or {}, g.get("mas_global") or {}
+        # Los dos extremos salen del MISMO ranking que dibuja el enjambre.
+        #
+        # Antes venían de `hallazgos`, que los calcula sobre el ranking
+        # filtrado. Con "LATAM" elegido eso son 7 países, y el índice pasa a
+        # medir otra cosa —"no aparece en ningún otro país de LATAM" en vez
+        # de "del mundo"— así que daba números mucho más chicos. El titular
+        # decía que Brasil estaba en 0,234 mientras su punto, dibujado desde
+        # el ranking de los 93, caía en 0,473. La frase y el gráfico de la
+        # misma lámina afirmaban dos cosas distintas.
+        #
+        # El índice es global por definición. El filtro de países elige a
+        # quién se nombra, no contra quién se compara.
+        alto, bajo = _extremos_nombrables(gusto, seleccion, lg)
         # Sin esto la lámina imprime "— ve cosas que casi nadie ve: su índice
         # es — sobre 1" en cuerpo 30, proyectado. Pasa de verdad: con el
         # período en "Último mes" son 4 semanas, y ningún país llega al
@@ -761,7 +808,7 @@ def _construir(
             # los noventa y tres, y los nombrados son los de la frase.
             figura=charts.enjambre_de_gusto(
                 gusto, paleta, lg,
-                nombrados=[str(alto["pais"]), str(bajo["pais"])],
+                nombrados=[alto["crudo"], bajo["crudo"]],
             ),
         )
 
@@ -942,6 +989,7 @@ def _exportar_html(laminas, lg, paleta, sem) -> str:
         partes = [
             f'<div class="rotulo">{esc(lam.rotulo)}</div>',
             f"<h2>{esc(lam.titular)}</h2>",
+            (f'<div class="nota nota-arriba">{lam.nota}</div>' if lam.nota else ""),
         ]
         if lam.fichas:
             tarjetas = []

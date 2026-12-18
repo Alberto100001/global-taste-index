@@ -319,6 +319,12 @@ _REGLAS_CSS += """
            No esconde ni achica nada: el tablero y los filtros siguen enteros
            y a un scroll de distancia. Y el boton "Pantalla completa" de la
            barra de la lamina sigue siendo el camino corto. */
+        /* La aclaracion que va pegada al titular: "por que Japon y no
+           Argentina". Con filete a la izquierda para que se lea como una
+           acotacion de quien presenta y no como parte del titular. */
+        .lam-nota { font-size: .9rem; line-height: 1.5; opacity: .82;
+                    margin: .55rem 0 0; padding-left: .8rem; max-width: 70ch;
+                    border-left: 2px solid var(--gti-acento, #C27C21); }
         .lam-caja { margin-bottom: 26vh; }
 
         /* --- La barra de controles --------------------------------------- */

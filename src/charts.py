@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
+from src import geo
 from src.i18n import categoria_label, pais_label, t
 from src.metrics import _miles, fmt_compacto
 from src.theme import FUENTE, ORDEN_CATEGORIA, color_categoria
@@ -1008,6 +1009,73 @@ def barridos(serie: pd.DataFrame, tk: dict, lang: str = "es"):
 # iguales, y la que nombraba a Japón y Serbia pintaba de otro color a
 # Argentina. Estas funciones le dan a cada frase la forma que le corresponde.
 # --------------------------------------------------------------------------- #
+def mapa_de_mosaicos(
+    paises_con: list[str], paises_total: list[str], tk: dict,
+    lang: str = "es", alto: int = 360,
+) -> go.Figure:
+    """El planisferio, con un cuadrado igual por pais.
+
+    Reemplaza a la grilla ordenada. Alberto lo pidio el 2026-12-17: "creo
+    que era mejor un mapa". Tiene razon —son paises, y la geografia es la
+    primera pregunta que se hace cualquiera: *que region no lo vio*— pero
+    un coropletico de verdad no servia: Plotly no dibuja Hong Kong,
+    Martinica, Guadalupe, Reunion ni Nueva Caledonia, y deja a Maldivas,
+    Malta, Bahrein, Singapur y Mauricio en un pixel. Quince de noventa y
+    tres invisibles, en la lamina cuyo titular es justamente "64 de 93".
+    Y encima Rusia ocuparia cien veces lo que Uruguay, cuando valen igual.
+
+    Un cuadrado por pais, puesto donde queda: se ve el mapa y se cuentan
+    los paises. Las dos cosas que la lamina necesita.
+    """
+    total = [str(p) for p in paises_total]
+    if not total:
+        return vacio(tk, lang, alto)
+    con = {str(p) for p in paises_con}
+    casillas = geo.mosaicos(total)
+    if not casillas:
+        return vacio(tk, lang, alto)
+
+    fig = _base(tk, alto, mostrar_leyenda=True)
+    for tuvo, color, clave in (
+        (True, tk["acento"], "gr_con"),
+        (False, tk["ausencia"], "gr_sin"),
+    ):
+        xs, ys, nombres = [], [], []
+        for pais, (col, fil) in casillas.items():
+            if (pais in con) != tuvo:
+                continue
+            xs.append(col)
+            # Negativo: la fila 0 es el norte, y en Plotly el eje y crece
+            # hacia arriba. Sin esto el mapa sale dado vuelta.
+            ys.append(-fil)
+            nombres.append(pais_label(pais, lang))
+        if not xs:
+            continue
+        fig.add_trace(go.Scatter(
+            x=xs, y=ys, mode="markers", name=t(clave, lang),
+            text=nombres, customdata=nombres,
+            marker=dict(symbol="square", size=19, color=color,
+                        line=dict(width=1.6, color=tk["surface"])),
+            hovertemplate="%{customdata}<extra></extra>",
+        ))
+
+    # Acá el cuadrado SÍ tiene que ser cuadrado: es un mapa, y si se estira
+    # deja de parecerse al mundo. (En la grilla ordenada que había antes no
+    # tenía sentido y por eso se había sacado.)
+    #
+    # Pero con la grilla entera —46 por 24— el mapa salía diminuto en medio
+    # de dos márgenes enormes: no hay países en la Antártida, ni en el
+    # Pacífico medio, ni arriba del círculo polar, y esas filas y columnas
+    # vacías se llevaban más de la mitad del ancho. Se recorta a lo que de
+    # verdad se usa, con un casillero de aire alrededor.
+    cols = [c for c, _ in casillas.values()]
+    fils = [f for _, f in casillas.values()]
+    fig.update_xaxes(visible=False, range=[min(cols) - 1, max(cols) + 1])
+    fig.update_yaxes(visible=False, range=[-max(fils) - 1, -min(fils) + 1],
+                     scaleanchor="x", scaleratio=1)
+    return fig
+
+
 def grilla_de_paises(
     paises_con: list[str], paises_total: list[str], tk: dict,
     lang: str = "es", alto: int = 360,

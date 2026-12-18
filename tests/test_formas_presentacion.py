@@ -12,7 +12,7 @@ import math
 import pandas as pd
 import pytest
 
-from src import charts, config, metrics, theme
+from src import charts, config, geo, metrics, theme
 
 PALETAS = [theme.CLARO, theme.OSCURO]
 
@@ -24,13 +24,13 @@ def ranking():
     return r[r["semana"].isin(sem)]
 
 
-# --- La grilla de países ---------------------------------------------------
+# --- El mapa de mosaicos ---------------------------------------------------
 @pytest.mark.parametrize("tk", PALETAS)
-def test_la_grilla_dibuja_un_cuadrado_por_pais(tk):
+def test_el_mapa_dibuja_un_cuadrado_por_pais(tk):
     """93 países son 93 cuadrados: ni uno más, ni uno menos."""
-    total = [f"P{n}" for n in range(93)]
+    total = list(geo.CENTROS)[:93]
     con = total[:64]
-    fig = charts.grilla_de_paises(con, total, tk, "es")
+    fig = charts.mapa_de_mosaicos(con, total, tk, "es")
     puntos = sum(len(tr.x) for tr in fig.data)
     assert puntos == 93, f"dibujó {puntos} cuadrados de 93"
     llenos = [tr for tr in fig.data if tr.marker.color == tk["acento"]]
@@ -38,16 +38,46 @@ def test_la_grilla_dibuja_un_cuadrado_por_pais(tk):
 
 
 @pytest.mark.parametrize("tk", PALETAS)
-def test_la_grilla_distingue_los_dos_grupos_sin_el_color(tk):
+def test_el_mapa_distingue_los_dos_grupos_sin_el_color(tk):
     """Dos grupos y una leyenda: identificarlos sólo por color no alcanza."""
-    fig = charts.grilla_de_paises(["A"], ["A", "B"], tk, "es")
-    assert fig.layout.showlegend, "la grilla tiene dos grupos y ninguna leyenda"
+    fig = charts.mapa_de_mosaicos(["Japan"], ["Japan", "Brazil"], tk, "es")
+    assert fig.layout.showlegend, "el mapa tiene dos grupos y ninguna leyenda"
     assert all(tr.name for tr in fig.data), "hay una traza sin nombre"
 
 
-def test_la_grilla_aguanta_que_no_haya_ninguno_marcado():
-    fig = charts.grilla_de_paises([], ["A", "B", "C"], theme.OSCURO, "es")
+def test_el_mapa_aguanta_que_no_haya_ninguno_marcado():
+    fig = charts.mapa_de_mosaicos([], ["Japan", "Brazil", "Chile"],
+                                  theme.OSCURO, "es")
     assert sum(len(tr.x) for tr in fig.data) == 3
+
+
+def test_todo_pais_de_los_datos_tiene_lugar_en_el_mapa(ranking):
+    """El que importa.
+
+    El mapa descarta en silencio al país que no esté en `geo.CENTROS`. Si
+    el ETL suma un mercado y nadie le pone coordenadas, la lámina dice "64
+    de 93" y dibuja 92 cuadrados, sin un solo error en el camino.
+    """
+    de_los_datos = {str(p) for p in ranking["pais"].unique()}
+    sin_lugar = sorted(de_los_datos - set(geo.CENTROS))
+    assert not sin_lugar, (
+        f"sin coordenadas en src/geo.py: {sin_lugar}. El mapa los va a "
+        f"dibujar de menos."
+    )
+
+
+def test_dos_paises_nunca_comparten_casillero():
+    """Si se pisan, el mapa muestra menos cuadrados que países."""
+    casillas = geo.mosaicos(list(geo.CENTROS))
+    assert len(set(casillas.values())) == len(geo.CENTROS)
+
+
+def test_el_mapa_no_se_reacomoda_segun_el_orden_de_llegada():
+    """El desempate tiene que ser estable: si dependiera del orden, el mapa
+    se redibujaría distinto cada vez que cambia un filtro."""
+    unos = list(geo.CENTROS)
+    otros = list(reversed(unos))
+    assert geo.mosaicos(unos) == geo.mosaicos(otros)
 
 
 # --- El enjambre de gusto --------------------------------------------------
@@ -154,7 +184,7 @@ def test_las_formas_nuevas_sobreviven_a_un_dataframe_vacio(tk):
     vacio = pd.DataFrame(columns=["titulo", "afinidad", "pais", "indice_local"])
     assert charts.afinidad_divergente(vacio, tk, "es") is not None
     assert charts.enjambre_de_gusto(vacio, tk, "es") is not None
-    assert charts.grilla_de_paises([], [], tk, "es") is not None
+    assert charts.mapa_de_mosaicos([], [], tk, "es") is not None
 
 
 def test_el_enjambre_dice_donde_esta_la_mediana(ranking):
@@ -215,3 +245,55 @@ def test_el_boton_de_pantalla_completa_tiene_nombre():
     ruta = config.APP_DIR / "src" / "modules" / "presentacion.py"
     fuente = ruta.read_text(encoding="utf-8")
     assert "texto_pantalla" in fuente
+
+
+# --- El titular y el grafico tienen que decir lo mismo ---------------------
+def test_los_extremos_salen_del_mismo_ranking_que_dibuja_el_enjambre(ranking):
+    """Alberto lo encontró: «parece tener un bug, porque dice brazil».
+
+    Con "LATAM" elegido, el titular salía de `hallazgos`, que calcula el
+    índice sobre el ranking FILTRADO: 7 países, y el índice pasa a medir "no
+    aparece en ningún otro país de LATAM" en vez de "del mundo". Decía que
+    Brasil estaba en 0,234 mientras su punto, dibujado desde el ranking de
+    los 93, caía en 0,473. La frase y el gráfico de la misma lámina
+    afirmaban dos cosas distintas.
+    """
+    from src.modules.presentacion import _extremos_nombrables
+
+    gusto = metrics.ranking_paises_por_gusto(ranking)
+    latam = ["Argentina", "Brazil", "Mexico", "Chile", "Colombia", "Peru",
+             "Uruguay"]
+    for seleccion in ([], latam):
+        alto, bajo = _extremos_nombrables(gusto, seleccion, "es")
+        for ficha in (alto, bajo):
+            fila = gusto[gusto["pais"] == ficha["crudo"]]
+            assert len(fila), f"{ficha['crudo']} no está en el enjambre"
+            punto = float(fila.iloc[0]["indice_local"])
+            assert punto == pytest.approx(ficha["indice"], abs=1e-3), (
+                f"el titular dice {ficha['indice']} y el punto está en "
+                f"{punto:.4f}"
+            )
+
+
+def test_con_un_filtro_se_nombran_paises_del_filtro(ranking):
+    """Nombrar a Japón cuando se está mirando LATAM no le sirve a nadie."""
+    from src.modules.presentacion import _extremos_nombrables
+
+    gusto = metrics.ranking_paises_por_gusto(ranking)
+    latam = ["Argentina", "Brazil", "Mexico", "Chile", "Colombia", "Peru",
+             "Uruguay"]
+    alto, bajo = _extremos_nombrables(gusto, latam, "es")
+    assert alto["crudo"] in latam and bajo["crudo"] in latam
+
+
+def test_la_lamina_del_indice_explica_arriba_por_que_ese_pais():
+    """La explicación existía, pero en la cuarta oración de un párrafo que
+    queda abajo del gráfico. Alberto preguntó igual, con la respuesta
+    escrita en la pantalla."""
+    ruta = config.APP_DIR / "src" / "modules" / "presentacion.py"
+    fuente = ruta.read_text(encoding="utf-8")
+    assert "nota: str" in fuente, "la lámina no tiene campo para la nota"
+    i = fuente.index('nota=(')
+    assert "lam_expl_por_que" in fuente[i:i + 200], (
+        "la aclaración volvió al pie"
+    )
