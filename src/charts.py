@@ -109,6 +109,27 @@ def _transparencia(hex_color: str, alpha: float) -> str:
     return f"rgba({r},{g},{b},{alpha})"
 
 
+def metrics_miles(v: float, lang: str) -> str:
+    """Tres decimales con la coma del idioma, sin importar `metrics`."""
+    texto = f"{v:.3f}"
+    return texto.replace(".", ",") if lang == "es" else texto
+
+
+def _rotular_una_vez(valores) -> list[str]:
+    """Deja el nombre sólo la primera vez que aparece; después, vacío.
+
+    Sirve donde varios puntos comparten etiqueta y están cerca: el segundo
+    rótulo no agrega nada y tapa al primero.
+    """
+    visto: set[str] = set()
+    salida = []
+    for v in valores:
+        nombre = str(v)
+        salida.append("" if nombre in visto else nombre)
+        visto.add(nombre)
+    return salida
+
+
 def _customdata(df: pd.DataFrame, columnas: list[str]):
     """customdata con `None` en los huecos, nunca pd.NA ni NaN.
 
@@ -915,10 +936,17 @@ def barridos(serie: pd.DataFrame, tk: dict, lang: str = "es"):
     plenos = serie[serie["share"] >= 1.0]
     fig = _base(tk, alto=360)
 
-    fig.add_hline(y=100, line=dict(color=tk["axis"], width=1, dash="dash"))
+    # Era punteada. El catálogo de errores lo dice derecho: una línea
+    # punteada se lee como proyección o como umbral, y esto no es ninguna de
+    # las dos: es el techo real, el 100% de los países.
+    fig.add_hline(y=100, line=dict(color=tk["axis"], width=1))
     fig.add_trace(go.Scatter(
         x=serie["semana"], y=serie["share"] * 100, mode="lines",
-        line=dict(color=tk["principal"], width=1.6),
+        # Doscientas ochenta y cinco semanas a todo color eran una maraña que
+        # tapaba justo lo que el titular anuncia. La serie es el contexto
+        # —muestra que el techo casi nunca se toca— así que se retira al
+        # fondo y deja los cuatro barridos al frente.
+        line=dict(color=_transparencia(tk["principal"], 0.38), width=1.1),
         customdata=serie[["titulo", "paises", "de"]],
         hovertemplate=(
             "%{customdata[0]}<br>%{customdata[1]:,} / %{customdata[2]:,} "
@@ -927,9 +955,26 @@ def barridos(serie: pd.DataFrame, tk: dict, lang: str = "es"):
         showlegend=False,
     ))
     if not plenos.empty:
+        # Una línea fina desde el punto hasta el piso: ancla cada barrido a su
+        # fecha. Sin eso hay que seguir la vertical con el ojo hasta el eje.
+        for _, f in plenos.iterrows():
+            fig.add_shape(type="line", x0=f["semana"], x1=f["semana"],
+                          y0=20, y1=f["share"] * 100,
+                          line=dict(color=tk["acento"], width=1))
         fig.add_trace(go.Scatter(
-            x=plenos["semana"], y=plenos["share"] * 100, mode="markers",
-            marker=dict(size=13, color=tk["acento"],
+            x=plenos["semana"], y=plenos["share"] * 100,
+            mode="markers+text",
+            # El titular dice "cuatro veces, dos títulos". Nombrarlos en el
+            # gráfico cierra la frase sin que haya que pasar el mouse, que en
+            # un proyector no existe.
+            #
+            # Cada título UNA vez: los cuatro barridos son dos títulos que
+            # barrieron dos semanas seguidas, así que escribir los cuatro
+            # nombres dejaba "Red Notice" encima de "Red Notice", ilegible.
+            text=_rotular_una_vez(plenos["titulo"]),
+            textposition="top center",
+            textfont=dict(color=tk["ink"], size=12.5),
+            marker=dict(size=15, color=tk["acento"],
                         line=dict(color=tk["surface"], width=2)),
             customdata=plenos[["titulo", "de"]],
             hovertemplate=(
@@ -939,8 +984,246 @@ def barridos(serie: pd.DataFrame, tk: dict, lang: str = "es"):
             ),
             showlegend=False,
         ))
-    fig.update_yaxes(title_text="", ticksuffix="%", range=[20, 104],
+    # Hasta 112 y no 104: los nombres de los títulos se escriben encima de
+    # los puntos, y a 104 el que toca el techo salía cortado por el borde.
+    fig.update_yaxes(title_text="", ticksuffix="%", range=[20, 112],
                      showgrid=True, dtick=20)
     fig.update_xaxes(title_text="", showgrid=False)
     fig.update_layout(margin=dict(l=10, r=18, t=14, b=34))
+    return fig
+
+
+# --------------------------------------------------------------------------- #
+# Formas propias de la presentación
+#
+# El tablero y la presentación no tienen el mismo trabajo. El tablero deja
+# explorar: barras ordenadas, todas del mismo color, el ojo recorre y compara.
+# La presentación afirma una frase por lámina y el gráfico tiene que
+# sostenerla de un vistazo, desde un proyector, en los tres segundos que dura
+# la atención de alguien que además está escuchando a quien presenta.
+#
+# Cinco láminas seguidas traían la misma barra horizontal celeste. Leídas una
+# tras otra se confunden entre sí, y ninguna emparejaba su forma con lo que
+# decía su titular: la lámina que anunciaba UN título dibujaba catorce barras
+# iguales, y la que nombraba a Japón y Serbia pintaba de otro color a
+# Argentina. Estas funciones le dan a cada frase la forma que le corresponde.
+# --------------------------------------------------------------------------- #
+def grilla_de_paises(
+    paises_con: list[str], paises_total: list[str], tk: dict,
+    lang: str = "es", alto: int = 360,
+) -> go.Figure:
+    """Un cuadradito por país: llenos los que tuvieron el título, vacíos el resto.
+
+    "«Bad Day» fue el más visto en 64 de 93 países" es una parte sobre un
+    todo, y una barra no dice *sobre cuántos*. Noventa y tres cuadraditos sí:
+    se cuentan los que faltan sin leer un número.
+    """
+    total = [str(p) for p in paises_total]
+    if not total:
+        return vacio(tk, lang, alto)
+    con = {str(p) for p in paises_con}
+
+    # Ancha y baja, como una franja: cuatro filas de 24 cruzan la lámina de
+    # lado a lado. Con 16 columnas la grilla salía como un bloque chico en el
+    # medio, con un tercio de la lámina vacío a cada lado.
+    cols = 24 if len(total) > 60 else 10
+    # Leyenda sí: son dos grupos, y distinguirlos sólo por color es
+    # exactamente lo que no se puede hacer.
+    fig = _base(tk, alto, mostrar_leyenda=True)
+
+    for marcados, color, nombre in (
+        (True, tk["acento"], t("gr_con", lang)),
+        (False, tk["ausencia"], t("gr_sin", lang)),
+    ):
+        xs, ys, etiquetas = [], [], []
+        for n, pais in enumerate(total):
+            if (pais in con) != marcados:
+                continue
+            xs.append(n % cols)
+            # Negativo: la primera fila arriba, que es como se lee.
+            ys.append(-(n // cols))
+            etiquetas.append(pais_label(pais, lang))
+        if not xs:
+            continue
+        fig.add_scatter(
+            x=xs, y=ys, mode="markers", name=nombre, text=etiquetas,
+            marker=dict(
+                symbol="square", size=30, color=color,
+                # El hueco de 2 px entre cuadrados se dibuja con el color de
+                # la superficie: un borde propio sería una reja.
+                line=dict(width=2, color=tk["surface"]),
+            ),
+            hovertemplate="<b>%{text}</b><extra></extra>",
+        )
+
+    fig.update_xaxes(visible=False, range=[-0.6, cols - 0.4])
+    filas = (len(total) - 1) // cols
+    # Sin `scaleanchor`: atar la escala vertical a la horizontal obliga a la
+    # grilla a ser cuadrada en píxeles y la deja flotando en el medio. Con
+    # cuatro filas en 260 px de alto el paso vertical y el horizontal salen
+    # casi iguales igual, y la franja ocupa el ancho entero.
+    fig.update_yaxes(visible=False, range=[-filas - 0.6, 0.6])
+    fig.update_layout(margin=dict(l=8, r=8, t=8, b=8))
+    return fig
+
+
+def enjambre_de_gusto(
+    df: pd.DataFrame, tk: dict, lang: str = "es",
+    nombrados: list[str] | None = None, alto: int = 360,
+) -> go.Figure:
+    """Los 93 países como puntos sobre el eje del índice, con tres nombrados.
+
+    La barra de esta lámina mostraba 24 países de 93 —doce arriba y doce
+    abajo— mientras el titular hablaba de los dos extremos. Tres problemas en
+    uno: el gráfico escondía a dos tercios del mundo, el recorte se comía
+    justo al mercado de quien mira si caía en el medio, y nada en la imagen
+    señalaba a los dos países que el titular nombraba.
+
+    Un punto por país sobre un solo eje los muestra a los noventa y tres, deja
+    ver dónde se amontonan —que es el hallazgo de verdad: casi todos cerca de
+    la mediana— y nombra sólo a los que la frase menciona.
+    """
+    if df.empty or "indice_local" not in df.columns:
+        return vacio(tk, lang, alto)
+
+    datos = df.dropna(subset=["indice_local"]).copy()
+    if datos.empty:
+        return vacio(tk, lang, alto)
+    nombrados = [str(p) for p in (nombrados or [])]
+
+    # Dispersión vertical determinista: con 93 países sobre un eje hay
+    # superposición, y un `random` haría que el gráfico cambiara de forma en
+    # cada recarga sin que cambiara un dato.
+    orden = datos["indice_local"].rank(method="first").astype(int)
+    alturas = [((k * 7) % 11) / 11.0 - 0.5 for k in orden]
+
+    fig = _base(tk, alto)
+    es_nombrado = [str(p) in nombrados for p in datos["pais"]]
+
+    # El fondo primero: los que no se nombran, apagados, para que los tres que
+    # sí se nombran queden encima y no tapados.
+    for destacar in (False, True):
+        sel = [k for k, v in enumerate(es_nombrado) if v == destacar]
+        if not sel:
+            continue
+        sub = datos.iloc[sel]
+        fig.add_scatter(
+            x=_num(sub["indice_local"]),
+            y=[alturas[k] for k in sel],
+            mode="markers+text" if destacar else "markers",
+            text=([pais_label(p, lang) for p in sub["pais"]] if destacar else None),
+            textposition="top center",
+            textfont=dict(color=tk["ink"], size=13),
+            marker=dict(
+                size=15 if destacar else 10,
+                color=tk["acento"] if destacar else tk["ausencia"],
+                line=dict(width=2, color=tk["surface"]),
+            ),
+            customdata=[[pais_label(p, lang)] for p in sub["pais"]],
+            hovertemplate=(
+                f"<b>%{{customdata[0]}}</b><br>{t('eje_indice', lang)}: "
+                f"%{{x:.3f}}<extra></extra>"
+            ),
+            showlegend=False,
+        )
+
+    # La mediana, dicha. Sin ella el enjambre es una nube bonita: se ve que
+    # los países se amontonan pero no dónde está el centro, que es contra lo
+    # que se mide "mi mercado". Con la línea, cada punto pasa a tener un
+    # lado —más propio o más global que la mitad del mundo— y el gráfico
+    # afirma algo en vez de sólo mostrar.
+    mediana = float(datos["indice_local"].median())
+    fig.add_vline(x=mediana, line_width=1, line_color=tk["muted"])
+    fig.add_annotation(
+        x=mediana, y=1.0, yref="y", xref="x",
+        text=t("gr_mediana", lang, v=metrics_miles(mediana, lang)),
+        showarrow=False, yanchor="bottom",
+        font=dict(color=tk["muted"], size=12),
+        bgcolor=tk["surface"], borderpad=3,
+    )
+
+    fig.update_xaxes(title_text=t("eje_indice", lang), range=[0, 1])
+    # Hasta 1,35 para que el rótulo de la mediana y los nombres de los países
+    # entren arriba sin que el borde del gráfico los corte.
+    fig.update_yaxes(visible=False, range=[-1.1, 1.35])
+    return fig
+
+
+def afinidad_divergente(
+    df: pd.DataFrame, tk: dict, lang: str = "es", alto: int = 360, cuantos: int = 12,
+) -> go.Figure:
+    """Lo que rinde de más y lo que rinde de menos, a cada lado del 1×.
+
+    La afinidad es una razón contra lo esperable: 1× es "ni más ni menos".
+    Dibujarla como barras que arrancan todas en cero, todas del mismo color y
+    ordenadas de mayor a menor, convierte una polaridad en un ranking: el ojo
+    ve "primero, segundo, tercero" donde el dato dice "de más / de menos", y
+    el que rinde de menos —que es la mitad de la frase del titular— quedaba
+    abajo de todo, fuera de la pantalla.
+
+    Partiendo en 1× la pregunta se contesta sin leer un número: a la derecha
+    lo que rinde de más, a la izquierda lo que rinde de menos.
+    """
+    if df.empty or "afinidad" not in df.columns:
+        return vacio(tk, lang, alto)
+
+    datos = df.dropna(subset=["afinidad"]).copy()
+    if datos.empty:
+        return vacio(tk, lang, alto)
+
+    # Los extremos de los dos lados, que es lo que la lámina afirma. El medio
+    # de una distribución ordenada no agrega nada que las puntas no digan.
+    datos = datos.sort_values("afinidad", ascending=False)
+    mitad = max(1, cuantos // 2)
+    if len(datos) > cuantos:
+        datos = pd.concat([datos.head(mitad), datos.tail(mitad)])
+    datos = datos.sort_values("afinidad")
+
+    # Log2 de la razón, no la resta. Una afinidad es multiplicativa: 0,5× y
+    # 2× están igual de lejos de "lo esperable", uno para abajo y otro para
+    # arriba. Restando 1, el primero mide 0,5 y el segundo 1, así que con un
+    # 20,7× en la misma lámina los que rinden de menos quedaban como rayitas
+    # de un píxel y la mitad del titular no se veía. En log2 cada paso es
+    # "el doble" o "la mitad", y los dos lados pesan lo mismo.
+    import numpy as np
+
+    razon = _num(datos["afinidad"]).clip(lower=0.03)
+    desvio = pd.Series(np.log2(razon.to_numpy()), index=datos.index)
+    arriba = desvio >= 0
+
+    fig = _base(tk, alto)
+    for positivo, color in ((True, tk["acento"]), (False, tk["principal"])):
+        sel = arriba == positivo
+        if not sel.any():
+            continue
+        sub = datos[sel.values]
+        fig.add_bar(
+            x=desvio[sel.values],
+            y=sub["titulo"].astype(str),
+            orientation="h",
+            marker=dict(color=color),
+            width=0.62,
+            customdata=[[f"{v:.2g}"] for v in sub["afinidad"]],
+            hovertemplate=(
+                "<b>%{y}</b><br>%{customdata[0]}×<extra></extra>"
+            ),
+            showlegend=False,
+        )
+
+    # La línea del 1×: el punto de referencia, no un umbral. Sólida y
+    # discreta, como manda el resto del tablero.
+    fig.add_vline(x=0, line_width=1, line_color=tk["ink2"])
+    # Las marcas son las potencias de dos, que es lo que el eje mide, pero
+    # escritas como las lee quien no sabe qué es un log: "la cuarta parte",
+    # "la mitad", "lo esperable", "el doble".
+    marcas = [-2, -1, 0, 1, 2, 3, 4, 5]
+    coma = "," if lang == "es" else "."
+    fig.update_xaxes(
+        title_text=t("eje_veces_esperable", lang),
+        tickmode="array",
+        tickvals=marcas,
+        ticktext=[(f"0{coma}25×" if m == -2 else f"0{coma}5×" if m == -1
+                   else f"{2 ** m:g}×") for m in marcas],
+    )
+    fig.update_yaxes(title_text="", showgrid=False)
     return fig

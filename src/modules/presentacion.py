@@ -636,7 +636,15 @@ def _construir(
                     ambito=(t("ambito_seleccion", lg) if seleccion
                             else t("ambito_mundo", lg)))
             ),
-            figura=charts.lideres_por_pais(primeros, paleta, lg),
+            # Catorce barras iguales para un titular que habla de UN
+            # título. La grilla dice "64 de 93" sin leer un número: los
+            # cuadrados que faltan se cuentan solos.
+            figura=charts.grilla_de_paises(
+                sorted(primeros[primeros["titulo"] == lider_tt]["pais"]
+                       .astype(str).unique()),
+                sorted(primeros["pais"].astype(str).unique()),
+                paleta, lg, alto=270,
+            ),
             fichas=[Ficha(tapas.get(lider_tt), lider_tt,
                           f"#1 × {int(conteo.iloc[0])}", t("eje_paises", lg))],
         )
@@ -712,9 +720,12 @@ def _construir(
                 i_bajo=metrics._miles(bajo.get("indice"), 3, lg),
             ),
             pie=t("lam_2_pie", lg),
-            figura=charts.ranking_gusto(
-                _extremos(gusto, foco, elegidos=seleccion), paleta, lg,
-                destacados=set(seleccion) | {foco},
+            # Mostraba 24 de 93 países mientras el titular nombraba a los
+            # dos extremos, y pintaba de acento a un tercero. Ahora están
+            # los noventa y tres, y los nombrados son los de la frase.
+            figura=charts.enjambre_de_gusto(
+                gusto, paleta, lg,
+                nombrados=[str(alto["pais"]), str(bajo["pais"])],
             ),
         )
 
@@ -735,7 +746,7 @@ def _construir(
                 titular=t("lam_3_uno_solo", lg, titulo=t_arr, pais=pais,
                           x=_veces(float(arriba["afinidad"]), lg)),
                 pie=t("lam_3_uno_solo_pie", lg),
-                figura=charts.afinidad(af, paleta, lg),
+                figura=charts.afinidad_divergente(af, paleta, lg),
             )
         return Lamina(
             rotulo=_numerar(i, t("lam_3_rotulo", lg, pais=pais)),
@@ -744,7 +755,7 @@ def _construir(
                       abajo=t_aba,
                       x_abajo=_veces(float(abajo["afinidad"]), lg), pais=pais),
             pie=t("lam_3_pie", lg) + t("lam_3_formula", lg),
-            figura=charts.afinidad(af, paleta, lg),
+            figura=charts.afinidad_divergente(af, paleta, lg),
             # Las dos tapas, una al lado de la otra: es lo que convierte
             # "×20,7 contra ×0,7" en algo que se discute en una reunión.
             fichas=[
