@@ -36,6 +36,7 @@ def calidad_ui():
         ui.card(
             ui.card_header(ui.output_text("titulo")),
             ui.output_ui("intro"),
+            ui.output_ui("procedencia"),
             ui.output_ui("tabla_fuentes"),
         ),
         ui.layout_columns(
@@ -54,10 +55,39 @@ def calidad_ui():
 
 
 @module.server
-def calidad_server(input, output, session, manifest_calc, cobertura_calc, lang_calc):
+def calidad_server(input, output, session, manifest_calc, cobertura_calc, lang_calc,
+                   origen_calc=None):
     @render.text
     def titulo():
         return t("calidad_titulo", lang_calc())
+
+    @render.ui
+    def procedencia():
+        """De dónde salió el dato que está en pantalla.
+
+        No es un detalle de implementación: con el dato publicado aparte, el
+        tablero puede estar mostrando el paquete de esta semana o el que viajó
+        en el bundle hace un mes, y por fuera se ven iguales. Si cayó al
+        bundle, acá dice por qué, con todas las letras.
+        """
+        if origen_calc is None:
+            return None
+        origen = origen_calc()
+        if origen is None:
+            return None
+        lang = lang_calc()
+        if getattr(origen, "es_remoto", False):
+            return ui.p(
+                t("origen_remoto", lang, cuando=_fecha_iso(origen.generado_en)),
+                class_="small text-muted mb-2",
+            )
+        if origen.motivo in ("no configurado", "apagado por configuración",
+                             "falta el link del archivo"):
+            return None  # nada que avisar: nunca hubo dato remoto que traer
+        return ui.p(
+            ui.tags.strong(t("origen_bundle", lang)), " ", origen.motivo,
+            class_="small mb-2 aviso-dato",
+        )
 
     @render.text
     def titulo_cobertura():

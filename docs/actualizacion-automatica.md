@@ -1,9 +1,15 @@
 # La actualización automática del dato
 
-> Estado al 2026-12-18: **decidido y listo para enchufar.** Falta una sola
-> cosa, que la tiene Alberto: el **link del archivo de Google Drive**. Con
-> ese link se encienden los dos interruptores que ya están previstos y el
-> circuito queda cerrado.
+> Estado al 2026-12-18: **escrito, probado y esperando el link.** El código
+> está entero (`src/datos_remotos.py`), probado de punta a punta contra el
+> zip real y con 19 tests propios. Falta una sola cosa, que la tiene Alberto:
+> el **link de un archivo de Google Drive**. Se pega el id en una línea de
+> `src/config.py`, se publica una vez más, y actualizar el dato deja de ser
+> un deploy para siempre.
+>
+> ⚠️ El link que llegó el 2026-12-18 era el de una **hoja de cálculo
+> publicada en la web** (`/pub?output=xlsx`). No sirve, y el motivo está
+> medido en la **sección 3.1**: hace falta un archivo de Drive.
 
 ---
 
@@ -112,6 +118,63 @@ Con el id, la app lo baja de
 sirve directo, sin la pantalla intermedia de "no se puede analizar en busca
 de virus" que aparece recién arriba de los 100 MB.
 
+### 3.1 Por qué una hoja de cálculo publicada no sirve — medido
+
+El 2026-12-18 el link que llegó fue el de un **Google Sheets publicado en la
+web**:
+
+```
+https://docs.google.com/spreadsheets/d/e/2PACX-1v…/pub?output=xlsx
+```
+
+Está bien armado y es público: devuelve `200` y un `.xlsx` válido. El
+problema no es el permiso, es el formato. Lo que se bajó eran **4.939 bytes
+con la hoja vacía** (`<sheetData/>`), y no hay forma de que deje de estarlo.
+Los números, todos medidos en esta máquina sobre el dato real:
+
+| | Parquet (lo que hay) | `.xlsx` de una hoja publicada |
+|---|---|---|
+| Peso del paquete | **4,3 MB** (los cuatro archivos) | ~24 MB (sólo `ranking_paises`) |
+| Leerlo al arrancar | **0,07 s** | ~40 s |
+| Traerlo y verificarlo entero | **0,38 s** | — |
+| RAM del dataframe | 12,6 MB (con `_aliviar`) | ~76 MB |
+
+Y además:
+
+1. **Nadie puede meter el dato ahí adentro.** Son 530.800 filas × 9 columnas
+   = **4.777.200 celdas** en una sola pestaña (más 354.247 de las otras dos
+   tablas). Está por debajo del tope de 10 millones de Google Sheets, así que
+   *entrar* entra; lo que no existe es la forma de cargarlo. Copiar y pegar
+   medio millón de filas en el navegador no es una operación que termine.
+   Escribirlas por programa pide la **API de Sheets**, o sea una cuenta de
+   servicio con sus credenciales — justo lo que esta arquitectura evita.
+2. **Los 40 segundos son al arrancar, cada vez.** No es una espera de una
+   vez: shinyapps.io recicla la instancia, así que cada arranque frío los
+   paga. Una app que tarda 40 s en levantar, para quien la abre, está rota.
+3. **El lector del `.xlsx` ni siquiera está instalado.** Haría falta agregar
+   `openpyxl` a `requirements.txt`, y ese archivo arranca contando que el
+   2026-12-16 dos deploys seguidos murieron por un árbol de dependencias que
+   se movió. Agregar una dependencia para leer un formato peor es el peor
+   canje posible.
+4. **`modelo.json` no es una tabla.** Son los coeficientes de la regresión y
+   sus diagnósticos. En una hoja de cálculo no tiene forma.
+5. **Sheets convierte los tipos.** Las fechas se vuelven seriales, los
+   códigos con ceros adelante pierden los ceros, las categorías se vuelven
+   texto. Una conversión silenciosa es un error de dato silencioso: el
+   tablero dibuja igual, con otros números.
+6. **Tampoco se puede escribir desde acá.** "Publicado en la web" es una
+   *salida* de sólo lectura; para editar la hoja haría falta el link de
+   edición y un conector de Google Sheets, que esta sesión no tiene.
+
+**Conclusión: el paquete viaja como archivo binario, no como celdas.** Lo que
+hace falta es un archivo de Drive, con los pasos de la sección 3. La hoja
+publicada queda sin uso.
+
+Los controles de la sección 4.2 ya cazan este caso concreto: un `.xlsx` *es*
+un zip, así que pasa el primer filtro y lo frena el segundo (no trae los
+cuatro nombres). Hay un test con ese nombre:
+`test_un_xlsx_no_sirve_como_paquete`.
+
 ---
 
 ## 4. Las cinco maneras en que esto se puede romper, y qué hace cada una
@@ -179,19 +242,38 @@ uno o dos.
   por lista explícita y no por barrido de carpeta (un barrido es como
   viajó el `.env` la otra vez).
 - El aviso en pantalla del mercado sin casillero (4.4).
-- El panel de calidad, que ya muestra la procedencia y la antigüedad del
-  dato.
+- `src/datos_remotos.py`: baja, verifica los seis controles de 4.2, escribe
+  en `data/remoto/` y cae al bundle ante cualquier falla.
+- `src/config.py`: `DATOS_URL_POR_DEFECTO`, `GTI_DATOS_URL`,
+  `GTI_DATOS_TIMEOUT` y `GTI_DATOS_REMOTOS`.
+  **El interruptor se prende solo cuando hay link**, al revés que
+  `GTI_ETL_EN_VIVO`, y por el motivo opuesto: el ETL es peligroso justo donde
+  no puede correr, así que se pide explícitamente; esto es útil justo donde
+  no hay `.env`, así que no puede depender de uno. Un interruptor olvidado
+  prendido sin link no hace nada; uno olvidado apagado con link sirve dato
+  viejo sin que nadie se entere.
+- El panel de calidad dice de dónde salió el dato y, si cayó al bundle, por
+  qué, en rojo. Textos `origen_remoto` / `origen_bundle`, en los dos idiomas.
+- 19 tests en `tests/test_datos_remotos.py`, uno por modo de falla: HTML en
+  vez de archivo, algo que no es un zip, un `.xlsx`, falta un archivo, sobra
+  un archivo (el caso `.env`), un `..` en los nombres, manifest ilegible,
+  menos filas que el bundle, el manifest y el parquet que no coinciden, una
+  columna que desapareció, un parquet vacío, sin red, y una escritura que se
+  corta a la mitad sin dejar media carpeta.
+- `data/remoto` excluido del bundle en `publicar.ps1` y del repo en
+  `.gitignore`.
 
-### Falta, y es media hora cuando llegue el link
-- `src/datos_remotos.py`: bajar, validar (4.2) y cachear (4.5).
-- Dos líneas en `src/config.py`: el id del archivo y el interruptor
-  `GTI_DATOS_REMOTOS`, apagado por defecto —como `GTI_ETL_EN_VIVO`— para
-  que lo peligroso se pida explícitamente.
-- Que el panel de calidad diga de dónde salió el dato que está mostrando.
-- Tests: que un zip corrupto no tumbe la app, que un zip con menos filas se
-  descarte, y que sin red se use el bundle.
+**Probado de punta a punta el 2026-12-18**, sirviendo el zip real desde un
+servidor local: baja 4.337.948 bytes, pasa los seis controles, escribe los
+cuatro archivos y la app lee las 530.800 filas desde `data/remoto/`, todo en
+**0,38 s**. La suite completa: 247 tests en verde.
+
+### Falta, y es un deploy cuando llegue el link
+- Pegar el id en `DATOS_URL_POR_DEFECTO` (`src/config.py`). Una línea.
 - **Un deploy final**, el único que hace falta: el que lleva este código al
   servidor. De ahí en más el dato se actualiza sin deploys.
+- Rotar las claves de TMDB y Gemini, filtradas el 2026-12-17. Es requisito
+  previo y es de Alberto.
 
 ### La automatización completa, cuando quiera
 Hoy el martes son: correr `actualizar.ps1` y arrastrar el zip a Drive.

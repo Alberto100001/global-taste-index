@@ -402,6 +402,8 @@ TEXTOS: dict[str, dict[str, str]] = {
         "gr_con": "Lo tuvo en su Top 10",
         "mapa_sin_lugar": "⚠ {n} mercado(s) nuevo(s) sin lugar en el mapa "
                           "— falta su casillero en src/geo.py",
+        "origen_remoto": "Dato traído del paquete publicado, generado el {cuando}.",
+        "origen_bundle": "Se está mostrando el dato que viajó con la app:",
         "gr_sin": "No lo tuvo",
         "eje_veces_esperable": "Veces lo esperable (1× = lo esperable)",
         "lam_1_titular": "«{titulo}» fue el título más visto en {paises} de los {total} países.",
@@ -1009,6 +1011,8 @@ TEXTOS: dict[str, dict[str, str]] = {
         "gr_con": "Had it in their Top 10",
         "mapa_sin_lugar": "⚠ {n} new market(s) with no tile on the map "
                           "— missing from src/geo.py",
+        "origen_remoto": "Data pulled from the published package, generated {cuando}.",
+        "origen_bundle": "Showing the data that shipped with the app:",
         "gr_sin": "Did not",
         "eje_veces_esperable": "Times expected (1x = as expected)",
         "lam_1_titular": "\"{titulo}\" was the most-watched title in {paises} of the {total} countries.",

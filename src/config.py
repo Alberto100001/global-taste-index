@@ -77,6 +77,37 @@ def _flag(nombre: str, por_defecto: bool = False) -> bool:
 # explícitamente: el `.env` local lo enciende con GTI_ETL_EN_VIVO=1.
 ETL_EN_VIVO = _flag("GTI_ETL_EN_VIVO", por_defecto=False)
 
+# --- El dato publicado aparte ----------------------------------------------
+# Actualizar el dato ya no tiene que ser un deploy. El ETL corre en la PC (es
+# donde están la caché de TMDB y la clave), `actualizar.ps1` arma un zip con
+# cuatro archivos, y ese zip vive en un archivo público. La app lo baja al
+# arrancar y, si algo falla, sigue con el que viajó en el bundle.
+# Todo el detalle: docs/actualizacion-automatica.md
+#
+# **Tiene que ser un link de descarga directa de un ARCHIVO**, no de una
+# carpeta ni de un documento publicado de Google. La diferencia no es un
+# detalle: un documento publicado devuelve siempre un .xlsx —texto en celdas—,
+# y acá viajan tres parquet y un JSON. Para un archivo de Drive, la forma es:
+#
+#     https://drive.google.com/uc?export=download&id=<ID_DEL_ARCHIVO>
+#
+# Vacío = apagado. Se deja acá, en el código, y no en `.env`, porque es un
+# link público y porque el servidor publicado NO tiene `.env`: si viviera en
+# el `.env`, el único lugar donde esto hace falta sería el único donde no
+# estaría. Para trabajar en local contra el dato del bundle: GTI_DATOS_REMOTOS=0
+DATOS_URL_POR_DEFECTO = ""
+
+DATOS_URL = (os.getenv("GTI_DATOS_URL") or DATOS_URL_POR_DEFECTO).strip()
+# Segundos para bajar el paquete. Corto a propósito: esto pasa mientras la app
+# arranca, y una espera larga se ve igual que una app rota.
+DATOS_TIMEOUT = int(os.getenv("GTI_DATOS_TIMEOUT") or 15)
+REMOTO_DIR = DATA_DIR / "remoto"
+
+# Encendido cuando hay link, y no al revés. Un interruptor que se puede
+# olvidar prendido sin link no hace nada; uno que se puede olvidar apagado con
+# link publica un dato viejo sin que nadie se entere.
+DATOS_REMOTOS = _flag("GTI_DATOS_REMOTOS", por_defecto=bool(DATOS_URL))
+
 MARCA_AGUA = os.getenv("GTI_MARCA_AGUA") or "Alberto Franco Prusza"
 
 # --- Umbrales de las señales ------------------------------------------------

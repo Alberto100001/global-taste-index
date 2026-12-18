@@ -26,7 +26,7 @@ from shiny import App, reactive, render, ui
 from shiny.types import SilentException
 from shinywidgets import output_widget, render_plotly
 
-from src import charts, config, metrics, narrative
+from src import charts, config, datos_remotos, metrics, narrative
 from src.etl import pipeline
 from src.i18n import IDIOMAS, categoria_label, genero_label, pais_label, t
 from src.modules.data_quality import _fecha_http, calidad_server, calidad_ui
@@ -223,6 +223,8 @@ _REGLAS_CSS += """
                        background: rgba(250, 178, 25, 0.10);
                        font-size: .82rem; line-height: 1.45; }
 
+        /* El dato en pantalla no es el publicado: se dice, no se insinúa. */
+        .aviso-dato { color: var(--gti-malo, #B3261E); }
         .tabla-calidad { font-size: .8rem; margin-bottom: 0; }
         .tabla-calidad th { font-weight: 600; opacity: .7; }
 
@@ -1117,27 +1119,38 @@ def _aliviar(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _leer():
-    """Carga los parquets. Devuelve DataFrames vacíos si todavía no hay ETL."""
+    """Carga los parquets. Devuelve DataFrames vacíos si todavía no hay ETL.
+
+    Antes de leer nada intenta traer el dato publicado aparte (ver
+    `src/datos_remotos.py`). Si no hay link, si la red falla o si el paquete no
+    pasa los controles, lee el del bundle y lo dice: el tablero prefiere un
+    dato viejo y declarado antes que uno nuevo y sin verificar.
+    """
     vacio = pd.DataFrame()
+    rutas, origen = datos_remotos.preparar()
     try:
-        ranking = _aliviar(pd.read_parquet(config.RANKING_PARQUET))
-        glob = _aliviar(pd.read_parquet(config.GLOBAL_PARQUET))
-        titulos = _aliviar(pd.read_parquet(config.TITULOS_PARQUET))
+        ranking = _aliviar(pd.read_parquet(rutas["ranking_paises.parquet"]))
+        glob = _aliviar(pd.read_parquet(rutas["ranking_global.parquet"]))
+        titulos = _aliviar(pd.read_parquet(rutas["titulos.parquet"]))
     except (FileNotFoundError, OSError) as exc:
         log.warning("No hay datos procesados (%s). Corré: python -m src.etl.pipeline", exc)
-        return vacio, vacio, vacio, {}
+        return vacio, vacio, vacio, {}, origen
     man = {}
-    if config.MANIFEST_JSON.exists():
+    manifest = rutas["manifest.json"]
+    if manifest.exists():
         try:
-            man = json.loads(config.MANIFEST_JSON.read_text(encoding="utf-8"))
+            man = json.loads(manifest.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             # Un manifest corrupto no puede tumbar la app: los parquets están
             # bien y el tablero se puede dibujar sin la ficha de trazabilidad.
             log.warning("manifest.json ilegible; se sigue sin él")
-    return ranking, glob, titulos, man
+    return ranking, glob, titulos, man, origen
 
 
-RANKING, GLOBAL, TITULOS, MANIFEST = _leer()
+RANKING, GLOBAL, TITULOS, MANIFEST, ORIGEN_DATO = _leer()
+# Queda en el log del servidor: en producción es el único lugar donde se puede
+# ver por qué el tablero está mostrando el dato que muestra.
+log.info("Origen del dato: %s (%s)", ORIGEN_DATO.fuente, ORIGEN_DATO.motivo)
 SEMANAS = sorted(RANKING["semana"].unique()) if not RANKING.empty else []
 PAISES = sorted(RANKING["pais"].unique()) if not RANKING.empty else []
 
@@ -2408,6 +2421,7 @@ def server(input, output, session):
         lambda: datos()[3],
         lambda: metrics.cobertura_enriquecimiento(ranking_filtrado(), datos()[2]),
         lang,
+        origen_calc=lambda: datos()[4],
     )
 
     # ----------------------------------------------------------------- #
