@@ -795,7 +795,12 @@ _REGLAS_CSS += """
          * quedaba encima de la palabra y la lupa se le superponía. */
         .lam-barra .btn { border: 1px solid var(--bs-border-color);
                           background: transparent; color: var(--bs-body-color); }
-        .lam-anterior, .lam-siguiente, .lam-pantalla { width: 2.2rem; }
+        .lam-anterior, .lam-siguiente { width: 2.2rem; }
+        /* El boton de pantalla completa dejo de ser un icono mudo y ahora
+           lleva rotulo, asi que no puede seguir midiendo 2,2rem: partia
+           "Full screen" en dos lineas y se salia de su propia caja. */
+        .lam-pantalla { white-space: nowrap; display: inline-flex;
+                        align-items: center; gap: .4rem; }
         .lam-bajar { white-space: nowrap; display: inline-flex;
                      align-items: center; gap: .4rem; }
         .lam-barra .btn:hover { border-color: var(--gti-principal);

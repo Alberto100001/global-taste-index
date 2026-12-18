@@ -1143,9 +1143,11 @@ def enjambre_de_gusto(
     )
 
     fig.update_xaxes(title_text=t("eje_indice", lang), range=[0, 1])
-    # Hasta 1,35 para que el rótulo de la mediana y los nombres de los países
-    # entren arriba sin que el borde del gráfico los corte.
-    fig.update_yaxes(visible=False, range=[-1.1, 1.35])
+    # Ajustado al enjambre: la dispersión va de -0,5 a 0,5, así que con
+    # [-1,1 , 1,35] los puntos ocupaban menos de la mitad del alto y el
+    # gráfico era casi todo aire. Arriba queda sitio para el rótulo de la
+    # mediana y los nombres; abajo, apenas el que respira.
+    fig.update_yaxes(visible=False, range=[-0.72, 1.15])
     return fig
 
 
