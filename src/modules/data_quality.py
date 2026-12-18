@@ -30,6 +30,27 @@ def _fecha_iso(valor) -> str:
     return str(valor)[:10] if valor else "—"
 
 
+def fuentes_del_manifest(manifest: dict) -> list[tuple[str, dict]]:
+    """Los pasos del manifest que son una **fuente**, en orden.
+
+    El ETL anota en el manifest dos clases de paso: los que trajeron dato de
+    algún lado (Netflix, TMDB) y los derivados, que lo calculan a partir de lo
+    que ya hay. El reentrenamiento del modelo es de los segundos, y llegó al
+    manifest con la primera corrida del bot el 2026-12-18.
+
+    La tabla de trazabilidad tiene tres columnas —fuente, filas, obtenido— y
+    un paso derivado no tiene ninguna de las tres: salía en producción como
+    una fila de tres guiones, en un panel cuyo argumento entero es que cada
+    número es rastreable. El modelo tiene su propia vista, con AUC y accuracy.
+
+    El filtro es **por forma y no por nombre**: cualquier paso derivado que el
+    ETL agregue más adelante queda afuera sin tocar esto.
+    """
+    pasos = (manifest or {}).get("pasos") or {}
+    return [(clave, paso) for clave, paso in pasos.items()
+            if isinstance(paso, dict) and paso.get("fuente")]
+
+
 @module.ui
 def calidad_ui():
     return ui.div(
@@ -104,14 +125,12 @@ def calidad_server(input, output, session, manifest_calc, cobertura_calc, lang_c
     @render.ui
     def tabla_fuentes():
         lang = lang_calc()
-        pasos = (manifest_calc().get("pasos") or {})
-        if not pasos:
+        fuentes = fuentes_del_manifest(manifest_calc())
+        if not fuentes:
             return ui.p(t("sin_datos", lang), class_="text-muted")
 
         filas = []
-        for clave, paso in pasos.items():
-            if not isinstance(paso, dict):
-                continue
+        for clave, paso in fuentes:
             filas.append(
                 ui.tags.tr(
                     ui.tags.td(paso_label(clave, lang)),

@@ -280,3 +280,47 @@ def test_no_queda_nada_a_medias_si_falla_al_escribir(monkeypatch, tmp_path):
     assert origen.fuente == "bundle"
     # La carpeta anterior sigue como estaba: no se tocó antes de verificar.
     assert (destino / "ranking_paises.parquet").read_bytes() == b"dato viejo pero entero"
+
+
+# --------------------------------------------------------------------------- #
+# El panel de trazabilidad sólo lista fuentes
+# --------------------------------------------------------------------------- #
+def test_la_tabla_de_fuentes_ignora_los_pasos_derivados():
+    """Un paso sin fuente no es una fuente, y no va a la tabla.
+
+    El 2026-12-18, la primera corrida del bot reentreno el modelo y sumo
+    `pasos.modelo` al manifest. Ese paso no tiene fuente, ni filas, ni fecha
+    de obtencion: salia en produccion como una fila de tres guiones, en un
+    panel cuyo argumento entero es que cada numero es rastreable.
+    """
+    from src.modules.data_quality import fuentes_del_manifest
+
+    man = {"pasos": {
+        "ranking_paises": {"fuente": "Netflix Tudum", "filas": 530800},
+        "enriquecimiento": {"fuente": "TMDB", "cruzados": 11843},
+        # Tal cual lo deja el ETL: cuatro metricas y ninguna fuente.
+        "modelo": {"auc_prueba": 0.8138, "accuracy_prueba": 0.7386,
+                   "accuracy_tonta": 0.5992, "semanas_prueba": 52},
+    }}
+    assert [c for c, _ in fuentes_del_manifest(man)] == [
+        "ranking_paises", "enriquecimiento"]
+
+
+def test_un_paso_derivado_nuevo_queda_fuera_solo():
+    """El filtro es por forma, no por nombre.
+
+    Si manana el ETL anota `pasos.lo_que_sea` sin fuente, no hay que acordarse
+    de venir a agregarlo a una lista negra.
+    """
+    from src.modules.data_quality import fuentes_del_manifest
+
+    man = {"pasos": {"algo_que_no_existe_todavia": {"n": 3},
+                     "netflix": {"fuente": "Netflix Tudum"}}}
+    assert [c for c, _ in fuentes_del_manifest(man)] == ["netflix"]
+
+
+def test_un_manifest_vacio_no_rompe_la_tabla():
+    from src.modules.data_quality import fuentes_del_manifest
+
+    assert fuentes_del_manifest({}) == []
+    assert fuentes_del_manifest({"pasos": None}) == []
