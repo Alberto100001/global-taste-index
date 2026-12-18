@@ -306,9 +306,20 @@ cuatro archivos y la app lee las 530.800 filas desde `data/remoto/`, todo en
 Sin deploy, sin tocar código, sin esperar tres minutos. Si algo sale mal, el
 tablero sigue mostrando el dato anterior y lo dice en el panel de calidad.
 
-### Todavía pendiente
-- Rotar las claves de TMDB y Gemini, filtradas el 2026-12-17. Es de Alberto,
-  y es requisito antes de automatizar el paso 2.
+### La rotación de claves: decidido no rotar
+Las dos credenciales quedaron expuestas el 2026-12-17, cuando un barrido de
+carpeta subió el `.env` al servidor de shinyapps.io. Se planteó dos veces como
+requisito previo. **El 2026-12-18 Alberto decidió seguir con la clave actual.**
+Queda registrado acá para no volver a plantearlo.
+
+Lo que atenúa el riesgo, y es real: la de TMDB es un **token v4**, que viaja en
+la cabecera `Authorization: Bearer` y nunca en una URL, así que no puede caer
+en un log público del bot; y una clave de TMDB sólo sirve para leer un catálogo
+abierto — no hay nada que cobrar ni que borrar con ella. La de Gemini no entra
+al bot: es de runtime, y en shinyapps.io gratuito no hay dónde ponerla.
+
+Si algún día se decide rotar, son dos lugares: el `.env` local y el secret
+`TMDB_API_KEY` del repositorio.
 
 ### La automatización completa, cuando quiera
 Hoy el martes son: correr `actualizar.ps1` y arrastrar el zip a Drive.
