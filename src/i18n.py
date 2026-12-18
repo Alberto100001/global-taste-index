@@ -205,6 +205,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "triv_siguiente": "Siguiente",
         "triv_ver_resultado": "Ver el resultado",
         "triv_progreso": "{n} de {total}",
+        "triv_racha": "Racha ×{n}",
         "triv_bien": "Correcto",
         "triv_mal": "No",
         "triv_donde": "Dónde vive este dato",
@@ -399,12 +400,26 @@ TEXTOS: dict[str, dict[str, str]] = {
         "pantalla_completa": "Pantalla completa",
         "gr_mediana": "mediana {v}",
         "gr_con": "Lo tuvo en su Top 10",
+        "mapa_sin_lugar": "⚠ {n} mercado(s) nuevo(s) sin lugar en el mapa "
+                          "— falta su casillero en src/geo.py",
         "gr_sin": "No lo tuvo",
         "eje_veces_esperable": "Veces lo esperable (1× = lo esperable)",
         "lam_1_titular": "«{titulo}» fue el título más visto en {paises} de los {total} países.",
         "lam_1_pie": "Pero no todo viaja: esta semana, de {distintos} títulos que llegaron al #1 en alguna parte, {de_uno} lo hicieron en un solo país. El catálogo global domina la foto y tapa esa otra mitad. Esta lámina es la foto de la última semana publicada, así que estos dos números no cambian con el período.",
         "lam_2_rotulo": "Pero cada país mira lo suyo",
         "lam_2_titular": "{alto} {g_alto}: su índice es {i_alto} sobre 1. {bajo} {g_bajo}: {i_bajo}.",
+        "lam_2_titular_mi": "{mercado} está en {i_mio} sobre 1: el puesto "
+                           "{puesto} de {total} mercados. {de_donde}, {alto} "
+                           "es el que más mira lo suyo ({i_alto}) y {bajo} el "
+                           "que menos ({i_bajo}).",
+        "lam_2_entre_elegidos": "De los mercados que elegiste",
+        "lam_2_entre_todos": "En todo el mundo",
+        "lam_2_contra_quien": "Índice alto = ve cosas que casi nadie más ve. "
+                              "Bajo = ve casi lo mismo que el resto del mundo. "
+                              "Se calcula siempre contra los {total} mercados "
+                              "que publican datos: el filtro elige "
+                              "<strong>a quién se nombra</strong>, no contra "
+                              "quién se compara.",
         "lam_2_pie": "Un mercado con gusto propio alto no se programa con la lista global: necesita catálogo propio. Uno bajo es barato de programar y difícil de diferenciar.",
         "lam_3_rotulo": "Qué funciona en {pais} y no afuera",
         "lam_3_titular": "«{arriba}» rindió {x_arriba} lo esperable en {pais}. «{abajo}», {x_abajo}.",
@@ -797,6 +812,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "triv_siguiente": "Next",
         "triv_ver_resultado": "See the result",
         "triv_progreso": "{n} of {total}",
+        "triv_racha": "Streak ×{n}",
         "triv_bien": "Correct",
         "triv_mal": "Not quite",
         "triv_donde": "Where this figure lives",
@@ -991,12 +1007,26 @@ TEXTOS: dict[str, dict[str, str]] = {
         "pantalla_completa": "Full screen",
         "gr_mediana": "median {v}",
         "gr_con": "Had it in their Top 10",
+        "mapa_sin_lugar": "⚠ {n} new market(s) with no tile on the map "
+                          "— missing from src/geo.py",
         "gr_sin": "Did not",
         "eje_veces_esperable": "Times expected (1x = as expected)",
         "lam_1_titular": "\"{titulo}\" was the most-watched title in {paises} of the {total} countries.",
         "lam_1_pie": "But not everything travels: this week, of {distintos} titles that reached #1 somewhere, {de_uno} did so in a single country. The global catalogue dominates the snapshot and hides that other half. This slide is the snapshot of the latest published week, so these two numbers do not move with the period.",
         "lam_2_rotulo": "Yet each country watches its own",
         "lam_2_titular": "{alto} {g_alto}: its index is {i_alto} out of 1. {bajo} {g_bajo}: {i_bajo}.",
+        "lam_2_titular_mi": "{mercado} sits at {i_mio} out of 1: rank "
+                           "{puesto} of {total} markets. {de_donde}, {alto} "
+                           "watches the most of its own ({i_alto}) and {bajo} "
+                           "the least ({i_bajo}).",
+        "lam_2_entre_elegidos": "Of the markets you selected",
+        "lam_2_entre_todos": "Worldwide",
+        "lam_2_contra_quien": "A high index = watches things almost nobody "
+                              "else watches. Low = watches much the same as "
+                              "the rest of the world. It is always computed "
+                              "against the {total} markets that publish data: "
+                              "the filter picks <strong>who gets named</strong>, "
+                              "not who they are compared against.",
         "lam_2_pie": "A market with high own taste cannot be programmed off the global list: it needs its own catalogue. A low one is cheap to programme and hard to differentiate.",
         "lam_3_rotulo": "What works in {pais} and not elsewhere",
         "lam_3_titular": "\"{arriba}\" did {x_arriba} what was expected in {pais}. \"{abajo}\", {x_abajo}.",

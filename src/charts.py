@@ -1011,21 +1011,28 @@ def barridos(serie: pd.DataFrame, tk: dict, lang: str = "es"):
 # --------------------------------------------------------------------------- #
 def mapa_de_mosaicos(
     paises_con: list[str], paises_total: list[str], tk: dict,
-    lang: str = "es", alto: int = 360,
+    lang: str = "es", alto: int = 400,
 ) -> go.Figure:
-    """El planisferio, con un cuadrado igual por pais.
+    """El planisferio, con un cuadrado igual por país y su sigla adentro.
 
-    Reemplaza a la grilla ordenada. Alberto lo pidio el 2026-12-17: "creo
-    que era mejor un mapa". Tiene razon —son paises, y la geografia es la
-    primera pregunta que se hace cualquiera: *que region no lo vio*— pero
-    un coropletico de verdad no servia: Plotly no dibuja Hong Kong,
-    Martinica, Guadalupe, Reunion ni Nueva Caledonia, y deja a Maldivas,
-    Malta, Bahrein, Singapur y Mauricio en un pixel. Quince de noventa y
-    tres invisibles, en la lamina cuyo titular es justamente "64 de 93".
-    Y encima Rusia ocuparia cien veces lo que Uruguay, cuando valen igual.
+    Un coroplético de verdad no servía: Plotly no dibuja Hong Kong,
+    Martinica, Guadalupe, Reunión ni Nueva Caledonia, y deja a Maldivas,
+    Malta, Bahréin, Singapur y Mauricio en un píxel. Quince de noventa y
+    tres invisibles, en la lámina cuyo titular es justamente "64 de 93". Y
+    encima Rusia ocuparía cien veces lo que Uruguay, cuando valen igual.
 
-    Un cuadrado por pais, puesto donde queda: se ve el mapa y se cuentan
-    los paises. Las dos cosas que la lamina necesita.
+    La primera versión de esto repartía los cuadrados calculando la celda
+    desde la latitud y la longitud. Se veía como una mancha —Europa no
+    entra en su tamaño real y la mitad terminaba empujada sobre el
+    Atlántico— y los cuadrados no decían qué país eran. Ahora las
+    posiciones están dibujadas a mano en `src/geo.py` y cada cuadrado lleva
+    su sigla ISO.
+
+    **Los cuadrados se dibujan como formas, no como marcadores.** Un
+    marcador de Plotly mide un tamaño fijo en píxeles: en una lámina ancha
+    quedaban noventa y tres puntitos perdidos en el medio, que es lo que se
+    veía en producción. Una forma vive en coordenadas de datos y crece con
+    el gráfico, así que el mapa llena la lámina a cualquier tamaño.
     """
     total = [str(p) for p in paises_total]
     if not total:
@@ -1036,43 +1043,81 @@ def mapa_de_mosaicos(
         return vacio(tk, lang, alto)
 
     fig = _base(tk, alto, mostrar_leyenda=True)
-    for tuvo, color, clave in (
-        (True, tk["acento"], "gr_con"),
-        (False, tk["ausencia"], "gr_sin"),
-    ):
-        xs, ys, nombres = [], [], []
+    claro = tk.get("modo") == "claro"
+    grupos = (
+        (True, tk["acento"], "#2B1B06" if claro else "#FFFFFF", "gr_con"),
+        (False, tk["ausencia"], tk["ink2"] if claro else tk["ink"], "gr_sin"),
+    )
+
+    for tuvo, relleno, tinta, clave in grupos:
+        xs, ys, siglas, nombres = [], [], [], []
         for pais, (col, fil) in casillas.items():
             if (pais in con) != tuvo:
                 continue
-            xs.append(col)
             # Negativo: la fila 0 es el norte, y en Plotly el eje y crece
             # hacia arriba. Sin esto el mapa sale dado vuelta.
-            ys.append(-fil)
+            x, y = float(col), float(-fil)
+            xs.append(x)
+            ys.append(y)
+            siglas.append(geo.sigla(pais))
             nombres.append(pais_label(pais, lang))
+            fig.add_shape(
+                type="rect", layer="below",
+                x0=x - 0.46, x1=x + 0.46, y0=y - 0.46, y1=y + 0.46,
+                fillcolor=relleno, line=dict(width=0),
+            )
+        # La entrada de leyenda necesita una traza aunque los cuadrados sean
+        # formas: va vacía, sólo con el cuadradito del color.
+        fig.add_trace(go.Scatter(
+            x=[None], y=[None], mode="markers", name=t(clave, lang),
+            marker=dict(symbol="square", size=13, color=relleno),
+            hoverinfo="skip", showlegend=True,
+        ))
         if not xs:
             continue
+        # La sigla, y con ella el hover: el nombre completo aparece al pasar
+        # por encima, que es donde se contesta "¿y este cuál es?".
         fig.add_trace(go.Scatter(
-            x=xs, y=ys, mode="markers", name=t(clave, lang),
-            text=nombres, customdata=nombres,
-            marker=dict(symbol="square", size=19, color=color,
-                        line=dict(width=1.6, color=tk["surface"])),
+            x=xs, y=ys, mode="text", text=siglas, customdata=nombres,
+            textfont=dict(family=FUENTE, size=11, color=tinta),
+            textposition="middle center",
             hovertemplate="%{customdata}<extra></extra>",
+            showlegend=False, name="",
         ))
 
-    # Acá el cuadrado SÍ tiene que ser cuadrado: es un mapa, y si se estira
-    # deja de parecerse al mundo. (En la grilla ordenada que había antes no
-    # tenía sentido y por eso se había sacado.)
-    #
-    # Pero con la grilla entera —46 por 24— el mapa salía diminuto en medio
-    # de dos márgenes enormes: no hay países en la Antártida, ni en el
-    # Pacífico medio, ni arriba del círculo polar, y esas filas y columnas
-    # vacías se llevaban más de la mitad del ancho. Se recorta a lo que de
-    # verdad se usa, con un casillero de aire alrededor.
+    # Acá el cuadrado tiene que ser casi cuadrado: es un mapa, y si se
+    # estira deja de parecerse al mundo. Apenas más ancho que alto
+    # (`scaleratio` 0,8) para que el mapa llene la lámina en vez de quedar
+    # chico en el medio con dos márgenes enormes a los costados.
     cols = [c for c, _ in casillas.values()]
     fils = [f for _, f in casillas.values()]
-    fig.update_xaxes(visible=False, range=[min(cols) - 1, max(cols) + 1])
-    fig.update_yaxes(visible=False, range=[-max(fils) - 1, -min(fils) + 1],
-                     scaleanchor="x", scaleratio=1)
+    x0, x1 = min(cols) - 0.8, max(cols) + 0.8
+    y0, y1 = -max(fils) - 0.8, -min(fils) + 0.8
+    # Con un filtro chico —LATAM son siete países en cinco columnas por nueve
+    # filas— el recorte dejaba un mapa alto y flaco, una columna de cuadrados
+    # en el medio de una lámina ancha. Se ensancha el encuadre, centrado,
+    # hasta que la proporción vuelva a ser de paisaje: el mapa sigue
+    # ocupando lo mismo, pero deja de parecer un error de maquetado.
+    minimo = (y1 - y0) * 0.8 * 1.7
+    if (x1 - x0) < minimo:
+        medio = (x0 + x1) / 2
+        x0, x1 = medio - minimo / 2, medio + minimo / 2
+    fig.update_xaxes(visible=False, range=[x0, x1])
+    fig.update_yaxes(visible=False, range=[y0, y1],
+                     scaleanchor="x", scaleratio=0.8)
+
+    # Si el ETL sumara un mercado nuevo, el mapa lo descartaría en silencio:
+    # el titular diría "64 de 94" y el dibujo tendría 93 cuadrados, sin un
+    # solo error en el camino. Hay un test que lo caza, pero el test corre
+    # acá y el dato se actualiza allá. Esto lo dice en pantalla.
+    faltan = len(set(total)) - len(casillas)
+    if faltan > 0:
+        fig.add_annotation(
+            x=1, y=0, xref="paper", yref="paper", xanchor="right",
+            yanchor="top", showarrow=False,
+            text=t("mapa_sin_lugar", lang, n=faltan),
+            font=dict(family=FUENTE, size=11, color=tk["malo"]),
+        )
     return fig
 
 

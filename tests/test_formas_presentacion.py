@@ -29,13 +29,50 @@ def ranking():
 @pytest.mark.parametrize("tk", PALETAS)
 def test_el_mapa_dibuja_un_cuadrado_por_pais(tk):
     """93 países son 93 cuadrados: ni uno más, ni uno menos."""
-    total = list(geo.CENTROS)[:93]
+    total = list(geo.CASILLEROS)[:93]
     con = total[:64]
     fig = charts.mapa_de_mosaicos(con, total, tk, "es")
-    puntos = sum(len(tr.x) for tr in fig.data)
-    assert puntos == 93, f"dibujó {puntos} cuadrados de 93"
-    llenos = [tr for tr in fig.data if tr.marker.color == tk["acento"]]
-    assert len(llenos) == 1 and len(llenos[0].x) == 64
+    cuadrados = [s for s in fig.layout.shapes if s.type == "rect"]
+    assert len(cuadrados) == 93, f"dibujó {len(cuadrados)} cuadrados de 93"
+    llenos = [s for s in cuadrados if s.fillcolor == tk["acento"]]
+    assert len(llenos) == 64
+
+
+@pytest.mark.parametrize("tk", PALETAS)
+def test_el_mapa_dibuja_cuadrados_y_no_puntitos(tk):
+    """Un marcador de Plotly mide píxeles fijos y no crece con la lámina.
+
+    Era exactamente lo que se veía en producción: noventa y tres puntitos
+    perdidos en el medio de una lámina ancha. Una forma vive en
+    coordenadas de datos, así que el mapa llena el espacio que tenga.
+    """
+    total = list(geo.CASILLEROS)[:40]
+    fig = charts.mapa_de_mosaicos(total[:10], total, tk, "es")
+    assert len(fig.layout.shapes) == 40, (
+        "los cuadrados volvieron a ser marcadores de tamaño fijo"
+    )
+
+
+@pytest.mark.parametrize("tk", PALETAS)
+def test_cada_cuadrado_dice_que_pais_es(tk):
+    """Sin la sigla el mapa es decorativo: noventa y tres anónimos."""
+    total = ["Japan", "Brazil", "Chile", "France"]
+    fig = charts.mapa_de_mosaicos(["Japan"], total, tk, "es")
+    escritas = set()
+    for tr in fig.data:
+        if tr.mode == "text" and tr.text:
+            escritas.update(tr.text)
+    assert escritas == {"JP", "BR", "CL", "FR"}, escritas
+
+
+def test_toda_sigla_del_mapa_es_distinta():
+    """Dos países con la misma sigla son dos cuadrados indistinguibles."""
+    import collections
+    repetidas = [s for s, n in
+                 collections.Counter(geo.SIGLAS.values()).items() if n > 1]
+    assert not repetidas, f"siglas repetidas: {repetidas}"
+    sin_sigla = sorted(set(geo.CASILLEROS) - set(geo.SIGLAS))
+    assert not sin_sigla, f"sin sigla en src/geo.py: {sin_sigla}"
 
 
 @pytest.mark.parametrize("tk", PALETAS)
@@ -43,24 +80,26 @@ def test_el_mapa_distingue_los_dos_grupos_sin_el_color(tk):
     """Dos grupos y una leyenda: identificarlos sólo por color no alcanza."""
     fig = charts.mapa_de_mosaicos(["Japan"], ["Japan", "Brazil"], tk, "es")
     assert fig.layout.showlegend, "el mapa tiene dos grupos y ninguna leyenda"
-    assert all(tr.name for tr in fig.data), "hay una traza sin nombre"
+    en_leyenda = [tr for tr in fig.data if tr.showlegend]
+    assert len(en_leyenda) == 2
+    assert all(tr.name for tr in en_leyenda), "hay una entrada sin nombre"
 
 
 def test_el_mapa_aguanta_que_no_haya_ninguno_marcado():
     fig = charts.mapa_de_mosaicos([], ["Japan", "Brazil", "Chile"],
                                   theme.OSCURO, "es")
-    assert sum(len(tr.x) for tr in fig.data) == 3
+    assert len(fig.layout.shapes) == 3
 
 
 def test_todo_pais_de_los_datos_tiene_lugar_en_el_mapa(ranking):
     """El que importa.
 
-    El mapa descarta en silencio al país que no esté en `geo.CENTROS`. Si
+    El mapa descarta en silencio al país que no esté en `geo.CASILLEROS`. Si
     el ETL suma un mercado y nadie le pone coordenadas, la lámina dice "64
     de 93" y dibuja 92 cuadrados, sin un solo error en el camino.
     """
     de_los_datos = {str(p) for p in ranking["pais"].unique()}
-    sin_lugar = sorted(de_los_datos - set(geo.CENTROS))
+    sin_lugar = sorted(de_los_datos - set(geo.CASILLEROS))
     assert not sin_lugar, (
         f"sin coordenadas en src/geo.py: {sin_lugar}. El mapa los va a "
         f"dibujar de menos."
@@ -69,14 +108,14 @@ def test_todo_pais_de_los_datos_tiene_lugar_en_el_mapa(ranking):
 
 def test_dos_paises_nunca_comparten_casillero():
     """Si se pisan, el mapa muestra menos cuadrados que países."""
-    casillas = geo.mosaicos(list(geo.CENTROS))
-    assert len(set(casillas.values())) == len(geo.CENTROS)
+    casillas = geo.mosaicos(list(geo.CASILLEROS))
+    assert len(set(casillas.values())) == len(geo.CASILLEROS)
 
 
 def test_el_mapa_no_se_reacomoda_segun_el_orden_de_llegada():
     """El desempate tiene que ser estable: si dependiera del orden, el mapa
     se redibujaría distinto cada vez que cambia un filtro."""
-    unos = list(geo.CENTROS)
+    unos = list(geo.CASILLEROS)
     otros = list(reversed(unos))
     assert geo.mosaicos(unos) == geo.mosaicos(otros)
 
@@ -265,7 +304,7 @@ def test_los_extremos_salen_del_mismo_ranking_que_dibuja_el_enjambre(ranking):
     latam = ["Argentina", "Brazil", "Mexico", "Chile", "Colombia", "Peru",
              "Uruguay"]
     for seleccion in ([], latam):
-        alto, bajo = _extremos_nombrables(gusto, seleccion, "es")
+        alto, bajo, _ = _extremos_nombrables(gusto, seleccion, "es")
         for ficha in (alto, bajo):
             fila = gusto[gusto["pais"] == ficha["crudo"]]
             assert len(fila), f"{ficha['crudo']} no está en el enjambre"
@@ -283,8 +322,39 @@ def test_con_un_filtro_se_nombran_paises_del_filtro(ranking):
     gusto = metrics.ranking_paises_por_gusto(ranking)
     latam = ["Argentina", "Brazil", "Mexico", "Chile", "Colombia", "Peru",
              "Uruguay"]
-    alto, bajo = _extremos_nombrables(gusto, latam, "es")
+    alto, bajo, del_filtro = _extremos_nombrables(gusto, latam, "es")
+    assert del_filtro
     assert alto["crudo"] in latam and bajo["crudo"] in latam
+
+
+def test_el_mercado_propio_no_se_nombra_dos_veces(ranking):
+    """Si Argentina fuera además el extremo, la frase la diría dos veces:
+    una como "tu mercado" y otra como "el que más mira lo suyo"."""
+    from src.modules.presentacion import _extremos_nombrables
+
+    gusto = metrics.ranking_paises_por_gusto(ranking)
+    latam = ["Argentina", "Brazil", "Mexico", "Chile", "Colombia", "Peru",
+             "Uruguay"]
+    alto, bajo, _ = _extremos_nombrables(gusto, latam, "es",
+                                         excluir="Argentina")
+    assert "Argentina" not in (alto["crudo"], bajo["crudo"])
+
+
+def test_la_lamina_del_indice_abre_con_el_mercado_elegido():
+    """Con "Mi mercado: Argentina" en pantalla, el titular hablaba de
+    Uruguay. Alberto: "me parece incoherente". Lo era."""
+    for lg in ("es", "en"):
+        titular = TEXTOS[lg]["lam_2_titular_mi"]
+        assert titular.index("{mercado}") < titular.index("{alto}"), (
+            "el extremo sigue apareciendo antes que el mercado propio"
+        )
+        assert "{puesto}" in titular and "{total}" in titular, (
+            "el índice sin su puesto no se puede leer"
+        )
+        nota = TEXTOS[lg]["lam_2_contra_quien"]
+        assert "{total}" in nota, (
+            "la nota no dice contra cuántos mercados se compara"
+        )
 
 
 def test_la_lamina_del_indice_explica_arriba_por_que_ese_pais():

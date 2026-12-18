@@ -420,6 +420,33 @@ def _genero_mas_visto(ctx, lang, rnd):
     }
 
 
+# Qué dibujo le toca a cada pregunta.
+#
+# Alberto, el 2026-12-18: "a la trivia puedes ponerle dibujos, cosas que sean
+# más para gaming". El riesgo que este archivo ya tenía anotado sigue en pie
+# —la audiencia son directores y headhunters, y un juego de celular juega en
+# contra— así que los dibujos son los del mismo sistema visual que el resto:
+# trazo fino, un solo color, nada de relleno. Lo que aportan es que cada
+# pregunta se reconozca de un vistazo por su tema, que es lo que hace que una
+# tanda de doce no se sienta un formulario.
+ICONOS = {
+    "_pelicula_o_serie": "claqueta",
+    "_pais_mas_propio": "mundo",
+    "_pais_mas_global": "mundo",
+    "_donde_cae_el_mercado": "podio",
+    "_cuantos_latam_sobre_el_promedio": "barras",
+    "_titulo_de_la_semana": "corona",
+    "_momento_mas_global": "reloj",
+    "_aguante_del_veterano": "reloj",
+    "_mercado_gemelo": "gemelos",
+    "_cuota_local": "porcion",
+    "_cuantos_paises": "mundo",
+    "_efimeros": "chispa",
+    "_titulo_mas_semanas": "corona",
+    "_genero_mas_visto": "claqueta",
+}
+
+
 GENERADORES = [
     _pelicula_o_serie,
     _pais_mas_propio,
@@ -595,5 +622,6 @@ def generar(ctx: dict, lang: str = "es", semilla: int = 0) -> list[dict]:
             # entera porque un generador falló sería peor.
             continue
         if q:
+            q.setdefault("icono", ICONOS.get(gen.__name__, "mundo"))
             preguntas.append(q)
     return preguntas

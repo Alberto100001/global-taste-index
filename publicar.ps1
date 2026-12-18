@@ -38,6 +38,7 @@ if (-not (Test-Path $exe)) {
 $fuera = @(
     ".env", ".env.example",      # LAS CLAVES
     "data/raw", "data/snapshots", # 24.324 archivos de cache del ETL
+    "data/publicar",              # el zip para Drive: ya esta en el bundle suelto
     "tests", "docs",              # no corren en el servidor
     "*.ps1", "*.pyc", "__pycache__", ".pytest_cache", "*.log",
     ".venv", ".venv-deploy",      # 480 MB y 52 MB de entornos locales

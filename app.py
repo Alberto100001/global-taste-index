@@ -66,6 +66,9 @@ _REGLAS_CSS = f"""
         /* Los tokens del tema, disponibles para el CSS de la página. Es la
            misma fuente que usan los gráficos: un color se escribe una vez. */
         :root {{ --gti-muted: {CLARO["muted"]};
+                 --gti-ink: {CLARO["ink"]};
+                 --gti-bueno: {CLARO["bueno"]};
+                 --gti-malo: {CLARO["malo"]};
                  --gti-principal: {CLARO["principal"]};
                  --gti-acento: {CLARO["acento"]};
                  --gti-navy: {MARCA_NAVY};
@@ -86,6 +89,9 @@ _REGLAS_CSS = f"""
                  --lam-tapa-h: {LAMINA["tapa_alto"]};
                  --lam-ficha-dato: {LAMINA["ficha_dato_size"]}; }}
         :root[data-bs-theme="dark"] {{ --gti-muted: {OSCURO["muted"]};
+                 --gti-ink: {OSCURO["ink"]};
+                 --gti-bueno: {OSCURO["bueno"]};
+                 --gti-malo: {OSCURO["malo"]};
                  --gti-principal: {OSCURO["principal"]};
                  --gti-acento: {OSCURO["acento"]};
                                      --gti-rojo: {OSCURO["rojo"]}; }}
@@ -595,6 +601,67 @@ _REGLAS_CSS += """
         .triv-barra { height: 2px; background: var(--bs-border-color); }
         .triv-barra-relleno { height: 100%; background: var(--gti-rojo);
                               transition: width .25s ease; }
+        /* --- lo que le da aire de juego ---------------------------- */
+        .triv-cabecera-linea { display: flex; align-items: baseline;
+                               justify-content: space-between; gap: 1rem; }
+        .triv-icono { width: 24px; height: 24px; }
+        .triv-emblema { color: var(--gti-rojo); margin-bottom: 1rem; }
+        .triv-icono-portada { width: 40px; height: 40px; }
+        .triv-icono-medalla { width: 34px; height: 34px; }
+        .triv-chapa { flex: 0 0 auto; width: 42px; height: 42px;
+                      border-radius: 10px; display: grid; place-items: center;
+                      color: var(--gti-rojo);
+                      background: color-mix(in srgb, var(--gti-rojo) 14%,
+                                            transparent);
+                      border: 1px solid color-mix(in srgb, var(--gti-rojo) 30%,
+                                                  transparent); }
+        .triv-enunciado { display: flex; gap: .9rem; align-items: flex-start;
+                          margin-bottom: 1.6rem; }
+        .triv-enunciado .triv-pregunta { margin: 0; padding-top: .15rem; }
+        .triv-racha { display: inline-flex; align-items: center; gap: .3rem;
+                      font-size: .7rem; font-weight: 700; letter-spacing: .08em;
+                      text-transform: uppercase; color: var(--gti-acento);
+                      margin-bottom: .5rem; }
+        .triv-racha svg { width: 14px; height: 14px; }
+        .triv-casilleros { display: flex; gap: 4px; }
+        .triv-casilleros-portada { margin: 1.6rem 0 2rem; }
+        .triv-casilla { flex: 1 1 0; height: 6px; border-radius: 2px;
+                        background: var(--bs-border-color);
+                        transition: background .2s ease, box-shadow .2s ease; }
+        .triv-casilla-bien { background: var(--gti-bueno, #1F6B3A); }
+        .triv-casilla-mal { background: var(--gti-malo, #B4352F); }
+        .triv-casilla-aca { background: var(--gti-rojo);
+                            box-shadow: 0 0 0 2px color-mix(in srgb,
+                                        var(--gti-rojo) 28%, transparent); }
+        .triv-letra { flex: 0 0 auto; width: 1.55rem; height: 1.55rem;
+                      border-radius: 50%; display: inline-grid;
+                      place-items: center; font-size: .72rem; font-weight: 700;
+                      border: 1px solid var(--bs-border-color);
+                      color: var(--gti-muted); }
+        .triv-op:hover .triv-letra { border-color: var(--gti-principal);
+                                     color: var(--gti-principal); }
+        .triv-op-buena .triv-letra { border-color: var(--gti-bueno, #1F6B3A);
+                                     background: var(--gti-bueno, #1F6B3A);
+                                     color: #fff; }
+        .triv-op-mala .triv-letra { border-color: var(--gti-malo, #B4352F);
+                                    background: var(--gti-malo, #B4352F);
+                                    color: #fff; }
+        .triv-op-texto { flex: 1 1 auto; }
+        .triv-anillo-caja { position: relative; width: 130px; height: 130px;
+                            flex: 0 0 auto; color: var(--gti-rojo); }
+        .triv-anillo { width: 130px; height: 130px; }
+        .triv-anillo-centro { position: absolute; inset: 0; display: grid;
+                              place-content: center; text-align: center;
+                              line-height: 1; }
+        .triv-anillo-n { font-size: 2.3rem; font-weight: 250;
+                         color: var(--gti-ink); }
+        .triv-anillo-de { font-size: .8rem; color: var(--gti-muted);
+                          margin-top: .25rem; }
+        .triv-final-fila { display: flex; gap: 2rem; align-items: center;
+                           flex-wrap: wrap; }
+        .triv-final-texto { flex: 1 1 260px; }
+        .triv-veredicto { display: flex; align-items: center; gap: .4rem; }
+        .triv-icono-veredicto { width: 16px; height: 16px; }
         .triv-pregunta { font-size: clamp(1.25rem, 2.4vw, 1.7rem); font-weight: 350;
                          line-height: 1.3; letter-spacing: -.015em;
                          margin: 0 0 1.8rem; }
@@ -605,6 +672,15 @@ _REGLAS_CSS += """
             border: 1px solid var(--bs-border-color); border-radius: 7px;
             background: transparent; color: inherit;
             transition: border-color .15s, background .15s; }
+        /* Más específico que `.btn` a propósito: Bootstrap deja los
+           botones en inline-block y la letra se pegaba al texto. */
+        .triv-opciones .btn.triv-op { display: flex; align-items: center;
+                                      gap: .7rem; justify-content: flex-start;
+                                      text-align: left; }
+        /* El halo de foco de Bootstrap tapaba el borde verde o rojo: la
+           opción contestada se veía igual que una opción cualquiera. */
+        .triv-opciones .btn.triv-op-buena,
+        .triv-opciones .btn.triv-op-mala { box-shadow: none; }
         .triv-op:hover { border-color: var(--gti-principal);
                          background: var(--bs-secondary-bg); }
         .triv-op-oculta { display: none; }

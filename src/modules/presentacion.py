@@ -619,9 +619,26 @@ def _ficha_ui(f: Ficha):
 # Función libre y no un método del servidor: la usan el render reactivo y la
 # exportación. Un solo lugar donde se decide qué dice cada lámina.
 # ---------------------------------------------------------------------- #
+def _puesto_en_el_ranking(gusto: pd.DataFrame, pais: str):
+    """(puesto, total) del mercado dentro del ranking global del índice.
+
+    El puesto es lo que contesta la pregunta que el número solo no
+    contesta: 0,45 no significa nada hasta saber que es el 58 de 93.
+    """
+    if gusto.empty or "indice_local" not in gusto.columns:
+        return None, 0
+    orden = gusto.dropna(subset=["indice_local"]).sort_values(
+        "indice_local", ascending=False
+    )
+    nombres = [str(p) for p in orden["pais"]]
+    if pais not in nombres:
+        return None, len(nombres)
+    return nombres.index(pais) + 1, len(nombres)
+
+
 def _extremos_nombrables(
-    gusto: pd.DataFrame, seleccion, lang: str
-) -> tuple[dict, dict]:
+    gusto: pd.DataFrame, seleccion, lang: str, excluir: str = ""
+) -> tuple[dict, dict, bool]:
     """Los dos países que la lámina del índice va a nombrar.
 
     Siempre con el índice global —el único que el enjambre dibuja— pero
@@ -630,19 +647,29 @@ def _extremos_nombrables(
     que Brasil está en 0,234 cuando su punto está en 0,473, menos.
     """
     if gusto.empty or "indice_local" not in gusto.columns:
-        return {}, {}
+        return {}, {}, False
     elegidos = [str(p) for p in (seleccion or [])]
     recorte = gusto[gusto["pais"].astype(str).isin(elegidos)] if elegidos else gusto
-    # Si lo filtrado no deja a nadie con datos suficientes, se nombran los
-    # extremos del mundo antes que no decir nada.
-    if recorte.empty:
+    # El mercado de la persona se nombra aparte, primero y con su puesto.
+    # Si además saliera como extremo, la frase lo diría dos veces.
+    if excluir:
+        recorte = recorte[recorte["pais"].astype(str) != str(excluir)]
+    # Si lo filtrado no deja a nadie con datos suficientes —o deja uno
+    # solo—, se nombran los extremos del mundo antes que no decir nada,
+    # pero la frase tiene que avisar que ya no está hablando del filtro.
+    del_filtro = len(recorte) >= 2
+    if not del_filtro:
         recorte = gusto
+        if excluir:
+            recorte = recorte[recorte["pais"].astype(str) != str(excluir)]
+    if len(recorte) < 2:
+        return {}, {}, False
     recorte = recorte.sort_values("indice_local", ascending=False)
     def ficha(fila):
         return {"pais": pais_label(str(fila["pais"]), lang),
                 "crudo": str(fila["pais"]),
                 "indice": round(float(fila["indice_local"]), 4)}
-    return ficha(recorte.iloc[0]), ficha(recorte.iloc[-1])
+    return ficha(recorte.iloc[0]), ficha(recorte.iloc[-1]), del_filtro
 
 
 def _indice_panel(gusto: pd.DataFrame, pais: str) -> float | None:
@@ -783,7 +810,7 @@ def _construir(
                 sorted(primeros[primeros["titulo"] == lider_tt]["pais"]
                        .astype(str).unique()),
                 sorted(primeros["pais"].astype(str).unique()),
-                paleta, lg, alto=330,
+                paleta, lg, alto=400,
             ),
             fichas=[Ficha(tapas.get(lider_tt), lider_tt,
                           f"#1 × {int(conteo.iloc[0])}", t("eje_paises", lg))],
@@ -850,7 +877,21 @@ def _construir(
         #
         # El índice es global por definición. El filtro de países elige a
         # quién se nombra, no contra quién se compara.
-        alto, bajo = _extremos_nombrables(gusto, seleccion, lg)
+        #
+        # **Y el protagonista es el mercado de quien mira, no el extremo.**
+        # Con "Mi mercado: Argentina" y "Mercados: LATAM" en pantalla, el
+        # titular hablaba de Uruguay y de Chile. Alberto, el 2026-12-18:
+        # "sigo sin entender cómo es que estoy seleccionando Argentina,
+        # Latinoamérica, y me está hablando de Uruguay. Me parece
+        # incoherente". Lo es: la lámina contestaba una pregunta que nadie
+        # había hecho. Ahora abre con Argentina y su puesto —que es lo que
+        # vuelve legible al 0,45— y recién después nombra los extremos de
+        # lo que eligió, para dar la escala.
+        alto, bajo, del_filtro = _extremos_nombrables(
+            gusto, seleccion, lg, excluir=foco
+        )
+        mio = _indice_panel(gusto, foco)
+        puesto, total_mercados = _puesto_en_el_ranking(gusto, foco)
         # Sin esto la lámina imprime "— ve cosas que casi nadie ve: su índice
         # es — sobre 1" en cuerpo 30, proyectado. Pasa de verdad: con el
         # período en "Último mes" son 4 semanas, y ningún país llega al
@@ -862,6 +903,33 @@ def _construir(
                 rotulo=_numerar(i, t("lam_2_rotulo", lg)),
                 titular=t("lam_2_corto", lg, minimo=config.SENAL_MIN_SEMANAS_PAIS),
                 pie=t("lam_2_corto_pie", lg, minimo=config.SENAL_MIN_SEMANAS_PAIS),
+            )
+        if mio is not None and puesto:
+            return Lamina(
+                rotulo=_numerar(i, t("lam_2_rotulo", lg)),
+                titular=t(
+                    "lam_2_titular_mi", lg,
+                    mercado=pais,
+                    i_mio=metrics._miles(mio, 2, lg),
+                    puesto=metrics.fmt_entero(puesto, lg),
+                    total=metrics.fmt_entero(total_mercados, lg),
+                    de_donde=t("lam_2_entre_elegidos" if del_filtro
+                               else "lam_2_entre_todos", lg),
+                    alto=alto["pais"],
+                    i_alto=metrics._miles(alto.get("indice"), 2, lg),
+                    bajo=bajo["pais"],
+                    i_bajo=metrics._miles(bajo.get("indice"), 2, lg),
+                ),
+                # Qué quiere decir alto y bajo, y —la pregunta de Alberto—
+                # contra quién se compara, pegado al titular y no enterrado
+                # cuatro oraciones abajo.
+                nota=t("lam_2_contra_quien", lg,
+                       total=metrics.fmt_entero(total_mercados, lg)),
+                pie=t("lam_2_pie", lg),
+                figura=charts.enjambre_de_gusto(
+                    gusto, paleta, lg,
+                    nombrados=[foco, alto["crudo"], bajo["crudo"]],
+                ),
             )
         return Lamina(
             rotulo=_numerar(i, t("lam_2_rotulo", lg)),
