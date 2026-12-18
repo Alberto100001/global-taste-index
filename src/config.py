@@ -78,32 +78,37 @@ def _flag(nombre: str, por_defecto: bool = False) -> bool:
 ETL_EN_VIVO = _flag("GTI_ETL_EN_VIVO", por_defecto=False)
 
 # --- El dato publicado aparte ----------------------------------------------
-# Actualizar el dato ya no tiene que ser un deploy. El ETL corre en la PC (es
-# donde están la caché de TMDB y la clave), `actualizar.ps1` arma un zip con
-# cuatro archivos, y ese zip vive en un archivo público. La app lo baja al
-# arrancar y, si algo falla, sigue con el que viajó en el bundle.
+# Actualizar el dato no es un deploy. Un bot corre el ETL los miércoles,
+# empaqueta cuatro archivos en un zip y lo publica; la app lo baja al arrancar,
+# le pasa seis controles y, si algo falla, sigue con el que viajó en el bundle.
 # Todo el detalle: docs/actualizacion-automatica.md
 #
-# **Tiene que ser un link de descarga directa de un ARCHIVO**, no de una
-# carpeta ni de un documento publicado de Google. La diferencia no es un
-# detalle: un documento publicado devuelve siempre un .xlsx —texto en celdas—,
-# y acá viajan tres parquet y un JSON. Para un archivo de Drive, la forma es:
+# **Tiene que ser un link de descarga directa de un ARCHIVO.** No de una
+# carpeta ni de un documento publicado de Google: un documento publicado
+# devuelve siempre un .xlsx —texto en celdas— y acá viajan tres parquet y un
+# JSON, que en una planilla no entran (la sección 3.1 de esa doc lo mide).
 #
-#     https://drive.google.com/uc?export=download&id=<ID_DEL_ARCHIVO>
-#
-# Vacío = apagado. Se deja acá, en el código, y no en `.env`, porque es un
-# link público y porque el servidor publicado NO tiene `.env`: si viviera en
-# el `.env`, el único lugar donde esto hace falta sería el único donde no
-# estaría. Para trabajar en local contra el dato del bundle: GTI_DATOS_REMOTOS=0
-# El id es el pedazo del medio del link que Drive da al compartir:
-# https://drive.google.com/file/d/1EC7UVAGxyFMLAALCQplfqr2fzwBaJdLr/view
-# Para publicar una semana nueva NO se sube un archivo nuevo: botón derecho
-# sobre éste → Gestionar versiones → Subir nueva versión. Así el id no cambia
-# y esta línea sirve dentro de un año. Si alguna vez se sube como archivo
-# nuevo, hay que cambiarla acá y volver a publicar.
-DATOS_ARCHIVO_ID = "1EC7UVAGxyFMLAALCQplfqr2fzwBaJdLr"
+# Se deja acá, en el código, y no en `.env`, porque es un link público y
+# porque el servidor publicado NO tiene `.env`: si viviera en el `.env`, el
+# único lugar donde esto hace falta sería el único donde no estaría.
+# Vacío = apagado. Para trabajar en local contra el dato del bundle:
+# GTI_DATOS_REMOTOS=0
+# El paquete lo publica el bot de GitHub Actions todos los miércoles
+# (.github/workflows/actualizar-datos.yml) en un Release de tag fijo `datos`.
+# El tag no cambia nunca, así que esta URL tampoco: el bot reemplaza el
+# archivo adjunto con `gh release upload --clobber`, que es el equivalente de
+# "Gestionar versiones" en Drive. Esta línea no se vuelve a tocar.
+REPO_DATOS = "Alberto100001/global-taste-index"
 DATOS_URL_POR_DEFECTO = (
-    f"https://drive.google.com/uc?export=download&id={DATOS_ARCHIVO_ID}"
+    f"https://github.com/{REPO_DATOS}/releases/download/datos/gti-datos.zip"
+)
+
+# El archivo de Drive que se usó entre el 2026-12-18 y el bot. Queda acá, sin
+# uso, porque sigue siendo el respaldo manual: `actualizar.ps1` arma el mismo
+# zip y se puede subir ahí para forzar una actualización desde la PC. Para
+# volver a ese camino alcanza con GTI_DATOS_URL en el `.env`.
+DATOS_RESPALDO_DRIVE = (
+    "https://drive.google.com/uc?export=download&id=1EC7UVAGxyFMLAALCQplfqr2fzwBaJdLr"
 )
 
 DATOS_URL = (os.getenv("GTI_DATOS_URL") or DATOS_URL_POR_DEFECTO).strip()
