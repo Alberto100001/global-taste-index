@@ -95,7 +95,16 @@ ETL_EN_VIVO = _flag("GTI_ETL_EN_VIVO", por_defecto=False)
 # link público y porque el servidor publicado NO tiene `.env`: si viviera en
 # el `.env`, el único lugar donde esto hace falta sería el único donde no
 # estaría. Para trabajar en local contra el dato del bundle: GTI_DATOS_REMOTOS=0
-DATOS_URL_POR_DEFECTO = ""
+# El id es el pedazo del medio del link que Drive da al compartir:
+# https://drive.google.com/file/d/1EC7UVAGxyFMLAALCQplfqr2fzwBaJdLr/view
+# Para publicar una semana nueva NO se sube un archivo nuevo: botón derecho
+# sobre éste → Gestionar versiones → Subir nueva versión. Así el id no cambia
+# y esta línea sirve dentro de un año. Si alguna vez se sube como archivo
+# nuevo, hay que cambiarla acá y volver a publicar.
+DATOS_ARCHIVO_ID = "1EC7UVAGxyFMLAALCQplfqr2fzwBaJdLr"
+DATOS_URL_POR_DEFECTO = (
+    f"https://drive.google.com/uc?export=download&id={DATOS_ARCHIVO_ID}"
+)
 
 DATOS_URL = (os.getenv("GTI_DATOS_URL") or DATOS_URL_POR_DEFECTO).strip()
 # Segundos para bajar el paquete. Corto a propósito: esto pasa mientras la app

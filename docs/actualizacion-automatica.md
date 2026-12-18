@@ -1,15 +1,14 @@
 # La actualización automática del dato
 
-> Estado al 2026-12-18: **escrito, probado y esperando el link.** El código
-> está entero (`src/datos_remotos.py`), probado de punta a punta contra el
-> zip real y con 19 tests propios. Falta una sola cosa, que la tiene Alberto:
-> el **link de un archivo de Google Drive**. Se pega el id en una línea de
-> `src/config.py`, se publica una vez más, y actualizar el dato deja de ser
-> un deploy para siempre.
+> Estado al 2026-12-18: **cerrado y en producción.** El archivo de Drive es
+> `1EC7UVAGxyFMLAALCQplfqr2fzwBaJdLr`, está en `src/config.py`, y la app lo
+> baja y lo verifica al arrancar. **Actualizar el dato ya no es un deploy**:
+> el martes se corre `actualizar.ps1` y se sube el zip como *nueva versión*
+> del mismo archivo de Drive.
 >
-> ⚠️ El link que llegó el 2026-12-18 era el de una **hoja de cálculo
-> publicada en la web** (`/pub?output=xlsx`). No sirve, y el motivo está
-> medido en la **sección 3.1**: hace falta un archivo de Drive.
+> ⚠️ El primer link que llegó era el de una **hoja de cálculo publicada en
+> la web** (`/pub?output=xlsx`). No servía, y el motivo está medido en la
+> **sección 3.1**. Queda escrito para no volver a intentarlo.
 
 ---
 
@@ -268,12 +267,22 @@ servidor local: baja 4.337.948 bytes, pasa los seis controles, escribe los
 cuatro archivos y la app lee las 530.800 filas desde `data/remoto/`, todo en
 **0,38 s**. La suite completa: 247 tests en verde.
 
-### Falta, y es un deploy cuando llegue el link
-- Pegar el id en `DATOS_URL_POR_DEFECTO` (`src/config.py`). Una línea.
-- **Un deploy final**, el único que hace falta: el que lleva este código al
-  servidor. De ahí en más el dato se actualiza sin deploys.
-- Rotar las claves de TMDB y Gemini, filtradas el 2026-12-17. Es requisito
-  previo y es de Alberto.
+- El id del archivo, en `DATOS_ARCHIVO_ID` (`src/config.py`), desde el
+  2026-12-18. Probado contra Drive: baja 4.337.948 bytes, verifica y lee las
+  530.800 filas en **1,6 s**.
+
+### La rutina de cada martes, de acá en adelante
+1. `powershell -ExecutionPolicy Bypass -File "…\actualizar.ps1"` (~47 s).
+2. Botón derecho sobre el archivo en Drive → **Gestionar versiones** →
+   **Subir nueva versión** → elegir `data\publicar\gti-datos.zip`.
+3. Listo. La próxima persona que abra el tablero ve el dato nuevo.
+
+Sin deploy, sin tocar código, sin esperar tres minutos. Si algo sale mal, el
+tablero sigue mostrando el dato anterior y lo dice en el panel de calidad.
+
+### Todavía pendiente
+- Rotar las claves de TMDB y Gemini, filtradas el 2026-12-17. Es de Alberto,
+  y es requisito antes de automatizar el paso 2.
 
 ### La automatización completa, cuando quiera
 Hoy el martes son: correr `actualizar.ps1` y arrastrar el zip a Drive.
