@@ -107,6 +107,26 @@ _JS_TECLADO = """
       setTimeout(encuadrar, 60);
     }
   });
+  // Encuadrar tambien al ENTRAR a la presentacion, no solo al cambiar de
+  // lamina. Se llega desde la portada del sitio, sin pasar por ningun boton
+  // de la barra, asi que la primera lamina caia a 461 px del borde y su
+  // parte de abajo quedaba fuera de la pantalla: justamente donde esta la
+  // declaracion de alcance. Se mira si la caja paso de oculta a visible,
+  // asi se encuadra una sola vez por entrada y no mientras alguien lee.
+  var visibleAntes = false;
+  setInterval(function () {
+    var caja = document.getElementById('gti-laminas');
+    var ahora = !!(caja && caja.offsetParent !== null);
+    // Dos veces: la portada trae seis caratulas que todavia estan
+    // cargando a los 150 ms, y mientras cargan la lamina mide menos de lo
+    // que va a medir. Con un solo disparo encuadraba contra un alto que
+    // despues crecia, y la lamina quedaba a 397 px en vez de a 12.
+    if (ahora && !visibleAntes) {
+      setTimeout(encuadrar, 150);
+      setTimeout(encuadrar, 1200);
+    }
+    visibleAntes = ahora;
+  }, 400);
   document.addEventListener('click', function (e) {
     var b = e.target.closest ? e.target.closest('.lam-pantalla') : null;
     if (!b) return;

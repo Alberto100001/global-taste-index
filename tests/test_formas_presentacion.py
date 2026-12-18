@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 
 from src import charts, config, geo, metrics, theme
-from src.i18n import t
+from src.i18n import TEXTOS, t
 
 PALETAS = [theme.CLARO, theme.OSCURO]
 
@@ -329,3 +329,25 @@ def test_el_titular_del_indice_no_promete_tres_decimales(ranking):
     assert 'i_alto=metrics._miles(alto.get("indice"), 2, lg)' in fuente, (
         "el titular del índice volvió a tres decimales"
     )
+
+
+def test_la_curva_de_vida_no_mezcla_unidades():
+    """Decía «De cada 100 títulos… {s2} siguen» y en {s2} imprimía un
+    porcentaje: «de cada 100, 65% siguen». Dos unidades en una frase."""
+    for lang in ("es", "en"):
+        plantilla = TEXTOS[lang]["lam_5_titular"]
+        assert "100" not in plantilla, (
+            "vuelve a decir «de cada 100» mientras el hueco trae un %"
+        )
+
+
+def test_la_presentacion_se_encuadra_tambien_al_entrar():
+    """Se llega a la primera lámina desde la portada del sitio, sin tocar
+    ningún botón de la barra, así que el encuadre por clic no corría: caía
+    a 461 px del borde con su parte de abajo afuera."""
+    ruta = config.APP_DIR / "src" / "modules" / "presentacion.py"
+    fuente = ruta.read_text(encoding="utf-8")
+    assert "visibleAntes" in fuente, (
+        "no hay encuadre al entrar a la presentación"
+    )
+    assert "function encuadrar" in fuente
