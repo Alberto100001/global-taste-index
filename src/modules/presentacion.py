@@ -132,40 +132,40 @@ _JS_TECLADO = """
   // parte de abajo quedaba fuera de la pantalla: justamente donde esta la
   // declaracion de alcance. Se mira si la caja paso de oculta a visible,
   // asi se encuadra una sola vez por entrada y no mientras alguien lee.
-  // Encuadrar cuando la lamina TERMINA de medir, no a un tiempo fijo.
+  // Encuadrar INSISTIENDO, no una vez.
   //
-  // Con disparos a 150 y 1200 ms andaba local y fallaba en produccion: la
-  // portada trae seis caratulas que alla vienen del CDN de TMDB, y al
-  // segundo y medio todavia no asentaron. La lamina seguia creciendo
-  // despues del ultimo disparo, asi que quedaba a 461 px del borde.
+  // Cuatro intentos hicieron falta para entender por que fallaba en
+  // produccion y no local, asi que queda escrito. Al entrar desde la
+  // portada del sitio, la lamina cae a 461 px del borde. Un solo scroll no
+  // alcanza porque en ese momento el documento todavia mide ~1064 px: el
+  // scroll se topa en 64 y la lamina queda en 397, y cuando el documento
+  // crece a 1547 ya no scrollea nadie. Medido en produccion, reproducible.
   //
-  // Un ResizeObserver no mira el reloj: reacciona al alto. Y como solo se
-  // dispara cuando el TAMAÑO cambia —nunca al hacer scroll— no le pelea el
-  // scroll a nadie que este leyendo. Sirve ademas para cuando un filtro
-  // redibuja los graficos y la lamina cambia de alto.
-  var pendiente = null;
-  var vigilante = null;
-  function vigilar(caja) {
-    if (!caja || typeof ResizeObserver === 'undefined') return;
-    if (vigilante) vigilante.disconnect();
-    vigilante = new ResizeObserver(function () {
-      if (caja.offsetParent === null) return;
-      var arriba = caja.getBoundingClientRect().top;
-      // Ya encuadrada: no tocar nada.
-      if (arriba >= -2 && arriba <= 40) return;
-      clearTimeout(pendiente);
-      pendiente = setTimeout(encuadrar, 200);
+  // Antes probe con dos disparos a tiempo fijo, y con un ResizeObserver
+  // sobre la caja. El observador no sirve: Shiny reemplaza el nodo al
+  // repintar la lamina, asi que queda mirando uno que ya no esta en la
+  // pagina. Por eso cada intento vuelve a buscar el elemento por id en vez
+  // de guardarselo.
+  //
+  // La escalera se corta sola en cuanto la lamina esta encuadrada, asi que
+  // en el caso normal corre una vez.
+  function encuadrarInsistiendo() {
+    [150, 800, 1600, 2600, 4000].forEach(function (cuando) {
+      setTimeout(function () {
+        var caja = document.getElementById('gti-laminas');
+        if (!caja || caja.offsetParent === null) return;
+        if (document.fullscreenElement) return;
+        var arriba = caja.getBoundingClientRect().top;
+        if (arriba >= -2 && arriba <= 40) return;   // ya esta
+        encuadrar();
+      }, cuando);
     });
-    vigilante.observe(caja);
   }
   var visibleAntes = false;
   setInterval(function () {
     var caja = document.getElementById('gti-laminas');
     var ahora = !!(caja && caja.offsetParent !== null);
-    if (ahora && !visibleAntes) {
-      setTimeout(encuadrar, 150);
-      vigilar(caja);
-    }
+    if (ahora && !visibleAntes) encuadrarInsistiendo();
     visibleAntes = ahora;
   }, 400);
   document.addEventListener('click', function (e) {
