@@ -347,7 +347,7 @@ def test_la_presentacion_se_encuadra_tambien_al_entrar():
     a 461 px del borde con su parte de abajo afuera."""
     ruta = config.APP_DIR / "src" / "modules" / "presentacion.py"
     fuente = ruta.read_text(encoding="utf-8")
-    assert "visibleAntes" in fuente, (
+    assert "ResizeObserver" in fuente and "visibleAntes" in fuente, (
         "no hay encuadre al entrar a la presentación"
     )
     assert "function encuadrar" in fuente

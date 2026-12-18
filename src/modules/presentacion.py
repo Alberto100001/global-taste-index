@@ -113,17 +113,39 @@ _JS_TECLADO = """
   // parte de abajo quedaba fuera de la pantalla: justamente donde esta la
   // declaracion de alcance. Se mira si la caja paso de oculta a visible,
   // asi se encuadra una sola vez por entrada y no mientras alguien lee.
+  // Encuadrar cuando la lamina TERMINA de medir, no a un tiempo fijo.
+  //
+  // Con disparos a 150 y 1200 ms andaba local y fallaba en produccion: la
+  // portada trae seis caratulas que alla vienen del CDN de TMDB, y al
+  // segundo y medio todavia no asentaron. La lamina seguia creciendo
+  // despues del ultimo disparo, asi que quedaba a 461 px del borde.
+  //
+  // Un ResizeObserver no mira el reloj: reacciona al alto. Y como solo se
+  // dispara cuando el TAMAÑO cambia —nunca al hacer scroll— no le pelea el
+  // scroll a nadie que este leyendo. Sirve ademas para cuando un filtro
+  // redibuja los graficos y la lamina cambia de alto.
+  var pendiente = null;
+  var vigilante = null;
+  function vigilar(caja) {
+    if (!caja || typeof ResizeObserver === 'undefined') return;
+    if (vigilante) vigilante.disconnect();
+    vigilante = new ResizeObserver(function () {
+      if (caja.offsetParent === null) return;
+      var arriba = caja.getBoundingClientRect().top;
+      // Ya encuadrada: no tocar nada.
+      if (arriba >= -2 && arriba <= 40) return;
+      clearTimeout(pendiente);
+      pendiente = setTimeout(encuadrar, 200);
+    });
+    vigilante.observe(caja);
+  }
   var visibleAntes = false;
   setInterval(function () {
     var caja = document.getElementById('gti-laminas');
     var ahora = !!(caja && caja.offsetParent !== null);
-    // Dos veces: la portada trae seis caratulas que todavia estan
-    // cargando a los 150 ms, y mientras cargan la lamina mide menos de lo
-    // que va a medir. Con un solo disparo encuadraba contra un alto que
-    // despues crecia, y la lamina quedaba a 397 px en vez de a 12.
     if (ahora && !visibleAntes) {
       setTimeout(encuadrar, 150);
-      setTimeout(encuadrar, 1200);
+      vigilar(caja);
     }
     visibleAntes = ahora;
   }, 400);
