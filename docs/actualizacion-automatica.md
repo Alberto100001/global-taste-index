@@ -1,14 +1,24 @@
 # La actualización automática del dato
 
-> Estado al 2026-12-18: **cerrado y en producción.** El archivo de Drive es
-> `1EC7UVAGxyFMLAALCQplfqr2fzwBaJdLr`, está en `src/config.py`, y la app lo
-> baja y lo verifica al arrancar. **Actualizar el dato ya no es un deploy**:
-> el martes se corre `actualizar.ps1` y se sube el zip como *nueva versión*
-> del mismo archivo de Drive.
+> Estado al 2026-12-18: **cerrado, automático y en producción. No queda nada
+> que hacer a mano.**
 >
-> ⚠️ El primer link que llegó era el de una **hoja de cálculo publicada en
-> la web** (`/pub?output=xlsx`). No servía, y el motivo está medido en la
-> **sección 3.1**. Queda escrito para no volver a intentarlo.
+> Un bot corre el ETL **todos los miércoles a las 12:00 UTC** y publica el
+> paquete en el Release de tag `datos` de
+> [Alberto100001/global-taste-index](https://github.com/Alberto100001/global-taste-index).
+> La app lo baja al arrancar, le pasa seis controles y, ante cualquier falla,
+> sigue con el dato del bundle y lo dice en el panel de calidad.
+>
+> Primera corrida: **2026-12-18 10:52 UTC**, 530.800 filas hasta la semana
+> del 13-dic, verificada y en producción.
+>
+> Para adelantar una actualización: **Actions → "Actualizar el dato" → Run
+> workflow**, desde cualquier navegador, el del celular incluido.
+>
+> ⚠️ Dos cosas que quedaron escritas para no repetirlas: el primer link que
+> llegó era el de una **hoja de cálculo publicada** (`/pub?output=xlsx`) y no
+> servía — el motivo está medido en la **sección 3.1**. Y el paquete **viaja
+> como archivo binario, nunca como celdas**.
 
 ---
 
@@ -293,18 +303,26 @@ servidor local: baja 4.337.948 bytes, pasa los seis controles, escribe los
 cuatro archivos y la app lee las 530.800 filas desde `data/remoto/`, todo en
 **0,38 s**. La suite completa: 247 tests en verde.
 
-- El id del archivo, en `DATOS_ARCHIVO_ID` (`src/config.py`), desde el
-  2026-12-18. Probado contra Drive: baja 4.337.948 bytes, verifica y lee las
-  530.800 filas en **1,6 s**.
+- **El bot**, `.github/workflows/actualizar-datos.yml`, andando desde el
+  2026-12-18. Primera corrida: 10:52 UTC, 530.800 filas, verificada en
+  producción. Dejó además su primer commit de bitácora (`DATO.md`).
+- `REPO_DATOS` y `DATOS_URL_POR_DEFECTO` en `src/config.py`, apuntando al
+  Release. Esa línea no se vuelve a tocar: el tag `datos` es fijo.
 
-### La rutina de cada martes, de acá en adelante
-1. `powershell -ExecutionPolicy Bypass -File "…\actualizar.ps1"` (~47 s).
-2. Botón derecho sobre el archivo en Drive → **Gestionar versiones** →
-   **Subir nueva versión** → elegir `data\publicar\gti-datos.zip`.
-3. Listo. La próxima persona que abra el tablero ve el dato nuevo.
+### La rutina de cada semana, de acá en adelante
+Ninguna. El bot corre solo los miércoles a las 12:00 UTC (9 de la mañana en
+Argentina) y la app toma el dato nuevo en el siguiente arranque.
 
-Sin deploy, sin tocar código, sin esperar tres minutos. Si algo sale mal, el
-tablero sigue mostrando el dato anterior y lo dice en el panel de calidad.
+Para adelantar una corrida: **Actions → "Actualizar el dato" → Run
+workflow**. Sirve desde el navegador del celular.
+
+Si algo sale mal, el tablero sigue mostrando el dato anterior y lo dice en el
+panel de calidad. Nunca se queda sin dato.
+
+**El camino manual sigue existiendo como respaldo**, por si GitHub está caído
+o hay que forzar algo desde la PC: `actualizar.ps1` arma el mismo zip, se sube
+a Drive como nueva versión del archivo `1EC7UVAGxyFMLAALCQplfqr2fzwBaJdLr`
+(está en `DATOS_RESPALDO_DRIVE`), y se apunta la app ahí con `GTI_DATOS_URL`.
 
 ### La rotación de claves: decidido no rotar
 Las dos credenciales quedaron expuestas el 2026-12-17, cuando un barrido de
@@ -321,10 +339,26 @@ al bot: es de runtime, y en shinyapps.io gratuito no hay dónde ponerla.
 Si algún día se decide rotar, son dos lugares: el `.env` local y el secret
 `TMDB_API_KEY` del repositorio.
 
-### La automatización completa, cuando quiera
-Hoy el martes son: correr `actualizar.ps1` y arrastrar el zip a Drive.
-Para que no haya ni eso hacen falta credenciales de Drive (una cuenta de
-servicio) y una tarea programada en Windows; el comando de registro está al
-pie de `actualizar.ps1`. **No es urgente**, y conviene que las primeras
-semanas tengan a alguien mirando: una automatización que publica dato malo
-sin que nadie lo vea es peor que un paso manual de diez segundos.
+### Lo que conviene mirar las primeras semanas
+La automatización está completa, pero una automatización que publica dato
+malo sin que nadie lo vea es peor que un paso manual de diez segundos. Las
+primeras corridas vale la pena abrir la pestaña Actions el miércoles y
+confirmar el verde. Qué querría decir cada rojo:
+
+| Paso en rojo | Qué pasó |
+|---|---|
+| Instalar lo del ETL | Una versión fijada en `requirements-etl.txt` dejó de existir |
+| Correr el ETL | El secret, o Netflix cambió el formato del TSV |
+| Verificar y empaquetar | **No es una falla: es la red de seguridad.** El dato nuevo tenía menos filas y se negó a pisar lo bueno |
+| Publicar el paquete | Permisos del `GITHUB_TOKEN` |
+| Dejar la bitácora | Lo mismo, y **es el que importa a largo plazo**: sin ese commit, GitHub apaga el workflow a los 60 días |
+
+Dos cosas más que conviene tener en el radar, ninguna urgente:
+
+- **La caché de TMDB vive justo en el límite.** GitHub borra las que no se
+  tocan en más de 7 días y la corrida es cada 7. Algunas semanas la corrida va
+  a tardar ~25 min en vez de ~2. Es gratis igual; sólo tarda.
+- **Un mercado nuevo** (si Netflix pasa de 93 a 94 países publicados) necesita
+  su casillero y su sigla en `src/geo.py`. El mapa lo avisa en pantalla, pero
+  el arreglo es a mano y requiere un deploy. Es lo único que la automatización
+  no cubre.
