@@ -1,0 +1,135 @@
+# El bot que actualiza el dato del tablero.
+#
+# QUÉ HACE
+#   Miércoles a la mañana corre el ETL, verifica el resultado contra lo que ya
+#   está publicado y sube el paquete nuevo al mismo Release. La app lo baja al
+#   arrancar. Actualizar el dato no es un deploy.
+#
+# POR QUÉ MIÉRCOLES Y NO TODOS LOS DÍAS
+#   Netflix publica los martes a eso de las 20:00 GMT, y publica SEMANAL:
+#   medido sobre la serie entera son 285 semanas con 284 intervalos de
+#   exactamente 7 días, cero excepciones. Una corrida diaria bajaría el mismo
+#   archivo seis días de cada siete.
+#
+# POR QUÉ COMMITEA UNA BITÁCORA
+#   GitHub apaga solo los workflows programados tras 60 días sin actividad en
+#   el repo. Sin este commit, el bot se detendría en silencio en marzo. De
+#   paso queda la bitácora de cuándo corrió y con qué resultado.
+#
+# LO QUE NUNCA HACE
+#   Publicar en shinyapps.io. No tiene ni va a tener ese token: el deploy lo
+#   hace una persona. Lo único que este bot puede tocar es el Release de datos.
+
+name: Actualizar el dato
+
+on:
+  schedule:
+    # Miércoles 12:00 UTC = 09:00 en Argentina. Deja 16 h de margen desde que
+    # Netflix publica el martes.
+    - cron: "0 12 * * 3"
+  workflow_dispatch:
+    # El botón "Run workflow". Sirve desde el navegador del celular.
+    inputs:
+      sin_piso:
+        description: "Empaquetar aunque el dato nuevo tenga menos filas (sólo para destrabar algo roto)"
+        type: boolean
+        default: false
+
+# Dos corridas a la vez se pisarían el Release. La segunda espera.
+concurrency:
+  group: dato
+  cancel-in-progress: false
+
+permissions:
+  contents: write # crear el Release y commitear la bitácora. Nada más.
+
+jobs:
+  actualizar:
+    runs-on: ubuntu-latest
+    # En frío son ~25 min (12.791 títulos contra TMDB). Con la caché, ~2.
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      # La caché del cruce con TMDB: 67 MB, 24.324 archivos. Sin ella cada
+      # corrida le vuelve a preguntar por los 12.791 títulos. La clave lleva
+      # el run_id para que siempre se guarde una entrada nueva; restore-keys
+      # recupera la más reciente.
+      #
+      # OJO: GitHub borra las cachés que no se tocan en más de 7 días, y esta
+      # corrida es justo cada 7. Algunas semanas no va a estar y la corrida
+      # tardará ~25 min. Es gratis igual; sólo tarda.
+      - name: Caché del cruce con TMDB
+        uses: actions/cache@v4
+        with:
+          path: data/raw/tmdb
+          key: tmdb-${{ github.run_id }}
+          restore-keys: tmdb-
+
+      - name: Instalar lo del ETL
+        run: pip install -r requirements-etl.txt
+
+      - name: Correr el ETL
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          PYTHONPATH: .
+        run: python -m src.etl.pipeline --force
+
+      # Verifica contra lo que está publicado AHORA y arma el zip. Si el dato
+      # nuevo tiene menos filas, sale con error y el paso de publicar no
+      # corre: el dato viejo se queda en su lugar.
+      - name: Verificar y empaquetar
+        env:
+          PYTHONPATH: .
+          GTI_DATOS_URL: https://github.com/${{ github.repository }}/releases/download/datos/gti-datos.zip
+        run: python -m src.etl.empaquetar ${{ inputs.sin_piso && '--sin-piso' || '' }}
+
+      - name: Publicar el paquete
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Un Release fijo con tag `datos`, siempre el mismo. Así la URL de
+          # descarga no cambia nunca y `config.py` no se vuelve a tocar. Es el
+          # equivalente de "Gestionar versiones" en Drive.
+          gh release view datos >/dev/null 2>&1 || gh release create datos \
+            --title "Dato del Global Taste Index" \
+            --notes "El paquete que la app baja al arrancar: tres parquet y el manifest. Se reemplaza cada semana; la URL no cambia."
+          gh release upload datos data/publicar/gti-datos.zip --clobber
+
+      - name: Dejar la bitácora
+        run: |
+          {
+            echo "# Última actualización del dato"
+            echo
+            echo "Esta línea la escribe el bot. Existe por dos motivos: deja"
+            echo "la bitácora de las corridas, y es la actividad que impide"
+            echo "que GitHub apague el workflow programado a los 60 días."
+            echo
+            echo "| Cuándo (UTC) | Semanas | Filas | Última semana |"
+            echo "|---|---|---|---|"
+            python - <<'PY'
+          import json, pathlib
+          m = json.loads(pathlib.Path("data/processed/manifest.json").read_text(encoding="utf-8"))
+          p = m["pasos"]["ranking_paises"]
+          filas = format(p["filas"], ",").replace(",", ".")  # 530.800, no 530,800
+          print(f"| {m['generado_en']} | {p['semanas']} | {filas} | {p['hasta']} |")
+          PY
+          } > DATO.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add DATO.md
+          git diff --staged --quiet || git commit -m "Dato actualizado: $(date -u +%Y-%m-%d)"
+          git push
+
+      - name: Qué quedó publicado
+        run: |
+          echo "### Dato actualizado :white_check_mark:" >> $GITHUB_STEP_SUMMARY
+          cat DATO.md >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Paquete: https://github.com/${{ github.repository }}/releases/download/datos/gti-datos.zip" >> $GITHUB_STEP_SUMMARY

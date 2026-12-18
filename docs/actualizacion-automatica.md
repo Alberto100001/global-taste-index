@@ -54,10 +54,9 @@ La PC corre el ETL el martes a la noche y después `publicar.ps1`.
 - **A favor:** corre sin la PC.
 - **En contra, y son tres de peso:**
   1. **No hay repositorio remoto.** El repo de `global-taste-index` no
-     tiene remote, y el repo padre (`E:\Proyectos Claude`) **no puede
-     subirse**: tiene el CV, la pretensión salarial, la lista negra y el
-     pipeline de vacantes.
-  2. **La caché de TMDB no viaja.** Son 122 MB y 12.791 JSON, y `data/`
+     tiene remote, y la carpeta que lo contiene **no puede subirse**:
+     tiene material personal que no va a un repositorio.
+  2. **La caché de TMDB no viaja.** Son 67 MB y 24.324 JSON, y `data/`
      está en el `.gitignore`. Sin caché, el primer run le pide a TMDB
      doce mil títulos: horas de corrida y riesgo de rate-limit, cada vez
      que el runner arranca limpio.
@@ -86,6 +85,33 @@ la PC (es donde está la caché de TMDB y la clave), y el resultado se
 distribuye por Drive. B queda descartada hasta que exista un repositorio
 propio y las claves estén rotadas; y aun entonces, sólo cambiaría *quién
 corre el ETL*, no el resto: la arquitectura C no se tira.
+
+### 2.1 Lo que cambió el 2026-12-18: entra B, y C no se tira
+
+Alberto pidió que el circuito fuera **enteramente web**, sin depender de que
+la PC esté prendida. Las tres objeciones a B tenían respuesta:
+
+| Objeción de B | Qué pasó |
+|---|---|
+| No hay repositorio remoto | Se publica el repo. Pesa **430 KB**, 51 commits, nunca versionó `data/` y **nunca tuvo una clave en la historia** (sólo `.env.example` con los campos vacíos). Verificado antes de publicar. |
+| La caché de TMDB no viaja | `actions/cache` la guarda entre corridas: 67 MB contra un tope de 10 GB. En frío la corrida tarda ~25 min; con caché, ~2. |
+| Metería dos claves en otro servicio más | **Sólo una.** El bot no publica en shinyapps.io, así que no necesita ese token; y Gemini es de runtime, no del ETL. Va únicamente `TMDB_API_KEY`. |
+
+Y pasó exactamente lo que esta sección decía que iba a pasar: **cambia quién
+corre el ETL, no la arquitectura.** El bot ocupa el lugar de la PC; la app
+sigue bajando un paquete publicado y verificándolo al arrancar. Lo único que
+se mueve es dónde vive el paquete: de un archivo de Drive a un **Release fijo
+de GitHub**, con tag `datos`, cuya URL tampoco cambia nunca.
+
+Drive queda como respaldo, no como parte del circuito: `actualizar.ps1` sigue
+armando el mismo zip por si hace falta forzar una actualización desde la PC.
+
+**Por qué miércoles y no todos los días.** Medido sobre la serie entera: 285
+semanas, 284 intervalos, **todos de exactamente 7 días, cero excepciones**.
+Netflix publica los martes a eso de las 20:00 GMT. Una corrida diaria bajaría
+el mismo archivo seis días de cada siete. Lo único que se mueve más seguido es
+el cruce con TMDB —tapas que aparecen días después del estreno, puntajes— y
+sólo para títulos que ya están en el Top 10, que cambia semanalmente.
 
 ---
 

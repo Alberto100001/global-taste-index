@@ -1,0 +1,15 @@
+# Lo que necesita el ETL para correr solo, y nada más.
+#
+# El bot de GitHub Actions no dibuja nada: corre el pipeline, reentrena el
+# modelo y arma el zip. No necesita shiny, shinywidgets, plotly ni faicons,
+# que son más de la mitad de `requirements.txt`. Instalar sólo esto baja el
+# arranque del runner de minutos a segundos y reduce la superficie de lo que
+# puede romperse por una dependencia que se movió.
+#
+# Fijado a las mismas versiones con las que corre en la PC de Alberto
+# (Python 3.12). Si alguna se actualiza allá, actualizar acá también.
+numpy==2.5.4
+pandas==3.1.1
+pyarrow==26.0.1
+python-dotenv==1.2.4
+requests==2.34.2

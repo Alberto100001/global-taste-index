@@ -47,40 +47,25 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # --- 2. Verificar ----------------------------------------------------------
-# El historico de Netflix solo crece: una corrida que devuelve MENOS filas
-# que la anterior es una corrida rota, no una semana floja.
-$m = Get-Content $manifestViejo -Raw | ConvertFrom-Json
-$ahora = [int]$m.pasos.ranking_paises.filas
-Write-Host "`nFilas: $antes -> $ahora" -ForegroundColor Cyan
-if ($antes -gt 0 -and $ahora -lt $antes) {
-    Write-Host "El dato nuevo tiene MENOS filas que el viejo. No se publica." -ForegroundColor Red
+# La verificacion y el zip los hace src/etl/empaquetar.py, no este script.
+# Lo mismo corre el bot de GitHub Actions en Linux: si la regla viviera en los
+# dos lados, el dia que se separen va a ser el dia que una de las dos publique
+# dato roto. Compara contra el paquete QUE ESTA PUBLICADO, no contra el de
+# disco, que es lo unico que significa algo.
+& $py -m src.etl.empaquetar
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "`nNo se empaqueto. El dato publicado se queda como esta." -ForegroundColor Red
     exit 1
 }
-if ($antes -gt 0 -and $ahora -eq $antes) {
-    Write-Host "Netflix todavia no publico una semana nueva (misma cantidad de filas)." -ForegroundColor Yellow
-}
-Write-Host "Paises: $($m.pasos.ranking_paises.paises) - Semanas: $($m.pasos.ranking_paises.semanas) - Hasta: $($m.pasos.ranking_paises.hasta)" -ForegroundColor DarkGray
 
-# --- 3. El paquete ---------------------------------------------------------
-$viajan = @("ranking_paises.parquet", "ranking_global.parquet",
-            "titulos.parquet", "manifest.json")
-$rutas = @()
-foreach ($f in $viajan) {
-    $r = Join-Path $proc $f
-    if (-not (Test-Path $r)) { Write-Host "Falta $f. No se arma el paquete." -ForegroundColor Red; exit 1 }
-    $rutas += $r
-}
-if (-not (Test-Path $dest)) { New-Item -ItemType Directory -Path $dest | Out-Null }
 $zip = Join-Path $dest "gti-datos.zip"
-if (Test-Path $zip) { Remove-Item $zip -Force }
-Compress-Archive -Path $rutas -DestinationPath $zip
 $mb = [math]::Round((Get-Item $zip).Length / 1MB, 2)
-
 Write-Host "`nListo: $zip ($mb MB)" -ForegroundColor Green
-Write-Host "Lo que viaja:" -ForegroundColor DarkGray
-$viajan | ForEach-Object { Write-Host "   $_" -ForegroundColor DarkGray }
 Write-Host "`nAhora en Drive: boton derecho sobre el archivo -> Gestionar versiones" -ForegroundColor Cyan
 Write-Host "-> Subir nueva version. Asi el id no cambia y el link sigue sirviendo." -ForegroundColor Cyan
+Write-Host "`n(Con el bot de GitHub Actions andando, esto no hace falta: el bot" -ForegroundColor DarkGray
+Write-Host " corre solo los miercoles. Este script queda para forzar una" -ForegroundColor DarkGray
+Write-Host " actualizacion desde la PC.)" -ForegroundColor DarkGray
 
 # --- Para programarlo los martes a las 21:00 -------------------------------
 # Netflix publica los martes ~20:00 GMT (17:00 en Argentina). A las 21:00
