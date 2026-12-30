@@ -6,4 +6,4 @@ que GitHub apague el workflow programado a los 60 días.
 
 | Cuándo (UTC) | Semanas | Filas | Última semana |
 |---|---|---|---|
-| 2026-12-23T18:42:44+00:00 | 286 | 532.660 | 2026-12-20 |
+| 2026-12-30T23:33:37+00:00 | 287 | 534.520 | 2026-12-27 |
