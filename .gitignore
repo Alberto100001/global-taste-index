@@ -13,6 +13,10 @@ data/snapshots/
 data/publicar/
 data/remoto/
 
+# El inicio y la cocina: se editan en su propio repositorio y `publicar.ps1` los copia
+/inicio/
+/cocina/
+
 # Varios
 .pytest_cache/
 .DS_Store

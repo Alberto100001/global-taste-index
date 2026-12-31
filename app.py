@@ -19,12 +19,15 @@ import hashlib
 import json
 import logging
 import os
+import re
+from urllib.parse import parse_qs
 
 import pandas as pd
 from faicons import icon_svg
 from shiny import App, reactive, render, ui
 from shiny.types import SilentException
 from shinywidgets import output_widget, render_plotly
+from starlette.responses import HTMLResponse
 
 from src import charts, config, datos_remotos, metrics, narrative
 from src.etl import pipeline
@@ -272,9 +275,6 @@ _REGLAS_CSS += """
           text-transform: uppercase; white-space: nowrap;
           color: #ffffff; background: var(--gti-rojo);
         }
-        .sello-firma { font-size: .72rem; font-weight: 600; letter-spacing: .03em;
-                       white-space: nowrap; color: var(--bs-body-color); }
-        @media (max-width: 575px) { .sello-firma { display: none; } }
 
         /* --- Modo oscuro: el azul de marca no sirve como color de interfaz
            ---------------------------------------------------------------
@@ -314,6 +314,33 @@ _REGLAS_CSS += """
          * ================================================================= */
         body { background: var(--bs-body-bg); }
         .bslib-page-sidebar > .bslib-sidebar-layout > .main { padding-top: 0; }
+
+        /* --- La franja que une este tablero con el sitio de Alberto -------
+         * Mismo color que el encabezado de su página de inicio, en claro y en
+         * oscuro. El alto está reservado para que la portada no salte cuando
+         * llega el texto. */
+        .navbar:has(#franja) { background: #cfe2cf !important; padding: 0;
+                               min-height: 44px; border: 0; }
+        .navbar:has(#franja) .container-fluid { padding: 0 1.75rem; }
+        .navbar:has(#franja) .bslib-page-title,
+        .navbar:has(#franja) .navbar-brand { flex: 1 1 100%; margin: 0;
+                               padding: 0; white-space: normal; }
+        #franja { color: #15231c; width: 100%; }
+        .franja { display: flex; justify-content: space-between; width: 100%;
+                  gap: .4rem 1.5rem; font-size: 1rem; line-height: 1.25; }
+        .franja a { color: inherit; text-decoration: none; min-height: 44px;
+                    display: inline-flex; align-items: center;
+                    gap: .4rem .75rem; }
+        .franja a:hover { text-decoration: underline;
+                          text-underline-offset: 4px; }
+        .franja a:focus-visible { outline: 3px solid #15231c;
+                                  outline-offset: -4px; }
+        @media (max-width: 760px) {
+          .navbar:has(#franja) .container-fluid { padding: 0 1rem; }
+          .franja { font-size: .9rem; gap: .5rem; }
+          .franja a { white-space: nowrap; }
+          .franja span { display: none; }
+        }
 
         /* --- La banda de apertura ---------------------------------------- */
         .banda { background: #1F3864; color: #f3f5f9;
@@ -416,7 +443,6 @@ _REGLAS_CSS += """
         .banda .membrete { align-self: flex-start; margin-top: .25rem; }
         .banda .sello-chapa { background: var(--gti-rojo); color: #fff;
                               box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
-        .banda .sello-firma { color: #f3f5f9; opacity: .95; }
         /* El filete rojo del membrete: una línea arriba de la banda. Es lo
          * que convierte un encabezado en papel membretado. */
         .banda { border-top: 3px solid var(--gti-rojo); }
@@ -1138,7 +1164,7 @@ _LOGO = ui.HTML(
 
 
 def _sello_draft(lg: str = "es"):
-    """Membrete: chapa de borrador y firma. Vacía `GTI_MARCA_AGUA` lo saca.
+    """Membrete: chapa de borrador. Vacía `GTI_MARCA_AGUA` lo saca.
 
     **Esto revierte la decisión del CRO del Round 2**, que había sacado el
     nombre propio: "si esto se muestra a un cliente, «ALBERTO FRANCO PRUSZA»
@@ -1151,12 +1177,14 @@ def _sello_draft(lg: str = "es"):
 
     La chapa de BORRADOR se queda igual: avisa que los datos son una muestra
     y no una entrega, que es para lo que está.
+
+    Desde el 2026-12-31 el nombre va en la franja de arriba, que está en todas
+    las vistas y también en el celular, y ahí además lleva a su página.
     """
     if not config.MARCA_AGUA:
         return None
     return ui.div(
         ui.span(t("sello_borrador", lg), class_="sello-chapa"),
-        ui.span(theme.AUTOR, class_="sello-firma"),
         class_="membrete",
     )
 
@@ -1285,137 +1313,151 @@ MERCADO_POR_DEFECTO = os.getenv("GTI_MERCADO") or "Argentina"
 if MERCADO_POR_DEFECTO not in PAISES:
     MERCADO_POR_DEFECTO = PAISES[0] if PAISES else ""
 
-app_ui = ui.page_sidebar(
-    # La barra lateral deja de ser el tablero de control y pasa a ser el
-    # cajón de herramientas: nace cerrada y sólo tiene lo que nadie necesita
-    # tocar delante de un cliente.
-    ui.sidebar(
-        # Inglés y oscuro por defecto, pedido de Alberto el 2026-12-17.
-        # El default lo fija la portada, que es la puerta de entrada, y el
-        # tema es global (`data-bs-theme` en :root): dejar la portada oscura
-        # y el tablero claro haría un destello al cambiar de vista. Así que
-        # el default es de toda la app. El switch sigue estando.
-        ui.input_select("lang", _bilingue("idioma"), choices=IDIOMAS, selected="en"),
-        ui.input_switch("oscuro", _bilingue("modo_oscuro"), value=True),
-        ui.hr(),
-        # El botón existe sólo donde el ETL puede correr. En el servidor
-        # publicado no está, y el sello de "datos al …" de la banda sigue
-        # diciendo de cuándo es el dato, que es lo que el visitante necesita.
-        (
-            ui.input_task_button(
-                "refrescar", _bilingue("actualizar"),
-                icon=icon_svg("rotate", height="0.8em"),
-            )
-            if config.ETL_EN_VIVO else None
+def app_ui(request):
+    """La página, en el idioma con el que venía la persona.
+
+    El tablero es una sección del sitio de Alberto y los enlaces entre uno y
+    otro llevan `?lang=`. Se resuelve acá, al armar la página, y no con un
+    `update_select` desde el servidor: eso la mostraría primero en inglés y
+    recalcularía todos los gráficos. Sin `?lang=` abre en inglés, como pidió
+    Alberto el 2026-12-17.
+    """
+    pedido = request.query_params.get("lang")
+    idioma = pedido if pedido in IDIOMAS else "en"
+    return ui.page_sidebar(
+        # La barra lateral deja de ser el tablero de control y pasa a ser el
+        # cajón de herramientas: nace cerrada y sólo tiene lo que nadie necesita
+        # tocar delante de un cliente.
+        ui.sidebar(
+            # Inglés y oscuro por defecto, pedido de Alberto el 2026-12-17.
+            # El default lo fija la portada, que es la puerta de entrada, y el
+            # tema es global (`data-bs-theme` en :root): dejar la portada oscura
+            # y el tablero claro haría un destello al cambiar de vista. Así que
+            # el default es de toda la app. El switch sigue estando.
+            ui.input_select("lang", _bilingue("idioma"), choices=IDIOMAS, selected=idioma),
+            ui.input_switch("oscuro", _bilingue("modo_oscuro"), value=True),
+            ui.hr(),
+            # El botón existe sólo donde el ETL puede correr. En el servidor
+            # publicado no está, y el sello de "datos al …" de la banda sigue
+            # diciendo de cuándo es el dato, que es lo que el visitante necesita.
+            (
+                ui.input_task_button(
+                    "refrescar", _bilingue("actualizar"),
+                    icon=icon_svg("rotate", height="0.8em"),
+                )
+                if config.ETL_EN_VIVO else None
+            ),
+            ui.output_ui("pie_sidebar"),
+            width=250,
+            open="closed",
+            title=_bilingue("ajustes"),
         ),
-        ui.output_ui("pie_sidebar"),
-        width=250,
-        open="closed",
-        title=_bilingue("ajustes"),
-    ),
-    ui.tags.script(_JS_TEMA),
-    ui.tags.script(_JS_REVELAR),
-    # Round 2 — "Pieza ejecutiva". La banda es lo primero que ve el cliente
-    # cuando se comparte la pantalla: marca, período y la frase de la semana.
-    ui.output_ui("banda"),
-    # Los filtros son estáticos y el servidor les retraduce la etiqueta cuando
-    # cambia el idioma (`ui.update_select(label=...)`). Si se armaran dentro de
-    # un `render.ui` quedarían bilingües o, peor, se volverían a crear en cada
-    # cambio de idioma y perderían lo que el usuario había elegido.
-    ui.div(
+        ui.tags.script(_JS_TEMA),
+        ui.tags.script(_JS_REVELAR),
+        # Round 2 — "Pieza ejecutiva". La banda es lo primero que ve el cliente
+        # cuando se comparte la pantalla: marca, período y la frase de la semana.
+        ui.output_ui("banda"),
+        # Los filtros son estáticos y el servidor les retraduce la etiqueta cuando
+        # cambia el idioma (`ui.update_select(label=...)`). Si se armaran dentro de
+        # un `render.ui` quedarían bilingües o, peor, se volverían a crear en cada
+        # cambio de idioma y perderían lo que el usuario había elegido.
         ui.div(
-            ui.input_select(
-                "pais_foco", "Mi mercado",
-                choices=PAISES, selected=MERCADO_POR_DEFECTO, width="13rem",
-            ),
-            ui.input_select(
-                "ventana", "Período",
-                choices={k: v[0] for k, v in PERIODOS.items()},
-                selected="52",
-            ),
-            # Aparece sólo con "Entre dos fechas". Ocupar lugar con un
-            # control que no hace nada es peor que no tenerlo.
-            ui.panel_conditional(
-                "input.ventana === 'custom'",
-                ui.input_date_range(
-                    "rango", "",
-                    start=(PRIMERA_SEMANA if ULTIMA_SEMANA is None
-                           else max(PRIMERA_SEMANA,
-                                    ULTIMA_SEMANA - pd.Timedelta(weeks=52))),
-                    end=ULTIMA_SEMANA,
-                    min=PRIMERA_SEMANA, max=ULTIMA_SEMANA,
-                    format="dd/mm/yyyy", separator=" – ", width="100%",
+            ui.div(
+                ui.input_select(
+                    "pais_foco", "Mi mercado",
+                    choices=PAISES, selected=MERCADO_POR_DEFECTO, width="13rem",
                 ),
-                ui.output_ui("aviso_rango"),
-            ),
-            ui.input_select(
-                "categorias_sel", "Contenido",
-                choices={"ambos": "Películas y series", "Films": "Sólo películas",
-                         "TV": "Sólo series"},
-                selected="ambos",
-            ),
-            ui.input_select(
-                "grupo", "Mercados",
-                choices={"todos": "Todos los países", "hispano": "Habla hispana",
-                         "latam": "LATAM", "g7": "G7", "asia": "Asia-Pacífico"},
-                selected="todos",
-            ),
-            ui.input_selectize(
-                "paises", "",
-                choices=PAISES, multiple=True,
-                options={"placeholder": "Agregar un país…"},
-                # Dieciocho países de LATAM en 22rem eran cinco renglones.
-                width="min(100%, 48rem)",
-            ),
-            class_="barra-controles",
-        ),
-        ui.output_ui("fuentes"),
-        class_="barra",
-    ),
-    # Dos vistas del mismo dato, en un navset **oculto**: Shiny suspende los
-    # outputs del panel que no se ve, así que entrar a la presentación no
-    # obliga a calcular los diez gráficos del tablero, ni al revés. Con
-    # `panel_conditional` se calcularían los dos juegos siempre.
-    ui.navset_hidden(
-        # La portada va PRIMERA y es la que se abre. Hasta ahora el que
-        # entraba caía en el tablero: una grilla densa y un número llamado
-        # "gusto propio promedio" que no dice nada solo. Quien abre el link
-        # sin saber qué es esto tiene que poder entenderlo antes de juzgarlo.
-        ui.nav_panel("", inicio_ui("inicio"), value="inicio"),
-        ui.nav_panel("", modelo_ui("modelo"), value="modelo"),
-        ui.nav_panel("", trivia_ui("trivia"), value="trivia"),
-        ui.nav_panel(
-            "",
-            kpis_ui("kpis"),
-            # Los gráficos primero. Había que bajar dos pantallas —cuatro en un
-            # celular— para ver el primero de un tablero. La frase de la semana
-            # ya está en la banda; el resumen y las agujas vienen después de
-            # lo que resumen.
-            ui.output_ui("actos"),
-            narrativa_ui("narrativa"),
-            ui.card(
-                ui.card_header(ui.output_text("titulo_medidores")),
-                ui.layout_column_wrap(
-                    output_widget("med_gusto", height="190px"),
-                    output_widget("med_alcance", height="190px"),
-                    output_widget("med_rotacion", height="190px"),
-                    output_widget("med_cobertura", height="190px"),
-                    width="15rem",
-                    gap="0.5rem",
-                    heights_equal="row",
+                ui.input_select(
+                    "ventana", "Período",
+                    choices={k: v[0] for k, v in PERIODOS.items()},
+                    selected="52",
                 ),
-                ui.div(ui.output_text("pie_medidores"), class_="medidores-pie"),
-                class_="medidores-card mt-3",
+                # Aparece sólo con "Entre dos fechas". Ocupar lugar con un
+                # control que no hace nada es peor que no tenerlo.
+                ui.panel_conditional(
+                    "input.ventana === 'custom'",
+                    ui.input_date_range(
+                        "rango", "",
+                        start=(PRIMERA_SEMANA if ULTIMA_SEMANA is None
+                               else max(PRIMERA_SEMANA,
+                                        ULTIMA_SEMANA - pd.Timedelta(weeks=52))),
+                        end=ULTIMA_SEMANA,
+                        min=PRIMERA_SEMANA, max=ULTIMA_SEMANA,
+                        format="dd/mm/yyyy", separator=" – ", width="100%",
+                    ),
+                    ui.output_ui("aviso_rango"),
+                ),
+                ui.input_select(
+                    "categorias_sel", "Contenido",
+                    choices={"ambos": "Películas y series", "Films": "Sólo películas",
+                             "TV": "Sólo series"},
+                    selected="ambos",
+                ),
+                ui.input_select(
+                    "grupo", "Mercados",
+                    choices={"todos": "Todos los países", "hispano": "Habla hispana",
+                             "latam": "LATAM", "g7": "G7", "asia": "Asia-Pacífico"},
+                    selected="todos",
+                ),
+                ui.input_selectize(
+                    "paises", "",
+                    choices=PAISES, multiple=True,
+                    options={"placeholder": "Agregar un país…"},
+                    # Dieciocho países de LATAM en 22rem eran cinco renglones.
+                    width="min(100%, 48rem)",
+                ),
+                class_="barra-controles",
             ),
-            value="tablero",
+            ui.output_ui("fuentes"),
+            class_="barra",
         ),
-        ui.nav_panel("", laminas_ui("laminas"), value="presentacion"),
-        id="vista",
-    ),
-    title=ui.output_text("titulo_pagina"),
-    theme=TEMA,
-    fillable=False,
-)
+        # Dos vistas del mismo dato, en un navset **oculto**: Shiny suspende los
+        # outputs del panel que no se ve, así que entrar a la presentación no
+        # obliga a calcular los diez gráficos del tablero, ni al revés. Con
+        # `panel_conditional` se calcularían los dos juegos siempre.
+        ui.navset_hidden(
+            # La portada va PRIMERA y es la que se abre. Hasta ahora el que
+            # entraba caía en el tablero: una grilla densa y un número llamado
+            # "gusto propio promedio" que no dice nada solo. Quien abre el link
+            # sin saber qué es esto tiene que poder entenderlo antes de juzgarlo.
+            ui.nav_panel("", inicio_ui("inicio"), value="inicio"),
+            ui.nav_panel("", modelo_ui("modelo"), value="modelo"),
+            ui.nav_panel("", trivia_ui("trivia"), value="trivia"),
+            ui.nav_panel(
+                "",
+                kpis_ui("kpis"),
+                # Los gráficos primero. Había que bajar dos pantallas —cuatro en un
+                # celular— para ver el primero de un tablero. La frase de la semana
+                # ya está en la banda; el resumen y las agujas vienen después de
+                # lo que resumen.
+                ui.output_ui("actos"),
+                narrativa_ui("narrativa"),
+                ui.card(
+                    ui.card_header(ui.output_text("titulo_medidores")),
+                    ui.layout_column_wrap(
+                        output_widget("med_gusto", height="190px"),
+                        output_widget("med_alcance", height="190px"),
+                        output_widget("med_rotacion", height="190px"),
+                        output_widget("med_cobertura", height="190px"),
+                        width="15rem",
+                        gap="0.5rem",
+                        heights_equal="row",
+                    ),
+                    ui.div(ui.output_text("pie_medidores"), class_="medidores-pie"),
+                    class_="medidores-card mt-3",
+                ),
+                value="tablero",
+            ),
+            ui.nav_panel("", laminas_ui("laminas"), value="presentacion"),
+            id="vista",
+        ),
+        # La misma franja que lleva la cocina, en el renglón de arriba de todo.
+        # Ahí estaba el nombre del tablero, que la portada y la banda ya dicen.
+        title=ui.output_ui("franja"),
+        window_title=f"{t('app_titulo', idioma)} · {theme.AUTOR}",
+        theme=TEMA,
+        fillable=False,
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -1505,6 +1547,25 @@ def server(input, output, session):
     @reactive.calc
     def tk() -> dict:
         return tema(bool(input.oscuro()))
+
+    @render.ui
+    def franja():
+        lg = lang()
+        # La dirección completa y no "./": shinyapps.io agrega un <base> con
+        # la de su servidor interno y un enlace relativo llevaría ahí.
+        inicio = (session.clientdata.url_pathname() if config.HAY_INICIO
+                  else config.SITIO_INICIO_GITHUB)
+        cocina = (f"{inicio}?ver=cocina&" if config.HAY_COCINA
+                  else f"{config.SITIO_COCINA}?")
+        return ui.tags.nav(
+            ui.a(ui.tags.b(f"← {theme.AUTOR}"),
+                 ui.span(t("franja_inicio", lg)),
+                 href=f"{inicio}?lang={lg}"),
+            ui.a(ui.span(t("franja_otro", lg)), " ",
+                 t("franja_cocina", lg), " →",
+                 href=f"{cocina}lang={lg}"),
+            class_="franja", aria_label=theme.AUTOR,
+        )
 
     @reactive.effect
     def _sincronizar_tema():
@@ -1652,10 +1713,6 @@ def server(input, output, session):
     # ----------------------------------------------------------------- #
     # Encabezado
     # ----------------------------------------------------------------- #
-    @render.text
-    def titulo_pagina():
-        return t("app_titulo", lang())
-
     # Las etiquetas de los filtros se retraducen en vez de volver a crearse.
     # Armarlas dentro de un `render.ui` las dejaría bilingües o, peor, las
     # recrearía en cada cambio de idioma perdiendo la selección del usuario.
@@ -2815,4 +2872,63 @@ def server(input, output, session):
         ui.notification_show("Datos actualizados", type="message", duration=5)
 
 
-app = App(app_ui, server)
+def _pagina_inicio() -> str:
+    html = (config.CARPETA_INICIO / "index.html").read_text(encoding="utf-8")
+    datos = 'data-netflix="./?ver=netflix"'
+    if config.HAY_COCINA:
+        datos += ' data-cocina="./?ver=cocina"'
+    return html.replace("<body", f"<body {datos}", 1)
+
+
+def _pagina_cocina() -> str:
+    """La cocina, con sus archivos en `cocina/` y los precios al día.
+
+    Los datos se leen de GitHub, donde los actualiza su robot: así no hay que
+    volver a publicar esta app cada semana. Si GitHub no contesta, se usa la
+    copia que viajó con la última publicación.
+    """
+    html = (config.CARPETA_COCINA / "index.html").read_text(encoding="utf-8")
+    # Las opiniones que esperan permiso son para mirar en la PC: acá no van.
+    html = re.sub(r"<script>/\*.*?</script>\n?", "", html, flags=re.S)
+    html = re.sub(r'(href|src)="(?!https?:|#|data:)', r'\1="cocina/', html)
+    html = re.sub(
+        r'<script src="(cocina/datos\.js[^"]*)"></script>',
+        lambda m: (f'<script src="{config.SITIO_COCINA}datos.js"></script>\n'
+                   "<script>window.DATOS || document.write('<script src=\""
+                   + m.group(1) + "\"><\\/script>')</script>"),
+        html, count=1)
+    return html.replace("<body", '<body data-ruta="cocina/" data-inicio="./?" '
+                                 'data-netflix="./?ver=netflix&amp;"', 1)
+
+
+class _Sitio(App):
+    """El sitio de Alberto, entero en una sola dirección.
+
+    Lo pidió el 2026-12-31: su link de producción abre el inicio y los
+    proyectos son secciones. `/` muestra el inicio, `/?ver=netflix` este
+    tablero y `/?ver=cocina` la cocina. El inicio y la cocina son páginas
+    fijas: no abren una sesión de Shiny.
+    """
+
+    async def __call__(self, scope, receive, send):
+        if (
+            config.HAY_INICIO
+            and scope["type"] == "http"
+            and scope["path"].removeprefix(scope.get("root_path", "")) in ("", "/")
+        ):
+            ver = parse_qs(scope["query_string"].decode()).get("ver", [""])[0]
+            if ver != "netflix":
+                pagina = (_pagina_cocina() if ver == "cocina" and config.HAY_COCINA
+                          else _pagina_inicio())
+                await HTMLResponse(pagina)(scope, receive, send)
+                return
+        await super().__call__(scope, receive, send)
+
+
+_ESTATICOS = {}
+if config.HAY_INICIO:
+    _ESTATICOS["/"] = config.CARPETA_INICIO
+if config.HAY_COCINA:
+    _ESTATICOS["/cocina"] = config.CARPETA_COCINA
+
+app = _Sitio(app_ui, server, static_assets=_ESTATICOS or None)

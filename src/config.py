@@ -166,3 +166,15 @@ SENAL_FUENTE_VIEJA_DIAS = int(os.getenv("GTI_FUENTE_VIEJA_DIAS") or 10)
 # mercado de los 93 baja de 32 títulos, así que el gráfico nunca sale vacío.
 AFINIDAD_PISO_GLOBAL = int(os.getenv("GTI_AFINIDAD_PISO_GLOBAL") or 20)
 AFINIDAD_PISO_LOCAL = int(os.getenv("GTI_AFINIDAD_PISO_LOCAL") or 4)
+
+# El sitio del que este tablero es una sección. La página de inicio la sirve
+# esta misma app: `publicar.ps1` copia acá la carpeta `web` del proyecto
+# `inicio`, que es donde se edita. Sin esa copia (el repositorio público no la
+# trae) la app abre el tablero directo y el enlace va a la versión de GitHub.
+CARPETA_INICIO = APP_DIR / "inicio"
+HAY_INICIO = (CARPETA_INICIO / "index.html").exists()
+# Lo mismo con el otro proyecto, que se edita en `que-cocino`.
+CARPETA_COCINA = APP_DIR / "cocina"
+HAY_COCINA = HAY_INICIO and (CARPETA_COCINA / "index.html").exists()
+SITIO_INICIO_GITHUB = "https://alberto100001.github.io/"
+SITIO_COCINA = "https://alberto100001.github.io/que-cocino/"

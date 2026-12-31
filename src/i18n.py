@@ -36,6 +36,9 @@ TEXTOS: dict[str, dict[str, str]] = {
         "f_paises": "Países",
         "ajustes": "Ajustes",
         "sello_borrador": "Borrador",
+        "franja_inicio": "Volver al inicio",
+        "franja_otro": "Otro proyecto:",
+        "franja_cocina": "¿Qué cocino?",
         "barra_periodo": "Período",
         "barra_contenido": "Contenido",
         "barra_mercados": "Mercados",
@@ -52,12 +55,12 @@ TEXTOS: dict[str, dict[str, str]] = {
         "expl_promedio": "promedio ponderado: {pct}%",
         "lam_expl_rotulo": "Cómo se lee este índice",
         "lam_expl_titular": "{n} de los 10 títulos que {pais} puso en su Top 10 casi no existen fuera de {pais}.",
-        "lam_expl_pie": "<b>Así se calcula.</b> De cada título del Top 10 de un país preguntamos en qué porcentaje de los países del mundo entró. Se promedian esos porcentajes, pesando más los primeros puestos. <b>El índice es lo que falta para llegar al 100%.</b> Un país que ve exactamente lo que ve el mundo da 0; uno cuyo Top 10 no aparece en ningún otro lado da 1. Acá: 100% − {prom} = <b>{indice}</b>.",
-        "lam_expl_pie_corto": "<b>Así se calcula.</b> De cada título del Top 10 preguntamos en qué porcentaje de los países del mundo entró; se promedian pesando más los primeros puestos, y el índice es lo que falta para llegar al 100%. Acá: 100% − {prom} = <b>{indice}</b>.",
-        "ficha_rinde": "lo que rinde acá",
+        "lam_expl_pie": "<b>Así se calcula.</b> De cada título del Top 10 de un país preguntamos en qué porcentaje de los países del mundo entró. Se promedian esos porcentajes, pesando más los primeros puestos. <b>El índice es lo que falta para llegar al 100%.</b> Un país que ve exactamente lo que ve el mundo da 0; uno cuyo Top 10 no aparece en ningún otro lado da 1. Aquí: 100% − {prom} = <b>{indice}</b>.",
+        "lam_expl_pie_corto": "<b>Así se calcula.</b> De cada título del Top 10 preguntamos en qué porcentaje de los países del mundo entró; se promedian pesando más los primeros puestos, y el índice es lo que falta para llegar al 100%. Aquí: 100% − {prom} = <b>{indice}</b>.",
+        "ficha_rinde": "lo que rinde aquí",
         "ficha_no_rinde": "lo que no",
         "lam_expl_alcance": " Ojo con el alcance: esto es <b>una semana y sólo películas</b>, porque un Top 10 es una lista semanal. El índice que usa el resto de la presentación promedia las {semanas} semanas y las dos categorías, y para {pais} da <b>{panel}</b>.",
-        "lam_6_limite": "<b>Y lo que este dato no contesta.</b> No hay plata acá: el Top 10 no publica ingresos ni costos, así que \"necesita catálogo propio\" es una dirección, no un presupuesto. Cuánto cuesta ese catálogo y cuánto rinde son preguntas para los números de la casa, no para esta fuente.",
+        "lam_6_limite": "<b>Y lo que este dato no contesta.</b> Aquí no hay dinero: el Top 10 no publica ingresos ni costos, así que \"necesita catálogo propio\" es una dirección, no un presupuesto. Cuánto cuesta ese catálogo y cuánto rinde son preguntas para los números de la casa, no para esta fuente.",
         "portada_tapas": "lo más visto de la semana",
         # --- La portada ------------------------------------------------
         "esc_cero": "0 · ve lo mismo que el mundo",
@@ -77,7 +80,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "inicio_mapa": "El mismo índice, país por país. Cuanto más <b>intenso</b> "
                        "el violeta, más propio es el gusto. Los mercados "
                        "que no se ven a esta escala van como un punto.",
-        "inicio_mapa_pie": "Pasá el mouse o tocá un país para ver su índice. "
+        "inicio_mapa_pie": "Pasa el mouse o toca un país para ver su índice. "
                            "En gris, donde Netflix no publica un Top 10.",
         "mapa_menos": "Como el mundo",
         "mapa_mas": "Más propio",
@@ -104,17 +107,17 @@ TEXTOS: dict[str, dict[str, str]] = {
                          "ordenados por cuántos de los {total} países "
                          "los pusieron en su Top 10.",
         # --- La vista del modelo ---------------------------------------
-        "mod_sin_modelo": "Todavía no hay modelo entrenado. Corré "
+        "mod_sin_modelo": "Todavía no hay modelo entrenado. Corre "
                           "<code>python -m src.modelo</code>.",
         "mod_rotulo": "El modelo, por dentro",
         "mod_titulo": "¿Sigue la semana que viene?",
         "mod_bajada": "Un título que hoy está en el Top 10 de un país, "
                       "¿sigue estando el martes que viene? El modelo "
-                      "contesta con una probabilidad, y acá está todo lo "
+                      "contesta con una probabilidad, y aquí está todo lo "
                       "que hace falta para discutirla.",
         "mod_ahora_tit": "Lo que dice para {pais} esta semana",
         "mod_ahora": "Es la predicción que todavía no se puede puntuar: "
-                     "Netflix publica el martes y recién ahí se sabe. "
+                     "Netflix publica el martes y sólo entonces se sabe. "
                      "<b>Verde</b>, 80% o más; <b>rojo</b>, menos de 40%.",
         "mod_col_prob": "Probabilidad de seguir",
         "mod_cuanto_tit": "Cuánto acierta",
@@ -145,7 +148,7 @@ TEXTOS: dict[str, dict[str, str]] = {
                    "Esto compara lo que dijo con lo que pasó: la diagonal "
                    "es la calibración perfecta y el tamaño del punto es "
                    "cuántos casos hay en ese tramo.",
-        "mod_cal_honesto": "<b>Acá falla.</b> Entre 50% y 80% el modelo "
+        "mod_cal_honesto": "<b>Aquí falla.</b> Entre 50% y 80% el modelo "
                            "queda <b>sobreconfiado</b>: dice 75% y pasa 68%. "
                            "Para ordenar títulos sirve igual, pero si se "
                            "usara la probabilidad como número —para "
@@ -173,7 +176,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "mod_metodo": "<b>Método.</b> Regresión logística ajustada por "
                       "IRLS en numpy, sin scikit-learn: arrastra scipy "
                       "(~100 MB) y además no devuelve errores estándar, así "
-                      "que no daría p-valores. Los de acá salen de la "
+                      "que no daría p-valores. Los de aquí salen de la "
                       "inversa del Hessiano en el óptimo, que es la matriz "
                       "de covarianzas de los coeficientes.",
         "var_(constante)": "(constante)",
@@ -197,7 +200,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "ver_modelo": "El modelo",
         # --- La trivia ---------------------------------------------------
         "triv_rotulo": "Doce preguntas",
-        "triv_titulo": "¿Cuánto creés que sabés del gusto global?",
+        "triv_titulo": "¿Qué tan bien conoces el gusto global?",
         "triv_bajada": "Las respuestas salen del dato de esta semana, no de "
                        "un guión. Al final de cada una está el número real y "
                        "dónde vive dentro del tablero.",
@@ -214,7 +217,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "triv_ir_presentacion": "Verlo en la presentación →",
         "triv_ir_modelo": "Verlo en el modelo →",
         "triv_final_tit": "{aciertos} de {total}",
-        "triv_final_todo": "Las doce. O ya conocías el tablero, o tenés "
+        "triv_final_todo": "Las doce. O ya conocías el tablero, o tienes "
                            "buen olfato para los datos.",
         "triv_final_casi": "Bien. Las que fallaste son las que más dicen: "
                            "son los lugares donde la intuición y el dato no "
@@ -298,7 +301,7 @@ TEXTOS: dict[str, dict[str, str]] = {
                           "diecisiete semanas en el Top 10: ¿qué chance "
                           "tiene de seguir la semana que viene?",
         "triv_aguante_dato": "{viejo}. En el mismo puesto {puesto}, uno que "
-                             "recién entró tiene {nuevo}. Es al revés de lo "
+                             "acaba de entrar tiene {nuevo}. Es al revés de lo "
                              "que parece: el veterano no está por caerse, "
                              "está probando que aguanta.",
         # --- Lámina: los barridos completos ------------------------------
@@ -349,7 +352,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "inicio_puerta_pres_sub": "Nueve láminas con los hallazgos, para pasar "
                                   "de corrido. Se descarga.",
         "rango_ok": "{n} semanas en el rango.",
-        "rango_vacio": "No hay ninguna semana entre esas dos fechas. Ampliá el rango.",
+        "rango_vacio": "No hay ninguna semana entre esas dos fechas. Amplía el rango.",
         "fm_titulo": "{pais} frente al mundo",
         "fm_indice": "Gusto propio",
         "fm_puesto": "Puesto",
@@ -384,20 +387,20 @@ TEXTOS: dict[str, dict[str, str]] = {
         "pie_descarga": "Se descarga como una página web: se abre con doble clic y se imprime a PDF desde el navegador.",
         "ver_tablero": "Volver al tablero",
         "lam_6_sin_datos": "El período elegido es demasiado corto para "
-                           "sacar conclusiones. Ampliá la ventana.",
+                           "sacar conclusiones. Amplía la ventana.",
         "lam_3_uno_solo": "En {pais}, «{titulo}» hizo {x} lo esperable. Es el "
                           "único título con datos suficientes en este período.",
         "lam_3_uno_solo_pie": "Con un solo título no hay contraste que mostrar. "
-                              "Ampliá el período y aparecen los dos extremos: "
-                              "lo que rinde de más acá y lo que rinde de menos.",
+                              "Amplía el período y aparecen los dos extremos: "
+                              "lo que rinde de más aquí y lo que rinde de menos.",
         "lam_2_corto": "El período elegido es demasiado corto para comparar "
                        "el gusto de los países.",
         "lam_2_corto_pie": "El índice de un país se promedia sobre sus "
                            "semanas, y con menos de {minimo} ese promedio "
-                           "mide ruido, no gusto. Elegí un período más largo "
+                           "mide ruido, no gusto. Elige un período más largo "
                            "y esta lámina vuelve.",
         "lam_sin_datos_rotulo": "Sin datos",
-        "lam_sin_datos": "El filtro activo no deja ninguna fila. Ampliá el período o sacá algún país.",
+        "lam_sin_datos": "El filtro activo no deja ninguna fila. Amplía el período o quita algún país.",
         "lam_0_pie": "{periodo} · {paises} países · {semanas} semanas. Esta semana, «{titulo}» estuvo en el Top 10 del {pct} del mapa.",
         "lam_1_rotulo": "Lo que el mundo mira a la vez",
         "pantalla_completa": "Pantalla completa",
@@ -440,16 +443,16 @@ TEXTOS: dict[str, dict[str, str]] = {
         "lam_5_pie": "Esto dice cuánto espacio de programación hay que reponer por mes. El eje no es el calendario: es la edad del título. <b>Es la curva de {pais}, no la del mundo</b>: en promedio, los países retienen {global_s2} a la semana 2.",
         "lam_6_rotulo": "Qué hacer con esto",
         "lam_6_titular": "Tres decisiones salen de estos datos.",
-        "lam_6_p1": "<b>Catálogo propio donde el gusto se despega.</b> {pais} no se programa con la lista global; en {mercado}, «{titulo}» es la clase de título que rinde acá y no afuera.",
-        "lam_6_p1_mismo": "<b>Catálogo propio donde el gusto se despega.</b> {pais} es el mercado que más se despega de la lista global, y «{titulo}» es la clase de título que rinde acá y no afuera.",
+        "lam_6_p1": "<b>Catálogo propio donde el gusto se despega.</b> {pais} no se programa con la lista global; en {mercado}, «{titulo}» es la clase de título que rinde aquí y no afuera.",
+        "lam_6_p1_mismo": "<b>Catálogo propio donde el gusto se despega.</b> {pais} es el mercado que más se despega de la lista global, y «{titulo}» es la clase de título que rinde aquí y no afuera.",
         "lam_6_p2": "<b>Licencias por bloque.</b> {pais} y {gemelo} comparten buena parte del Top 10: se negocian juntos, no uno por uno.",
         "lam_6_p3": "<b>Reposición según la curva.</b> Con {s2} de supervivencia a la semana 2, el calendario de estrenos se arma por mes, no por trimestre.",
         "lam_6_pie": "Dos límites del dato, dichos de frente: el Top 10 es un <b>puesto</b> y no un volumen —el #1 de Uruguay y el de Estados Unidos no son la misma cantidad de nada— y esto mide lo que se ve <b>en Netflix</b>, no el mercado audiovisual. El cruce con TMDB cubre el {cobertura} de las filas.",
         "f_mercado": "Mi mercado",
-        "g_afinidad": "Qué rinde acá y qué no",
+        "g_afinidad": "Qué rinde aquí y qué no",
         "g_afinidad_sub": "Veces que el título rindió en {pais} lo que le tocaría si su éxito se repartiera parejo entre los {paises} países. El reparto parejo es una convención: el Top 10 no trae volumen por país.",
         "eje_afinidad": "Veces lo esperable",
-        "af_semanas_aca": "Semanas acá",
+        "af_semanas_aca": "Semanas aquí",
         "af_semanas_mundo": "Semanas en todo el mundo",
         "g_gemelos": "Mercados que se programan juntos",
         "g_gemelos_sub": "Cuánto se solapa el Top 10 de {pais} con el de cada otro mercado, sobre el período elegido.",
@@ -489,13 +492,13 @@ TEXTOS: dict[str, dict[str, str]] = {
     "lam_4_referencia": (
         "<b>Contra qué se lee.</b> La mediana de {pais} contra los otros "
         "{cuantos} mercados es {mediana}. Un porcentaje de parecido solo no "
-        "se puede leer: {alto} dice algo recién al lado de ese número."
+        "se puede leer: {alto} dice algo sólo al lado de ese número."
     ),
     "lam_0_alcance": (
         "<b>De qué está hecho esto.</b> El Top 10 semanal que Netflix publica "
         "para {total} países; opera en más de 190. Es un <b>orden, no un "
         "volumen</b>: dice qué estuvo primero, no cuánta gente lo vio. El "
-        "puesto 1 de Uruguay y el de Brasil pesan igual acá, y es a "
+        "puesto 1 de Uruguay y el de Brasil pesan igual aquí, y es a "
         "propósito — sin audiencia por país, un mercado un voto es el único "
         "reparto que el dato sostiene. El índice se usa para <b>ordenar</b> "
         "mercados, no para leer su tercera cifra. Todo lo que sigue hay que "
@@ -544,14 +547,14 @@ TEXTOS: dict[str, dict[str, str]] = {
         "g_origen": "De dónde viene lo que mira {pais}",
         "g_origen_sub": "País de origen de lo que ocupa su Top 10, según TMDB. En violeta, lo propio",
         "g_tipo": "El índice, por separado: películas y series",
-        "g_tipo_sub": "En {n} de {total} países las películas son más propias que las series. Acá, donde más se separan, y tu mercado",
+        "g_tipo_sub": "En {n} de {total} países las películas son más propias que las series. Aquí, donde más se separan, y tu mercado",
         "g_buscador": "Buscar un título",
         "g_buscador_sub": "Su recorrido completo desde julio de 2021. No depende de los filtros",
         "punto_mundo": "País promedio",
         "eje_cuota_top10": "Parte del Top 10",
         "origen_otros": "Otros {n} países",
-        "tipo_un_solo": "Para comparar hacen falta las dos listas:<br>elegí «Películas y series» en Contenido.",
-        "rec_elegir": "Escribí un título…",
+        "tipo_un_solo": "Para comparar hacen falta las dos listas:<br>elige «Películas y series» en Contenido.",
+        "rec_elegir": "Escribe un título…",
         "rec_paises": "Países con el título en su Top 10",
         "rec_primeros": "Países donde fue #1",
         "rec_en_mercado": "Semanas en el Top 10 de {pais}",
@@ -655,7 +658,7 @@ TEXTOS: dict[str, dict[str, str]] = {
 
         # --- Estados vacíos ---
         "sin_datos": "No hay datos para este filtro.",
-        "sin_datos_ayuda": "Probá ampliar el período o sumar países.",
+        "sin_datos_ayuda": "Prueba ampliar el período o sumar países.",
         "sin_cruce": (
             "Todavía no hay suficiente cruce con TMDB para esta lectura. "
             "Cobertura actual: {cobertura}."
@@ -684,6 +687,9 @@ TEXTOS: dict[str, dict[str, str]] = {
         "f_paises": "Countries",
         "ajustes": "Settings",
         "sello_borrador": "Draft",
+        "franja_inicio": "Back to home",
+        "franja_otro": "Another project:",
+        "franja_cocina": "What can I cook?",
         "barra_periodo": "Period",
         "barra_contenido": "Content",
         "barra_mercados": "Markets",
