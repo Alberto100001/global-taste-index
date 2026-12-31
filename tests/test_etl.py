@@ -13,7 +13,7 @@ import pathlib
 import pandas as pd
 import pytest
 
-from src import config, metrics, theme
+from src import config, metrics, narrative, theme
 from src.etl import match, pipeline
 from src.etl.sources import netflix
 
@@ -110,6 +110,7 @@ def test_un_derivado_no_le_saca_el_lugar_al_original(monkeypatch):
         match.tmdb, "buscar",
         lambda titulo, tipo, anio=None: [derivado] if anio else [original, posterior])
     monkeypatch.setattr(match.tmdb, "detalle", lambda id_, tipo: {"tmdb_id": id_})
+    monkeypatch.setattr(match.tmdb, "poster_en_ingles", lambda id_, tipo: None)
     assert match.cruzar("Love Is Blind", "TV", 2021)["tmdb_id"] == 1
 
 
@@ -527,7 +528,7 @@ def test_todo_texto_llega_a_contraste_AA(oscuro):
 def test_los_rellenos_de_dato_se_ven_contra_el_fondo(oscuro):
     """3:1 para lo que es dato. `ausencia` queda afuera a propósito."""
     tk = theme.tema(oscuro)
-    for clave in ("principal", "acento"):
+    for clave in ("principal", "acento", "propio", "comun", "foco"):
         ratio = _contraste(tk[clave], tk["surface"])
         assert ratio >= 3.0, f"{clave} ({tk[clave]}) da {ratio:.2f}:1"
 
@@ -563,7 +564,7 @@ def test_las_lineas_del_multilinea_se_separan_dentro_de_su_familia(oscuro):
     """
     tk = theme.tema(oscuro)
     lineas = tk["lineas"]
-    for familia, nombre in ((lineas[:3], "navy"), (lineas[3:], "ámbar")):
+    for familia, nombre in ((lineas[:3], "violeta"), (lineas[3:], "gris")):
         for i in range(len(familia) - 1):
             ratio = _contraste(familia[i], familia[i + 1])
             assert ratio >= 1.25, (
@@ -1114,3 +1115,33 @@ def test_la_supervivencia_cuenta_titulo_por_pais():
     filas = [(p, "A", 1) for p in "WXYZ"] + [("W", "A", 2)]
     r = pd.DataFrame(filas, columns=["pais", "clave", "semanas_en_top10"])
     assert float(metrics.curva_de_vida(r).iloc[1]["supervivencia"]) == 25.0
+
+
+# --- La narrativa no se repite ---------------------------------------------
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_el_lider_de_la_semana_se_nombra_en_una_sola_vineta(lang):
+    """"Emily in Paris" abría tres viñetas seguidas con el mismo dato."""
+    h = {"lider": {"titulo": "Emily", "paises": 92, "de": 93, "alcance": .99},
+         "mas_visto": {"titulo": "Emily", "horas": 77_500_000}}
+    v = narrative.vinetas(h, lang)
+    con_ella = [x["texto"] for g in v.values() for x in g if "Emily" in x["texto"]]
+    assert len(con_ella) == 1
+    assert "92" in con_ella[0] and "77" in con_ella[0], "perdió un dato al juntarse"
+
+
+def test_lo_mas_visto_va_aparte_si_es_otro_titulo():
+    h = {"lider": {"titulo": "Emily", "paises": 92, "de": 93, "alcance": .99},
+         "mas_visto": {"titulo": "Otra", "horas": 77_500_000}}
+    textos = [x["texto"] for g in narrative.vinetas(h, "es").values() for x in g]
+    assert any("Otra" in x for x in textos)
+
+
+# --- El póster en el idioma de la página -----------------------------------
+def test_la_tapa_sigue_al_idioma_y_cae_a_la_de_siempre():
+    df = pd.DataFrame({"titulo": ["a", "b", "c"],
+                       "poster_path": ["/a_es", "/b_es", None],
+                       "poster_path_en": ["/a_en", None, None]})
+    assert metrics.tapas_por_titulo(df, "en") == {"a": "/a_en", "b": "/b_es"}
+    assert metrics.tapas_por_titulo(df, "es") == {"a": "/a_es", "b": "/b_es"}
+    viejo = df.drop(columns="poster_path_en")
+    assert metrics.tapas_por_titulo(viejo, "en")["a"] == "/a_es"

@@ -36,6 +36,18 @@ vacantes y el portafolio compartan un color vale más que la originalidad.
 - Cualquier par de colores que aparezca junto: 1,8:1 después de simular
   deuteranopia.
 
+## Un color, un significado
+
+Hasta el 2026-12-30 el ámbar quería decir "serie" en un gráfico, "gusto
+propio" en otro, "rinde de más" en la lámina 04 y "rinde de menos" en el
+tablero. El mismo color con cuatro sentidos obliga a releer cada leyenda.
+
+- `principal` (azul) y `acento` (ámbar): **película y serie**. El azul es
+  además la tinta por defecto de un gráfico de una sola serie.
+- `propio` (violeta): **cuánto es de acá y no del mundo** — el índice, lo que
+  rinde de más, lo que se produce en casa. `comun` (gris) es el otro extremo.
+- `foco`: **lo que se está señalando**, casi siempre el mercado elegido.
+
 `tests/test_etl.py` verifica los tres. Si alguien toca un color y rompe un
 umbral, falla el test, que es la única manera de que esto no se desarme en el
 próximo rediseño.
@@ -80,12 +92,17 @@ CLARO = {
     "ausencia": "#C4C1B9",   # 1,71:1 a propósito; ver el docstring
     # Seis líneas distinguibles sólo por color es algo que ninguna paleta
     # accesible puede dar. Por eso el multilínea rotula al final de cada línea
-    # y además agrupa: los tres primeros tonos son la familia del navy y los
-    # tres últimos la del ámbar, así "los azules" y "los ámbar" se leen como
-    # dos grupos antes de leer un solo nombre.
-    "lineas": ("#15375F", "#1F4E8C", "#5B87B5",
-               "#8A5A1A", "#C27C21", "#D9A86B"),
-    "label_en_relleno": "#ffffff",
+    # y además agrupa: los tres primeros tonos son la familia de `propio` y
+    # los tres últimos la de `comun`, así "los violetas" y "los grises" se
+    # leen como dos grupos antes de leer un solo nombre.
+    "lineas": ("#3E1F78", "#6B3FB0", "#9A78D0",
+               "#3F3E3A", "#6F6D67", "#918F88"),
+    "propio": "#6B3FB0",     # 6,72:1
+    "comun": "#8C8A84",      # 3,27:1
+    "foco": "#0b0b0b",
+    # De "ve lo mismo que el mundo" a "ve lo que no ve nadie". Un solo tono:
+    # el índice es una cantidad, no dos bandos.
+    "rampa_propio": ("#E9E2F7", "#C9B6EA", "#9A78D0", "#6B3FB0", "#3E1F78"),
     "rojo": "#E50914",   #  4,55:1
 }
 
@@ -108,9 +125,12 @@ OSCURO = {
     "principal": "#A8CDF5",  # 10,01:1
     "acento": "#9A631C",     #  3,29:1
     "ausencia": "#55524C",   #  2,12:1 a propósito
-    "lineas": ("#CFE2F8", "#8FBDF0", "#5A86AE",
-               "#E0A24A", "#B87C28", "#8A5A1A"),
-    "label_en_relleno": "#ffffff",
+    "lineas": ("#E3D6FF", "#B79CF2", "#8F74D6",
+               "#E4E2DA", "#ABA89F", "#7F7D77"),
+    "propio": "#B79CF2",     #  7,13:1
+    "comun": "#7F7D77",      #  4,02:1
+    "foco": "#f0efec",
+    "rampa_propio": ("#40365F", "#5F4C96", "#8C70D2", "#B79CF2", "#E6DBFF"),
     "rojo": "#F6464F",   #  4,65:1
 }
 

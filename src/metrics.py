@@ -252,9 +252,35 @@ class Kpi:
     etiqueta: str
     valor: str
     delta_texto: str
-    direccion: str  # "sube" | "baja" | "neutro"
+    # "sube" | "baja" (mejor o peor) · "mas" | "menos" (sin juicio) · "neutro"
+    direccion: str
     icono: str
     ayuda: str | None = None
+
+
+def tapas_por_titulo(titulos: pd.DataFrame, lang: str = "es") -> dict[str, str]:
+    """título → `poster_path`, en el idioma de la página cuando existe.
+
+    TMDB tiene un póster por idioma y el ETL traía sólo el castellano, así que
+    con la app en inglés —que es como se abre— las tapas decían otra cosa. Los
+    paquetes anteriores a ese cambio no tienen la columna en inglés: ahí, y en
+    el título al que le falte, se usa la de siempre.
+    """
+    if titulos is None or titulos.empty or "poster_path" not in titulos.columns:
+        return {}
+    tapa = titulos["poster_path"]
+    if lang == "en" and "poster_path_en" in titulos.columns:
+        tapa = titulos["poster_path_en"].where(titulos["poster_path_en"].notna(), tapa)
+    hay = tapa.notna()
+    return dict(zip(titulos.loc[hay, "titulo"].astype(str), tapa[hay].astype(str)))
+
+
+def _sin_juicio(direccion: str) -> str:
+    """La flecha sin el verde ni el rojo.
+
+    Que un país vea cosas más propias no es bueno ni malo. Verde decía que sí.
+    """
+    return {"sube": "mas", "baja": "menos"}.get(direccion, direccion)
 
 
 def _direccion(actual, previo, mejor_si_sube: bool = True) -> str:
@@ -342,7 +368,7 @@ def kpis(
         Kpi(t("kpi_gusto", lang),
             _miles(gusto, 3, lang) if gusto is not None else "—",
             _delta_texto(gusto, prev_gusto, lang),
-            _direccion(gusto, prev_gusto), "fingerprint",
+            _sin_juicio(_direccion(gusto, prev_gusto)), "fingerprint",
             ayuda=t("aviso_indice", lang)),
     ]
 

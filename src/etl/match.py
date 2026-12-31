@@ -194,5 +194,6 @@ def cruzar(
         if det:
             det["titulo_netflix"] = titulo
             det["coincidencia"] = "exacta"
+            det["poster_path_en"] = tmdb.poster_en_ingles(elegido["id"], tipo=t)
             return det
     return None

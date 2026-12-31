@@ -22,6 +22,9 @@ def _tarjeta(k: Kpi, tk: dict, lang: str):
         color, flecha = tk["bueno"], "arrow-up"
     elif k.direccion == "baja":
         color, flecha = tk["malo"], "arrow-down"
+    elif k.direccion in ("mas", "menos"):
+        color = tk["ink2"]
+        flecha = "arrow-up" if k.direccion == "mas" else "arrow-down"
     else:
         color, flecha = tk["muted"], "minus"
 
@@ -82,10 +85,12 @@ def kpis_server(input, output, session, kpis_calc, tema_calc, lang_calc):
         # `layout_column_wrap` con un ancho mínimo arma tantas columnas iguales
         # como entren: cinco en un monitor o un notebook, dos en un celular.
         # 11rem está calculado para que entren las cinco incluso descontando la
-        # barra lateral en pantallas de 1366 px, que es lo más común.
+        # barra lateral en pantallas de 1366 px, que es lo más común. Por debajo
+        # de 576 px bslib apila todo en una columna; `.kpi-fila` lo evita.
         return ui.layout_column_wrap(
             *[_tarjeta(k, tk, lang) for k in kpis],
             width="11rem",
             gap="0.6rem",
+            class_="kpi-fila",
             heights_equal="row",
         )

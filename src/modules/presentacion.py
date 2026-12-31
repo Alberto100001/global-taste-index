@@ -365,12 +365,9 @@ def laminas_server(
     def tapas() -> dict[str, str]:
         """título → URL del póster. Vacío si el ETL corrió sin TMDB."""
         titulos = datos()[2]
-        if titulos.empty or "poster_path" not in titulos.columns:
-            return {}
-        con_tapa = titulos.dropna(subset=["poster_path"])
         return {
-            str(fila.titulo): f"{TMDB_IMG}{fila.poster_path}"
-            for fila in con_tapa.itertuples()
+            titulo: f"{TMDB_IMG}{path}"
+            for titulo, path in metrics.tapas_por_titulo(titulos, lang()).items()
         }
 
     @reactive.calc
@@ -821,6 +818,7 @@ def _construir(
                        .astype(str).unique()),
                 sorted(primeros["pais"].astype(str).unique()),
                 paleta, lg, alto=400,
+                color=theme.color_categoria(lista, paleta),
             ),
             fichas=[Ficha(tapas.get(lider_tt), lider_tt,
                           f"#1 × {int(conteo.iloc[0])}", t("eje_paises", lg))],
@@ -939,6 +937,7 @@ def _construir(
                 figura=charts.enjambre_de_gusto(
                     gusto, paleta, lg,
                     nombrados=[foco, alto["crudo"], bajo["crudo"]],
+                    foco=foco,
                 ),
             )
         return Lamina(
@@ -1243,6 +1242,10 @@ def _exportar_html(laminas, lg, paleta, sem) -> str:
                 font-variant-numeric:tabular-nums; }}
       /* Una lámina por hoja al imprimir a PDF, que es como esto llega a ser
          un deck de verdad. */
+      @media (max-width:600px) {{
+        .lamina {{ padding:24px 16px 18px; }}
+        .js-plotly-plot text[style*="gti-sigla"] {{ font-size:7.5px !important; }}
+      }}
       @media print {{
         body {{ background:#fff; }}
         .lamina {{ margin:0; max-width:none; box-shadow:none;

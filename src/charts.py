@@ -14,11 +14,13 @@ Reglas que se aplican en todas:
 """
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
-from src import geo
+from src import geo, metrics
 from src.i18n import categoria_label, pais_label, t
 from src.metrics import _miles, fmt_compacto
 from src.theme import FUENTE, ORDEN_CATEGORIA, color_categoria
@@ -114,6 +116,131 @@ def metrics_miles(v: float, lang: str) -> str:
     """Tres decimales con la coma del idioma, sin importar `metrics`."""
     texto = f"{v:.3f}"
     return texto.replace(".", ",") if lang == "es" else texto
+
+
+def _mezclar(a: str, b: str, k: float) -> str:
+    """El color que está a `k` (0–1) del camino entre dos hex."""
+    pa, pb = (
+        [int(c.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)] for c in (a, b)
+    )
+    return "#%02x%02x%02x" % tuple(
+        round(x + (y - x) * k) for x, y in zip(pa, pb)
+    )
+
+
+def _en_rampa(k: float, rampa) -> str:
+    """El color de una rampa de N pasos en la posición `k` (0–1)."""
+    k = min(1.0, max(0.0, float(k))) * (len(rampa) - 1)
+    i = min(int(k), len(rampa) - 2)
+    return _mezclar(rampa[i], rampa[i + 1], k - i)
+
+
+def _tinta_sobre(relleno: str) -> str:
+    """Blanco o negro, el que más contraste dé sobre ese relleno.
+
+    Los números sobre las barras celestes del modo oscuro iban siempre en
+    blanco: 1,65:1, o sea ilegibles. La tinta la decide el fondo.
+    """
+    canales = []
+    for i in (0, 2, 4):
+        c = int(relleno.lstrip("#")[i:i + 2], 16) / 255
+        canales.append(c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4)
+    luz = 0.2126 * canales[0] + 0.7152 * canales[1] + 0.0722 * canales[2]
+    return "#ffffff" if 1.05 / (luz + 0.05) >= (luz + 0.05) / 0.05 else "#000000"
+
+
+def _numeros_afuera(fig: go.Figure, tk: dict) -> None:
+    """El número de cada barra, siempre afuera, derecho y con tinta de texto.
+
+    Con `textposition="auto"` Plotly lo metía adentro cuando entraba, y si
+    entraba justo lo giraba 90°. Afuera se lee igual en todas las barras y no
+    depende del color del relleno.
+
+    Con el número escrito al lado de cada barra, las marcas del eje lo dicen
+    dos veces, y en un celular se giraban para entrar. Se van.
+    """
+    fig.update_traces(
+        textposition="outside", textangle=0, cliponaxis=False,
+        outsidetextfont=dict(color=tk["ink2"], size=12), selector=dict(type="bar"),
+    )
+    fig.update_xaxes(showticklabels=False, showgrid=False, showline=False,
+                     rangemode="tozero")
+    # Lugar para el número de la barra más larga. En píxeles y no como parte
+    # del rango: en una pantalla angosta un 14% del ancho no alcanzaba.
+    fig.update_layout(margin=dict(r=52))
+
+
+def _eje_horas_log(fig: go.Figure, valores: pd.Series, lang: str) -> None:
+    """Las marcas del eje de horas, escritas como el resto del tablero.
+
+    El formato de Plotly usa los prefijos del sistema internacional, así que
+    mil millones de horas salía "1G" al lado de una tarjeta que dice "1B".
+    """
+    v = _num(valores).dropna()
+    v = v[v > 0]
+    if v.empty:
+        return
+    desde, hasta = int(np.floor(np.log10(v.min()))), int(np.ceil(np.log10(v.max())))
+    marcas = [10.0 ** p for p in range(desde, hasta + 1)]
+    fig.update_xaxes(
+        tickmode="array", tickvals=marcas,
+        ticktext=[re.sub(r"[.,]0(?=\D|$)", "", fmt_compacto(m, lang))
+                  for m in marcas],
+    )
+
+
+def _sin_gritar(titulo: str) -> str:
+    """Un título largo publicado todo en mayúsculas, en altas y bajas.
+
+    "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH" se llevaba la mitad del ancho
+    del gráfico. Los cortos se dejan: "ONE PIECE" se llama así.
+    """
+    if titulo.isupper() and len(titulo) > 18:
+        return re.sub(r"[^\W\d_]+(?:['’][^\W\d_]+)?",
+                      lambda m: m.group().capitalize(), titulo)
+    return titulo
+
+
+def _recortar(texto: str, largo: int) -> str:
+    """Corta en una palabra entera y lo dice con puntos suspensivos.
+
+    Con tres letras de tolerancia: cortar una palabra para ahorrar una letra
+    pierde más de lo que gana.
+    """
+    if len(texto) <= largo + 3:
+        return texto
+    return texto[:largo].rsplit(" ", 1)[0].rstrip(" :,-–") + "…"
+
+
+def _nombres_unicos(df: pd.DataFrame, lang: str) -> list[str]:
+    """El título, y con su categoría si hay una película y una serie iguales.
+
+    Plotly junta en un renglón todo lo que se llama igual: sin esto las dos
+    barras se dibujan una encima de la otra.
+    """
+    nombres = df["titulo"].astype(str).map(_sin_gritar)
+    repetidos = nombres.duplicated(keep=False)
+    return [
+        f"{n} ({categoria_label(c, lang)})" if r else n
+        for n, c, r in zip(nombres, df["categoria"], repetidos)
+    ]
+
+
+def _en_este_orden(fig: go.Figure, nombres: list[str]) -> None:
+    """Fija el orden del eje y, de abajo hacia arriba.
+
+    Con más de una traza, Plotly ordena por orden de aparición: primero todas
+    las barras de una y después las de la otra. "Moria", con 20,7×, quedaba en
+    el medio de la lámina, y la serie de 45 semanas debajo de una de 27.
+    """
+    nombres = list(nombres)
+    fig.update_yaxes(
+        categoryorder="array", categoryarray=nombres,
+        # En el eje, el nombre recortado; entero, al pasar por encima.
+        tickmode="array", tickvals=nombres,
+        ticktext=[_recortar(n, 28) for n in nombres],
+    )
+    fig.update_layout(barmode="overlay")
 
 
 def _rotular_una_vez(valores) -> list[str]:
@@ -236,8 +363,9 @@ def medidor(
                  f"{_miles(abs(salto), decimales, lang)}{sufijo}",
             showarrow=False, xref="paper", yref="paper",
             x=0.5, y=0.04, xanchor="center", yanchor="bottom",
-            font=dict(family=FUENTE, size=12,
-                      color=tk["bueno"] if salto >= 0 else tk["malo"]),
+            # Ni verde ni rojo: la única aguja con referencia es la del gusto
+            # propio, y que suba no es bueno ni malo.
+            font=dict(family=FUENTE, size=12, color=tk["ink2"]),
         )
     fig.update_layout(
         height=190,
@@ -258,23 +386,27 @@ def top_global(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
         return vacio(tk, lang)
 
     datos = df.sort_values("horas_vistas", ascending=True).tail(10)
-    fig = _base(tk, 380)
-    fig.add_bar(
-        x=_num(datos["horas_vistas"]),
-        y=datos["titulo"].astype(str),
-        orientation="h",
-        marker=dict(color=[color_categoria(c, tk) for c in datos["tipo"]]),
-        customdata=_customdata(datos, ["vistas", "tipo"]),
-        hovertemplate=(
-            f"<b>%{{y}}</b><br>{t('eje_horas', lang)}: %{{x:,.0f}}"
-            f"<br>{t('eje_vistas', lang)}: %{{customdata[0]:,.0f}}<extra></extra>"
-        ),
-        text=[fmt_compacto(v, lang) for v in datos["horas_vistas"]],
-        textposition="auto",
-        insidetextfont=dict(color=tk["label_en_relleno"], size=12),
-        outsidetextfont=dict(color=tk["ink2"], size=12),
-    )
-    fig.update_xaxes(title_text=t("eje_horas", lang), tickformat="~s")
+    datos = datos.assign(categoria=datos["tipo"])
+    datos["nombre"] = _nombres_unicos(datos, lang)
+    presentes = _categorias_presentes(datos)
+    fig = _base(tk, 380, mostrar_leyenda=len(presentes) > 1)
+    for cat in presentes:
+        sub = datos[datos["categoria"] == cat]
+        fig.add_bar(
+            x=_num(sub["horas_vistas"]),
+            y=sub["nombre"],
+            orientation="h",
+            name=categoria_label(cat, lang),
+            marker=dict(color=color_categoria(cat, tk)),
+            customdata=_customdata(sub, ["vistas"]),
+            hovertemplate=(
+                f"<b>%{{y}}</b><br>{t('eje_horas', lang)}: %{{x:,.0f}}"
+                f"<br>{t('eje_vistas', lang)}: %{{customdata[0]:,.0f}}<extra></extra>"
+            ),
+            text=[fmt_compacto(v, lang) for v in sub["horas_vistas"]],
+        )
+    _en_este_orden(fig, datos["nombre"])
+    _numeros_afuera(fig, tk)
     fig.update_yaxes(title_text="", showgrid=False)
     return fig
 
@@ -289,25 +421,28 @@ def lideres_por_pais(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
         return vacio(tk, lang)
 
     conteo = (
-        df.groupby("titulo", observed=True)
+        df.groupby(["titulo", "categoria"], observed=True)
         .agg(paises=("pais", "nunique"))
         .reset_index()
         .sort_values("paises", ascending=True)
         .tail(14)
     )
-    fig = _base(tk, 380)
-    fig.add_bar(
-        x=_num(conteo["paises"]),
-        y=conteo["titulo"].astype(str),
-        orientation="h",
-        marker=dict(color=tk["principal"]),
-        hovertemplate=f"<b>%{{y}}</b><br>{t('eje_paises', lang)}: %{{x}}<extra></extra>",
-        text=conteo["paises"].astype(str),
-        textposition="auto",
-        insidetextfont=dict(color=tk["label_en_relleno"], size=12),
-        outsidetextfont=dict(color=tk["ink2"], size=12),
-    )
-    fig.update_xaxes(title_text=t("eje_paises", lang))
+    conteo["nombre"] = _nombres_unicos(conteo, lang)
+    presentes = _categorias_presentes(conteo)
+    fig = _base(tk, 380, mostrar_leyenda=len(presentes) > 1)
+    for cat in presentes:
+        sub = conteo[conteo["categoria"] == cat]
+        fig.add_bar(
+            x=_num(sub["paises"]),
+            y=sub["nombre"],
+            orientation="h",
+            name=categoria_label(cat, lang),
+            marker=dict(color=color_categoria(cat, tk)),
+            hovertemplate=f"<b>%{{y}}</b><br>{t('eje_paises', lang)}: %{{x}}<extra></extra>",
+            text=sub["paises"].astype(str),
+        )
+    _en_este_orden(fig, conteo["nombre"])
+    _numeros_afuera(fig, tk)
     fig.update_yaxes(title_text="", showgrid=False)
     return fig
 
@@ -320,31 +455,40 @@ def ranking_gusto(
 ) -> go.Figure:
     """Países ordenados por índice de gusto propio.
 
-    Con 94 países no entran todos: se muestran los extremos, que es donde está
-    la información. Los países destacados (los que el usuario filtró) se pintan
-    con el color de acento aunque caigan en el medio.
+    Con 93 países no entran todos: se muestran los extremos, que es donde está
+    la información, **más los destacados** —el mercado de quien mira y los que
+    filtró— aunque caigan en el medio. Argentina es la 47 y no estaba en su
+    propio ranking. Cada nombre lleva su puesto: es lo que muestra el salto
+    entre la 12 y la 47 sin fingir que son vecinas.
     """
     if df.empty:
         return vacio(tk, lang, 460)
 
-    if len(df) > 24:
+    destacados = {str(p) for p in destacados or ()}
+    datos = df.sort_values("indice_local", ascending=False).reset_index(drop=True)
+    datos["puesto_pais"] = datos.index + 1
+    es_destacado = datos["pais"].astype(str).isin(destacados)
+    if len(datos) > 24:
         # Los 12 de arriba y los 12 de abajo. El medio de una distribución
         # ordenada no dice nada que los extremos no digan mejor.
-        datos = pd.concat([df.head(12), df.tail(12)])
-    else:
-        datos = df
-    datos = datos.sort_values("indice_local")
+        en_punta = (datos["puesto_pais"] <= 12) | (datos["puesto_pais"] > len(datos) - 12)
+        datos = datos[en_punta | es_destacado]
+    datos = datos.iloc[::-1]
 
-    destacados = destacados or set()
     colores = [
-        tk["acento"] if p in destacados else tk["principal"]
+        tk["foco"] if str(p) in destacados else tk["propio"]
         for p in datos["pais"]
     ]
+    nombres = [
+        f"<b>{pais_label(p, lang)}  {n}</b>" if str(p) in destacados
+        else f"{pais_label(p, lang)}  {n}"
+        for p, n in zip(datos["pais"], datos["puesto_pais"])
+    ]
 
-    fig = _base(tk, max(360, 18 * len(datos)))
+    fig = _base(tk, max(360, 20 * len(datos)))
     fig.add_bar(
         x=_num(datos["indice_local"]),
-        y=[pais_label(p, lang) for p in datos["pais"]],
+        y=nombres,
         orientation="h",
         marker=dict(color=colores),
         customdata=_customdata(datos, ["semanas"]),
@@ -354,7 +498,7 @@ def ranking_gusto(
         ),
     )
     fig.update_xaxes(title_text=t("eje_indice", lang), range=[0, 1])
-    fig.update_yaxes(title_text="", showgrid=False)
+    fig.update_yaxes(title_text="", showgrid=False, dtick=1)
     return fig
 
 
@@ -380,7 +524,7 @@ def evolucion_gusto(
     # 1. El nombre va al final de su línea. El color pasa a ayudar en vez de
     #    cargar con todo, y de paso se lee sin ir y volver a la leyenda.
     # 2. Las líneas se agrupan por familia: los de gusto propio alto en la
-    #    familia del navy, los de gusto bajo en la del ámbar. Antes de leer un
+    #    familia del violeta, los de gusto bajo en la del gris. Antes de leer un
     #    solo nombre ya se ven dos grupos, que es la mitad del mensaje.
     orden = list(df.groupby("pais", observed=True).groups)
     if grupo_alto:
@@ -444,11 +588,13 @@ def evolucion_gusto(
         fig.add_annotation(
             x=x,
             y=y_texto,
-            text=f" {etiqueta}",
+            # El guion lleva el color y el nombre va en tinta: un nombre
+            # escrito con el color de una línea fina no llega a leerse.
+            text=f" <span style='color:{color}'><b>—</b></span> {etiqueta}",
             showarrow=False,
             xanchor="left",
             yanchor="middle",
-            font=dict(family=FUENTE, size=11.5, color=color),
+            font=dict(family=FUENTE, size=11.5, color=tk["ink2"]),
         )
     fig.update_layout(hovermode="x unified")
     fig.update_xaxes(title_text=t("eje_semana", lang), tickformat="%m/%Y")
@@ -468,7 +614,7 @@ def cuota_local(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
         x=_num(datos["cuota_local"]),
         y=[pais_label(p, lang) for p in datos["pais"]],
         orientation="h",
-        marker=dict(color=tk["principal"]),
+        marker=dict(color=tk["propio"]),
         customdata=_customdata(datos, ["cubiertos"]),
         hovertemplate=(
             f"<b>%{{y}}</b><br>{t('eje_cuota', lang)}: %{{x:.1f}}%"
@@ -487,13 +633,14 @@ def permanencia(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
     if df.empty:
         return vacio(tk, lang, 420)
 
-    datos = df.sort_values("semanas", ascending=True).tail(18)
+    datos = df.sort_values("semanas", ascending=True).tail(18).copy()
+    datos["nombre"] = _nombres_unicos(datos, lang)
     fig = _base(tk, 460, mostrar_leyenda=len(_categorias_presentes(datos)) > 1)
     for cat in _categorias_presentes(datos):
         sub = datos[datos["categoria"] == cat]
         fig.add_bar(
             x=_num(sub["semanas"]),
-            y=sub["titulo"].astype(str),
+            y=sub["nombre"],
             orientation="h",
             name=categoria_label(cat, lang),
             marker=dict(color=color_categoria(cat, tk)),
@@ -504,6 +651,7 @@ def permanencia(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
                 f"<br>{t('eje_puesto', lang)}: %{{customdata[1]}}<extra></extra>"
             ),
         )
+    _en_este_orden(fig, datos["nombre"])
     fig.update_xaxes(title_text=t("eje_semanas", lang))
     fig.update_yaxes(title_text="", showgrid=False)
     return fig
@@ -541,7 +689,8 @@ def alcance_vs_horas(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
                 f"<br>{t('eje_alcance', lang)}: %{{y:.1f}}%<extra></extra>"
             ),
         )
-    fig.update_xaxes(title_text=t("eje_horas", lang), type="log", tickformat="~s")
+    fig.update_xaxes(title_text=t("eje_horas", lang), type="log")
+    _eje_horas_log(fig, datos["horas_vistas"], lang)
     fig.update_yaxes(title_text=t("eje_alcance", lang), range=[0, 100])
     return fig
 
@@ -587,9 +736,10 @@ def afinidad(
     # en visión deuteranópica ese par colapsa a dos olivas (1,91:1), y sobre
     # todo, un título que rinde ×0,84 no es un error ni una alerta — es
     # información. El rojo la convertía en un reproche. El signo ya lo lleva
-    # la posición respecto del ×1; el color sólo distingue los dos lados.
+    # la posición respecto del ×1; el color sólo distingue los dos lados, y
+    # son los mismos dos que en la lámina 04: violeta, de más.
     colores = [
-        tk["principal"] if v >= 1 else tk["acento"] for v in valores.fillna(1.0)
+        tk["propio"] if v >= 1 else tk["comun"] for v in valores.fillna(1.0)
     ]
 
     fig = _base(tk, max(340, 26 * len(datos)))
@@ -718,13 +868,13 @@ def explicacion_indice(
         (_num(desglose["aporte"]).sum() / _num(desglose["peso"]).sum()) * 100
     )
 
-    # El título que SÍ es global se separa en ámbar. No en rojo: el rojo es
-    # cromado de marca y contra el ámbar da 1,25:1 en visión deuteranópica.
+    # El título que SÍ es global va en gris y los propios en violeta, como en
+    # el resto del tablero. No en rojo: el rojo es cromado de marca.
     corte = 50.0
-    colores = [tk["acento"] if v >= corte else tk["principal"] for v in pct]
+    colores = [tk["comun"] if v >= corte else tk["propio"] for v in pct]
 
     etiquetas = [
-        f"#{int(p)}  {str(tt)[:34]}"
+        f"#{int(p)}  {_recortar(_sin_gritar(str(tt)), 40)}"
         for p, tt in zip(datos["puesto"], datos["titulo"])
     ]
 
@@ -766,62 +916,72 @@ def explicacion_indice(
     return fig
 
 
-def mapa_de_gusto(gusto: pd.DataFrame, tk: dict, lang: str = "es"):
-    """El índice sobre el mapa: dónde el gusto se parece al del resto y dónde no.
+def mapa_de_gusto(
+    gusto: pd.DataFrame, tk: dict, lang: str = "es",
+    paises_total: list[str] | None = None,
+):
+    """El índice sobre el mapa de mosaicos: dónde el gusto es propio y dónde no.
 
     Un mapa responde de un vistazo lo que la escala responde con precisión:
     si lo propio del gusto es cosa de una región o está repartido. Va en la
     portada porque es la lectura que no necesita que nadie explique el eje.
 
-    **Países, no códigos.** La tabla trae los nombres en inglés, que es lo
-    que plotly espera con `locationmode="country names"`. Los que no
-    resuelven simplemente no se pintan: un país sin dato en gris es honesto,
-    uno pintado por aproximación no.
+    Era un coroplético y tenía tres problemas. Quince de los 93 países no se
+    veían, por chicos o porque Plotly no los dibuja. El color del medio de la
+    escala era **el mismo** que el de "sin dato", así que Tailandia y Filipinas
+    parecían vacías. Y pintaba de un color cada bando cuando el índice no tiene
+    bandos: es una cantidad, y va en un solo tono de menos a más.
+
+    `paises_total` son todos los que hay en los datos: el que no llega al
+    ranking se dibuja hueco, que no se confunde con ningún valor.
     """
     if gusto is None or gusto.empty:
         return vacio(tk, lang, alto=460)
 
-    g = gusto.copy()
-    etiquetas = [pais_label(str(p), lang) for p in g["pais"]]
+    indice = dict(zip(gusto["pais"].astype(str), _num(gusto["indice_local"])))
+    casillas = geo.mosaicos(sorted(set(paises_total or []) | set(indice)))
+    bajo, alto_ = min(indice.values()), max(indice.values())
+    rampa = tk["rampa_propio"]
 
-    fig = go.Figure(
-        go.Choropleth(
-            locations=g["pais"].astype(str),
-            locationmode="country names",
-            z=g["indice_local"],
-            text=etiquetas,
-            colorscale=[[0, tk["principal"]], [0.5, tk["grid"]],
-                        [1, tk["acento"]]],
-            marker_line_color=tk["surface"],
-            marker_line_width=0.5,
+    def relleno(pais):
+        if pais not in indice:
+            return None
+        return _en_rampa((indice[pais] - bajo) / ((alto_ - bajo) or 1), rampa)
+
+    fig = _base(tk, 460)
+    # Sin alto fijo: lo pone la página, que en un celular es la mitad.
+    fig.update_layout(height=None, margin=dict(
+        l=0, r=0, t=4, b=44,
+        # Plotly agrandaba el margen para la escala de color y le sacaba un
+        # tercio del alto al mapa.
+        autoexpand=False,
+    ))
+    _dibujar_mosaicos(
+        fig, casillas, relleno, tk, lang,
+        detalle=lambda p: (
+            f"{t('mapa_hover', lang)}: {metrics_miles(indice[p], lang)}"
+            if p in indice else t("mapa_sin_dato", lang)
+        ),
+    )
+    # La escala de color necesita una traza que la lleve, aunque los cuadrados
+    # sean formas.
+    fig.add_trace(go.Scatter(
+        x=[None], y=[None], mode="markers", hoverinfo="skip", showlegend=False,
+        marker=dict(
+            color=[bajo], cmin=bajo, cmax=alto_, showscale=True,
+            colorscale=[[i / (len(rampa) - 1), c] for i, c in enumerate(rampa)],
             colorbar=dict(
-                title=dict(text=t("mapa_leyenda", lang),
-                           font=dict(size=11, color=tk["muted"])),
-                thickness=10, len=0.62, x=1.0,
-                tickfont=dict(size=10, color=tk["muted"]),
+                orientation="h", thickness=8, len=0.6, x=0.5, xanchor="center",
+                y=0, yanchor="top", outlinewidth=0,
+                tickvals=[bajo, alto_],
+                ticktext=[
+                    f"{t('mapa_menos', lang)} {metrics._miles(bajo, 2, lang)}",
+                    f"{metrics._miles(alto_, 2, lang)} {t('mapa_mas', lang)}",
+                ],
+                tickfont=dict(size=11.5, color=tk["ink2"]),
             ),
-            hovertemplate="<b>%{text}</b><br>" + t("mapa_hover", lang)
-            + ": %{z:.3f}<extra></extra>",
-        )
-    )
-    fig.update_geos(
-        showframe=False,
-        showcoastlines=False,
-        showcountries=True,
-        countrycolor=tk["borde"],
-        showland=True,
-        landcolor=tk["grid"],
-        showocean=False,
-        projection_type="natural earth",
-        lataxis_range=[-58, 80],
-    )
-    fig.update_layout(
-        margin=dict(l=0, r=0, t=4, b=0),
-        paper_bgcolor="rgba(0,0,0,0)",
-        geo_bgcolor="rgba(0,0,0,0)",
-        dragmode=False,
-        font=dict(family=FUENTE, color=tk["ink2"]),
-    )
+        ),
+    ))
     return fig
 
 
@@ -947,7 +1107,7 @@ def barridos(serie: pd.DataFrame, tk: dict, lang: str = "es"):
         # tapaba justo lo que el titular anuncia. La serie es el contexto
         # —muestra que el techo casi nunca se toca— así que se retira al
         # fondo y deja los cuatro barridos al frente.
-        line=dict(color=_transparencia(tk["principal"], 0.38), width=1.1),
+        line=dict(color=tk["comun"], width=1.1),
         customdata=serie[["titulo", "paises", "de"]],
         hovertemplate=(
             "%{customdata[0]}<br>%{customdata[1]:,} / %{customdata[2]:,} "
@@ -961,7 +1121,8 @@ def barridos(serie: pd.DataFrame, tk: dict, lang: str = "es"):
         for _, f in plenos.iterrows():
             fig.add_shape(type="line", x0=f["semana"], x1=f["semana"],
                           y0=20, y1=f["share"] * 100,
-                          line=dict(color=tk["acento"], width=1))
+                          line=dict(color=color_categoria(f.get("categoria"), tk),
+                                    width=1))
         fig.add_trace(go.Scatter(
             x=plenos["semana"], y=plenos["share"] * 100,
             mode="markers+text",
@@ -975,8 +1136,11 @@ def barridos(serie: pd.DataFrame, tk: dict, lang: str = "es"):
             text=_rotular_una_vez(plenos["titulo"]),
             textposition="top center",
             textfont=dict(color=tk["ink"], size=12.5),
-            marker=dict(size=15, color=tk["acento"],
-                        line=dict(color=tk["surface"], width=2)),
+            marker=dict(
+                size=15,
+                color=([color_categoria(c, tk) for c in plenos["categoria"]]
+                       if "categoria" in plenos.columns else tk["principal"]),
+                line=dict(color=tk["surface"], width=2)),
             customdata=plenos[["titulo", "de"]],
             hovertemplate=(
                 "<b>%{customdata[0]}</b><br>"
@@ -1009,11 +1173,79 @@ def barridos(serie: pd.DataFrame, tk: dict, lang: str = "es"):
 # iguales, y la que nombraba a Japón y Serbia pintaba de otro color a
 # Argentina. Estas funciones le dan a cada frase la forma que le corresponde.
 # --------------------------------------------------------------------------- #
+def _dibujar_mosaicos(
+    fig: go.Figure, casillas: dict, relleno, tk: dict, lang: str, detalle=None,
+) -> None:
+    """Los cuadrados, sus siglas y el encuadre. Lo comparten los dos mapas.
+
+    `relleno(pais)` da el color, o None para dejar el cuadrado hueco.
+    """
+    xs, ys, siglas, tintas, textos = [], [], [], [], []
+    for pais, (col, fil) in casillas.items():
+        # Negativo: la fila 0 es el norte, y en Plotly el eje y crece
+        # hacia arriba. Sin esto el mapa sale dado vuelta.
+        x, y = float(col), float(-fil)
+        color = relleno(pais)
+        fig.add_shape(
+            type="rect", layer="below",
+            x0=x - 0.46, x1=x + 0.46, y0=y - 0.46, y1=y + 0.46,
+            fillcolor=color or "rgba(0,0,0,0)",
+            line=dict(width=0) if color else dict(width=1, color=tk["comun"]),
+        )
+        xs.append(x)
+        ys.append(y)
+        siglas.append(geo.sigla(pais))
+        tintas.append(_tinta_sobre(color) if color else tk["muted"])
+        nombre = pais_label(pais, lang)
+        textos.append(f"<b>{nombre}</b><br>{detalle(pais)}" if detalle else nombre)
+    # La sigla, y con ella el hover: el nombre completo aparece al pasar por
+    # encima, que es donde se contesta "¿y este cuál es?".
+    #
+    # `gti-sigla` no es una tipografía: es la marca con la que el CSS la
+    # encuentra para achicarla en un celular. Plotly mide el texto en píxeles
+    # fijos y los cuadrados se achican con la pantalla, así que a 375 px las
+    # siglas se pisaban entre sí.
+    fig.add_trace(go.Scatter(
+        x=xs, y=ys, mode="text", text=siglas, customdata=textos,
+        textfont=dict(family=f"{FUENTE}, gti-sigla", size=11, color=tintas),
+        textposition="middle center",
+        hovertemplate="%{customdata}<extra></extra>",
+        showlegend=False, name="",
+    ))
+
+    # Acá el cuadrado tiene que ser casi cuadrado: es un mapa, y si se
+    # estira deja de parecerse al mundo. Apenas más ancho que alto
+    # (`scaleratio` 0,8) para que el mapa llene la lámina en vez de quedar
+    # chico en el medio con dos márgenes enormes a los costados.
+    cols = [c for c, _ in casillas.values()]
+    fils = [f for _, f in casillas.values()]
+    x0, x1 = min(cols) - 0.6, max(cols) + 0.6
+    y0, y1 = -max(fils) - 0.6, -min(fils) + 0.6
+    # Con un filtro chico —LATAM son siete países en cinco columnas por nueve
+    # filas— el recorte dejaba un mapa alto y flaco, una columna de cuadrados
+    # en el medio de una lámina ancha. Se ensancha el encuadre, centrado,
+    # hasta que la proporción vuelva a ser de paisaje: el mapa sigue
+    # ocupando lo mismo, pero deja de parecer un error de maquetado.
+    minimo = (y1 - y0) * 0.8 * 1.7
+    if (x1 - x0) < minimo:
+        medio = (x0 + x1) / 2
+        x0, x1 = medio - minimo / 2, medio + minimo / 2
+    # `constrain="domain"`: para que los cuadrados no se estiren, Plotly achica
+    # el área y no agranda el rango. Agrandando el rango, al cambiar de tamaño
+    # partía del ya agrandado y el mapa quedaba chico para siempre.
+    fig.update_xaxes(visible=False, range=[x0, x1], constrain="domain")
+    fig.update_yaxes(visible=False, range=[y0, y1], constrain="domain",
+                     scaleanchor="x", scaleratio=0.8)
+
+
 def mapa_de_mosaicos(
     paises_con: list[str], paises_total: list[str], tk: dict,
-    lang: str = "es", alto: int = 400,
+    lang: str = "es", alto: int = 400, color: str | None = None,
 ) -> go.Figure:
     """El planisferio, con un cuadrado igual por país y su sigla adentro.
+
+    `color` es el de los que sí: la lámina pasa el de la categoría del título,
+    para que una serie sea ámbar acá también.
 
     Un coroplético de verdad no servía: Plotly no dibuja Hong Kong,
     Martinica, Guadalupe, Reunión ni Nueva Caledonia, y deja a Maldivas,
@@ -1043,29 +1275,8 @@ def mapa_de_mosaicos(
         return vacio(tk, lang, alto)
 
     fig = _base(tk, alto, mostrar_leyenda=True)
-    claro = tk.get("modo") == "claro"
-    grupos = (
-        (True, tk["acento"], "#2B1B06" if claro else "#FFFFFF", "gr_con"),
-        (False, tk["ausencia"], tk["ink2"] if claro else tk["ink"], "gr_sin"),
-    )
-
-    for tuvo, relleno, tinta, clave in grupos:
-        xs, ys, siglas, nombres = [], [], [], []
-        for pais, (col, fil) in casillas.items():
-            if (pais in con) != tuvo:
-                continue
-            # Negativo: la fila 0 es el norte, y en Plotly el eje y crece
-            # hacia arriba. Sin esto el mapa sale dado vuelta.
-            x, y = float(col), float(-fil)
-            xs.append(x)
-            ys.append(y)
-            siglas.append(geo.sigla(pais))
-            nombres.append(pais_label(pais, lang))
-            fig.add_shape(
-                type="rect", layer="below",
-                x0=x - 0.46, x1=x + 0.46, y0=y - 0.46, y1=y + 0.46,
-                fillcolor=relleno, line=dict(width=0),
-            )
+    lleno = color or tk["acento"]
+    for relleno, clave in ((lleno, "gr_con"), (tk["ausencia"], "gr_sin")):
         # La entrada de leyenda necesita una traza aunque los cuadrados sean
         # formas: va vacía, sólo con el cuadradito del color.
         fig.add_trace(go.Scatter(
@@ -1073,38 +1284,9 @@ def mapa_de_mosaicos(
             marker=dict(symbol="square", size=13, color=relleno),
             hoverinfo="skip", showlegend=True,
         ))
-        if not xs:
-            continue
-        # La sigla, y con ella el hover: el nombre completo aparece al pasar
-        # por encima, que es donde se contesta "¿y este cuál es?".
-        fig.add_trace(go.Scatter(
-            x=xs, y=ys, mode="text", text=siglas, customdata=nombres,
-            textfont=dict(family=FUENTE, size=11, color=tinta),
-            textposition="middle center",
-            hovertemplate="%{customdata}<extra></extra>",
-            showlegend=False, name="",
-        ))
-
-    # Acá el cuadrado tiene que ser casi cuadrado: es un mapa, y si se
-    # estira deja de parecerse al mundo. Apenas más ancho que alto
-    # (`scaleratio` 0,8) para que el mapa llene la lámina en vez de quedar
-    # chico en el medio con dos márgenes enormes a los costados.
-    cols = [c for c, _ in casillas.values()]
-    fils = [f for _, f in casillas.values()]
-    x0, x1 = min(cols) - 0.8, max(cols) + 0.8
-    y0, y1 = -max(fils) - 0.8, -min(fils) + 0.8
-    # Con un filtro chico —LATAM son siete países en cinco columnas por nueve
-    # filas— el recorte dejaba un mapa alto y flaco, una columna de cuadrados
-    # en el medio de una lámina ancha. Se ensancha el encuadre, centrado,
-    # hasta que la proporción vuelva a ser de paisaje: el mapa sigue
-    # ocupando lo mismo, pero deja de parecer un error de maquetado.
-    minimo = (y1 - y0) * 0.8 * 1.7
-    if (x1 - x0) < minimo:
-        medio = (x0 + x1) / 2
-        x0, x1 = medio - minimo / 2, medio + minimo / 2
-    fig.update_xaxes(visible=False, range=[x0, x1])
-    fig.update_yaxes(visible=False, range=[y0, y1],
-                     scaleanchor="x", scaleratio=0.8)
+    _dibujar_mosaicos(
+        fig, casillas, lambda p: lleno if p in con else tk["ausencia"], tk, lang,
+    )
 
     # Si el ETL sumara un mercado nuevo, el mapa lo descartaría en silencio:
     # el titular diría "64 de 94" y el dibujo tendría 93 cuadrados, sin un
@@ -1183,6 +1365,7 @@ def grilla_de_paises(
 def enjambre_de_gusto(
     df: pd.DataFrame, tk: dict, lang: str = "es",
     nombrados: list[str] | None = None, alto: int = 360,
+    foco: str | None = None,
 ) -> go.Figure:
     """Los 93 países como puntos sobre el eje del índice, con tres nombrados.
 
@@ -1229,7 +1412,8 @@ def enjambre_de_gusto(
             textfont=dict(color=tk["ink"], size=13),
             marker=dict(
                 size=15 if destacar else 10,
-                color=tk["acento"] if destacar else tk["ausencia"],
+                color=([tk["foco"] if str(p) == foco else tk["propio"]
+                        for p in sub["pais"]] if destacar else tk["ausencia"]),
                 line=dict(width=2, color=tk["surface"]),
             ),
             customdata=[[pais_label(p, lang)] for p in sub["pais"]],
@@ -1307,7 +1491,7 @@ def afinidad_divergente(
     arriba = desvio >= 0
 
     fig = _base(tk, alto)
-    for positivo, color in ((True, tk["acento"]), (False, tk["principal"])):
+    for positivo, color in ((True, tk["propio"]), (False, tk["comun"])):
         sel = arriba == positivo
         if not sel.any():
             continue
@@ -1324,6 +1508,8 @@ def afinidad_divergente(
             ),
             showlegend=False,
         )
+
+    _en_este_orden(fig, list(dict.fromkeys(datos["titulo"].astype(str))))
 
     # La línea del 1×: el punto de referencia, no un umbral. Sólida y
     # discreta, como manda el resto del tablero.

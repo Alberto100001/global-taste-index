@@ -183,7 +183,67 @@ def test_el_divergente_pinta_cada_lado_de_su_color():
     df = pd.DataFrame({"titulo": list("abcd"), "afinidad": [8.0, 2.0, 0.5, 0.1]})
     fig = charts.afinidad_divergente(df, theme.OSCURO, "es")
     colores = {tr.marker.color for tr in fig.data}
-    assert colores == {theme.OSCURO["acento"], theme.OSCURO["principal"]}
+    assert colores == {theme.OSCURO["propio"], theme.OSCURO["comun"]}
+
+
+# --- Un color, un significado ----------------------------------------------
+@pytest.mark.parametrize("tk", PALETAS)
+def test_rendir_de_mas_es_del_mismo_color_en_el_tablero_y_en_la_lamina(tk):
+    """Eran opuestos: azul de más en uno, ámbar de más en la otra."""
+    df = pd.DataFrame({"clave": ["a", "b"], "titulo": ["a", "b"],
+                       "afinidad": [4.0, 0.25], "semanas_pais": [3, 1],
+                       "semanas_total": [9, 90]})
+    tablero = charts.afinidad(df, tk, "es").data[0]
+    de_tablero = dict(zip(tablero.y, tablero.marker.color))
+    de_lamina = {t: tr.marker.color
+                 for tr in charts.afinidad_divergente(df, tk, "es").data
+                 for t in tr.y}
+    assert de_tablero == de_lamina == {"a": tk["propio"], "b": tk["comun"]}
+
+
+@pytest.mark.parametrize("tk", PALETAS)
+def test_la_sigla_se_lee_sobre_cualquier_paso_de_la_rampa(tk):
+    from tests.test_etl import _contraste
+    for k in range(21):
+        relleno = charts._en_rampa(k / 20, tk["rampa_propio"])
+        ratio = _contraste(charts._tinta_sobre(relleno), relleno)
+        assert ratio >= 4.5, f"{relleno}: {ratio:.2f}:1"
+
+
+def test_el_mapa_de_la_portada_no_confunde_un_valor_con_la_falta_de_dato():
+    """Tailandia y Filipinas parecían vacías: el medio de la escala era gris."""
+    gusto = pd.DataFrame({"pais": ["Japan", "Thailand"],
+                          "indice_local": [0.87, 0.6]})
+    fig = charts.mapa_de_gusto(gusto, theme.OSCURO, "es",
+                               paises_total=["Japan", "Thailand", "Chile"])
+    rellenos = [s.fillcolor for s in fig.layout.shapes]
+    assert len(rellenos) == 3
+    assert rellenos.count("rgba(0,0,0,0)") == 1, "el hueco es sólo el sin dato"
+
+
+# --- El orden de las barras ------------------------------------------------
+def test_dos_series_no_rompen_el_orden_de_las_barras():
+    df = pd.DataFrame({"titulo": ["a", "b", "c", "c"],
+                       "categoria": ["Films", "TV", "Films", "TV"],
+                       "semanas": [27, 45, 30, 10], "paises": 1,
+                       "mejor_puesto": 1})
+    fig = charts.permanencia(df, theme.OSCURO, "es")
+    largo = {n: x for tr in fig.data for n, x in zip(tr.y, tr.x)}
+    orden = [largo[n] for n in fig.layout.yaxis.categoryarray]
+    assert orden == sorted(orden) and len(orden) == 4
+
+
+def test_mi_mercado_esta_en_el_ranking_aunque_caiga_en_el_medio():
+    """Argentina es la 47 de 93 y el gráfico dibuja 12 y 12."""
+    paises = sorted(geo.CASILLEROS)[:60]
+    df = pd.DataFrame({"pais": paises, "semanas": 52,
+                       "indice_local": [1 - k / 60 for k in range(60)]})
+    barras = charts.ranking_gusto(df, theme.OSCURO, "es",
+                                  destacados={paises[29]}).data[0]
+    assert len(barras.y) == 25
+    marcadas = [n for n, c in zip(barras.y, barras.marker.color)
+                if c == theme.OSCURO["foco"]]
+    assert len(marcadas) == 1 and "30" in marcadas[0], marcadas
 
 
 def test_el_divergente_no_explota_con_una_afinidad_de_cero():

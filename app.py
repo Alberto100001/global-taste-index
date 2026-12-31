@@ -71,6 +71,8 @@ _REGLAS_CSS = f"""
                  --gti-malo: {CLARO["malo"]};
                  --gti-principal: {CLARO["principal"]};
                  --gti-acento: {CLARO["acento"]};
+                 --gti-propio: {CLARO["propio"]};
+                 --gti-comun: {CLARO["comun"]};
                  --gti-navy: {MARCA_NAVY};
                  --gti-rojo: {CLARO["rojo"]};
                  --lam-titular: {LAMINA["titular_size"]};
@@ -94,6 +96,8 @@ _REGLAS_CSS = f"""
                  --gti-malo: {OSCURO["malo"]};
                  --gti-principal: {OSCURO["principal"]};
                  --gti-acento: {OSCURO["acento"]};
+                 --gti-propio: {OSCURO["propio"]};
+                 --gti-comun: {OSCURO["comun"]};
                                      --gti-rojo: {OSCURO["rojo"]}; }}
 """
 _REGLAS_CSS += """
@@ -134,7 +138,12 @@ _REGLAS_CSS += """
                      white-space: normal; overflow-wrap: anywhere; }
         .kpi-card .value-box-area > div { overflow: visible; }
         .bslib-value-box .value-box-title { font-size: .78rem; }
-        .bslib-value-box .value-box-showcase { opacity: .45; }
+        .bslib-value-box .value-box-showcase { opacity: 1; }
+        /* Heredaba el navy de la marca, que sobre el fondo oscuro da 1,42:1:
+           los iconos estaban y no se veian. */
+        .bslib-value-box.kpi-card .value-box-showcase { color: var(--gti-muted) !important; }
+        .bslib-value-box.kpi-card .value-box-showcase svg,
+        .bslib-value-box.kpi-card .value-box-showcase svg * { fill: currentColor !important; }
 
         /* --- Narrativa y gráficos --------------------------------------- */
         .narrativa-texto { padding: .4rem 1rem .2rem; font-size: .95rem;
@@ -153,13 +162,35 @@ _REGLAS_CSS += """
            subtitulo, que si puede romper, absorbe lo que sobra. */
         .card-header > div:first-child { flex: 0 0 auto; }
         .card-header > .grafico-sub { flex: 1 1 auto; min-width: 0; }
+        /* Uno abajo del otro. Al lado, el subtitulo quedaba en una columna de
+           tres palabras de ancho. */
+        .card-header:has(> .grafico-sub) { display: block; }
+
+        /* Plotly escribe las siglas del mapa en pixeles fijos y los cuadrados
+           se achican con la pantalla: en un celular se pisaban. */
+        @media (max-width: 767px) {
+          .js-plotly-plot text[style*="gti-sigla"] { font-size: 7.5px !important; }
+        }
+        @media (max-width: 575px) {
+          .js-plotly-plot .ytick text { font-size: 11px !important; }
+          .js-plotly-plot .legendtext { font-size: 11.5px !important; }
+        }
+        .inicio-mapa-caja { height: 480px; }
+        /* Sin esto Plotly no ve el alto de la caja y dibuja siempre 360 px: le
+           sobraba lugar en el monitor y se cortaba en el celular. */
+        .inicio-mapa-caja .js-plotly-plot { height: 100%; }
+        @media (max-width: 991px) { .inicio-mapa-caja { height: 56vw; } }
+        @media (max-width: 575px) { .inicio-mapa-caja { height: 205px;
+                                                        margin: 0 -.6rem; } }
 
         /* --- Medidores ---------------------------------------------------- */
         .medidores-card { margin-bottom: .7rem; }
         /* En pantalla tactil Plotly deja la barra de herramientas siempre
            visible, y en una aguja de 170 px tapa el titulo. No hay nada que
            hacer con zoom ni lazo sobre un medidor: se oculta. */
-        .medidores-card .modebar { display: none !important; }
+        /* En el resto de los graficos tapa la leyenda, y tampoco hay nada que
+           hacer con ella: el zoom esta apagado en todos. */
+        .js-plotly-plot .modebar { display: none !important; }
         .medidores-card .card-header { font-weight: 600; font-size: .82rem; }
         .medidores-pie { padding: 0 1rem .6rem; font-size: .66rem; opacity: .55;
                          line-height: 1.5; }
@@ -331,7 +362,7 @@ _REGLAS_CSS += """
            Argentina". Con filete a la izquierda para que se lea como una
            acotacion de quien presenta y no como parte del titular. */
         .lam-nota { font-size: .9rem; line-height: 1.5; opacity: .82;
-                    margin: .55rem 0 0; padding-left: .8rem; max-width: 70ch;
+                    margin: .55rem 0 1rem; padding-left: .8rem; max-width: 92ch;
                     border-left: 2px solid var(--gti-acento, #C27C21); }
         .lam-caja { margin-bottom: 26vh; }
 
@@ -469,12 +500,12 @@ _REGLAS_CSS += """
                      font-size: .7rem; font-weight: 700; letter-spacing: .07em;
                      text-transform: uppercase; color: var(--gti-muted);
                      margin-bottom: .7rem; }
-        .esc-pista { position: relative; height: 158px; }
+        .esc-pista { position: relative; height: 126px; }
         .esc-via { position: absolute; top: 0; left: 0; right: 0; height: 6px;
                    border-radius: 3px; background: var(--bs-secondary-bg); }
         .esc-tramo { position: absolute; top: 0; height: 6px; border-radius: 3px;
-                     background: linear-gradient(90deg, var(--gti-principal),
-                                                 var(--gti-acento)); }
+                     background: linear-gradient(90deg, var(--gti-comun),
+                                                 var(--gti-propio)); }
         .esc-latam { position: absolute; top: -5px; height: 16px; border-radius: 3px;
                      background: color-mix(in srgb, var(--gti-rojo) 24%, transparent);
                      border-left: 2px solid var(--gti-rojo);
@@ -488,16 +519,26 @@ _REGLAS_CSS += """
                      line-height: 1.1; }
         .esc-et { font-size: .68rem; font-weight: 700; letter-spacing: .08em;
                   text-transform: uppercase; color: var(--gti-muted); }
-        .esc-alto .esc-cifra { color: var(--gti-acento); }
-        .esc-bajo .esc-cifra { color: var(--gti-principal); }
+        .esc-alto .esc-cifra { color: var(--gti-propio); }
+        .esc-bajo .esc-cifra { color: var(--bs-body-color); }
         .esc-mid .esc-cifra { color: var(--gti-rojo); font-size: 1.15rem; }
         .esc-prom .esc-cifra { font-size: 1.15rem; }
         /* Las dos marcas del medio caen cerca y se pisarían. */
         /* Promedio y LATAM caen a menos de cuatro centésimas: con las dos
          * marcas a la misma altura, las etiquetas se pisan. LATAM baja un
          * escalón y su aguja se estira para seguir señalando su punto. */
-        .esc-mid .esc-texto { transform: translateY(58px); }
         .esc-mid .esc-aguja { height: 76px; }
+        /* Y esa aguja larga atravesaba el rotulo del promedio, que estaba
+         * centrado en su punto. El del promedio arranca en su aguja y va hacia
+         * la derecha; el del minimo termina en la suya y va hacia la izquierda.
+         * LATAM baja por el hueco del medio. */
+        .esc-prom { transform: none; align-items: flex-start; }
+        .esc-prom .esc-texto { text-align: left; }
+        .esc-bajo { transform: translateX(-100%); align-items: flex-end; }
+        .esc-bajo .esc-texto { text-align: right; }
+        @media (max-width: 575px) {
+          .esc-prom .esc-et { white-space: normal; width: 5rem; }
+        }
         .esc-lectura { margin-top: 1.4rem; }
 
         /* --- Aparición al entrar en pantalla (round 8) --------------- */
@@ -773,8 +814,8 @@ _REGLAS_CSS += """
                              text-transform: uppercase; color: var(--gti-muted); }
         .inicio-ext-num { font-size: 3rem; font-weight: 300; line-height: 1.1;
                           letter-spacing: -.03em; margin: .3rem 0 .1rem; }
-        .inicio-ext-alto { color: var(--gti-acento); }
-        .inicio-ext-bajo { color: var(--gti-principal); }
+        .inicio-ext-alto { color: var(--gti-propio); }
+        .inicio-ext-bajo { color: var(--bs-body-color); }
         .inicio-ext-pais { font-size: 1.15rem; font-weight: 600; }
         .inicio-ext-glosa { font-size: .92rem; color: var(--gti-muted); margin-top: .35rem;
                             max-width: 28ch; }
@@ -843,7 +884,9 @@ _REGLAS_CSS += """
                                justify-content: center; }
         .lam-cuerpo { flex: 1 1 auto; display: flex; flex-direction: column;
                       min-height: 0; }
-        .lam-texto { max-width: 68ch; }
+        /* 68ch se median en la letra del cuerpo, no en la del titular, que es
+           el doble: usaba media lamina y partia la frase en cinco renglones. */
+        .lam-texto { max-width: none; }
         .lam-rotulo { font-size: var(--lam-rotulo); font-weight: 700;
                       letter-spacing: var(--lam-rotulo-tr);
                       text-transform: uppercase; color: var(--gti-muted);
@@ -852,7 +895,8 @@ _REGLAS_CSS += """
                        font-weight: var(--lam-titular-peso);
                        line-height: var(--lam-titular-lh);
                        letter-spacing: var(--lam-titular-tr);
-                       margin-bottom: .9rem; }
+                       max-width: 62ch; margin-bottom: .9rem;
+                       text-wrap: balance; }
         .lam-caja:fullscreen .lam-titular { font-size: 2.7rem; }
         .lam-figura { flex: 0 0 auto; min-height: 0; margin-bottom: .5rem; }
         .lam-abajo { flex: 0 0 auto; }
@@ -952,7 +996,29 @@ _REGLAS_CSS += """
           .banda-conmutar { margin-left: 0; margin-top: .6rem; }
         }
 
-        @media (max-width: 575px) { .kpi-valor { font-size: 1.25rem; } }
+        /* --- El tablero en un celular ------------------------------------- */
+        /* Encabezado, filtros y tarjetas apilados de a uno sumaban mas de dos
+           pantallas antes del primer grafico. De a dos por renglon. */
+        @media (max-width: 575px) {
+          .kpi-valor { font-size: 1.25rem; }
+          .bslib-grid.kpi-fila { grid-template-columns: 1fr 1fr !important;
+                                 height: auto !important; }
+          .kpi-card .value-box-area { padding: .3rem .3rem; }
+          .kpi-card .value-box-showcase { display: none !important; }
+          .kpi-card .value-box-grid { grid-template-columns: 1fr !important;
+                                      grid-template-rows: auto !important; }
+          .kpi-card .value-box-area { justify-content: flex-start !important; }
+          .banda-sub { display: none; }
+          .banda-fila { gap: .7rem; }
+          .banda-conmutar { margin-top: 0; flex: 1 1 40%; }
+          .banda-dato:first-child { display: none; }
+          .barra-controles { display: grid; grid-template-columns: 1fr 1fr;
+                             gap: .6rem; }
+          .barra-controles > .shiny-input-container,
+          .barra-controles > .form-group { width: 100% !important; min-width: 0; }
+          .barra-controles > :last-child,
+          .barra-controles > .shiny-panel-conditional { grid-column: 1 / -1; }
+        }
 """
 
 # Bootstrap se arma **desde el tema**, no al lado del tema. Antes esta tabla
@@ -1286,8 +1352,13 @@ app_ui = ui.page_sidebar(
         ui.nav_panel("", trivia_ui("trivia"), value="trivia"),
         ui.nav_panel(
             "",
-            narrativa_ui("narrativa"),
             kpis_ui("kpis"),
+            # Los gráficos primero. Había que bajar dos pantallas —cuatro en un
+            # celular— para ver el primero de un tablero. La frase de la semana
+            # ya está en la banda; el resumen y las agujas vienen después de
+            # lo que resumen.
+            ui.output_ui("actos"),
+            narrativa_ui("narrativa"),
             ui.card(
                 ui.card_header(ui.output_text("titulo_medidores")),
                 ui.layout_column_wrap(
@@ -1302,7 +1373,6 @@ app_ui = ui.page_sidebar(
                 ui.div(ui.output_text("pie_medidores"), class_="medidores-pie"),
                 class_="medidores-card mt-3",
             ),
-            ui.output_ui("actos"),
             value="tablero",
         ),
         ui.nav_panel("", laminas_ui("laminas"), value="presentacion"),
@@ -2112,7 +2182,7 @@ def server(input, output, session):
             return charts.vacio(tk(), lang(), 520)
         return charts.ranking_gusto(
             metrics.ranking_paises_por_gusto(base), tk(), lang(),
-            destacados=set(input.paises() or []),
+            destacados={mercado(), *(input.paises() or [])},
         )
 
     @render_plotly

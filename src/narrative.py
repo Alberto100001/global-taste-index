@@ -253,17 +253,33 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
     recortado = bool((h.get("gusto") or {}).get("recortado"))
     elegidos = " elegidos" if recortado else ""
 
+    # El mismo título aparecía en tres viñetas seguidas: el que llegó a más
+    # países, el más visto y el que domina la semana. Es una noticia, no tres.
+    # Si domina, se dice en "para mirar con cuidado" y no se repite acá; y si
+    # además fue lo más visto, las horas van en la misma frase.
     lider = h.get("lider")
-    if lider:
+    mas_visto = h.get("mas_visto")
+    domina = bool(lider and lider["alcance"] >= config.SENAL_ALCANCE_GLOBAL)
+    horas_del_lider = ""
+    if (lider and mas_visto and mas_visto.get("horas")
+            and mas_visto["titulo"] == lider["titulo"]):
+        horas = metrics.fmt_compacto(mas_visto["horas"], lang)
+        horas_del_lider = (
+            f" También fue lo más visto, con {horas} de horas." if es else
+            f" It was also the most-watched, with {horas} hours."
+        )
+        mas_visto = None
+    if lider and not domina:
         pct = _dec(lider["alcance"] * 100, lang, 0)
         mejor.append({
             "acto": ACTO_AHORA,
             "texto": (
                 f"**{lider['titulo']}** entró al Top 10 de {lider['paises']} de "
-                f"{lider['de']} países{elegidos} ({pct}%)."
+                f"{lider['de']} países{elegidos} ({pct}%).{horas_del_lider}"
                 if es else
                 f"**{lider['titulo']}** charted in {lider['paises']} of "
-                f"{lider['de']}{' selected' if recortado else ''} countries ({pct}%)."
+                f"{lider['de']}{' selected' if recortado else ''} countries "
+                f"({pct}%).{horas_del_lider}"
             ),
             "implicancia": (
                 "Con un título ocupando casi todos los mercados, la ventana de "
@@ -274,7 +290,6 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
             ),
         })
 
-    mas_visto = h.get("mas_visto")
     if mas_visto and mas_visto.get("horas"):
         horas = metrics.fmt_compacto(mas_visto["horas"], lang)
         mejor.append({
@@ -374,17 +389,19 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
         })
 
     # --- Para mirar con cuidado -------------------------------------------
-    if lider and lider["alcance"] >= config.SENAL_ALCANCE_GLOBAL:
+    if domina:
         pct = _dec(lider["alcance"] * 100, lang, 0)
         alerta.append({
             "acto": ACTO_AHORA,
             "texto": (
-                f"Un solo título ocupa el Top 10 del {pct}% de los países{elegidos}: la "
-                f"semana está dominada por el catálogo global."
+                f"**{lider['titulo']}** domina la semana: está en el Top 10 de "
+                f"{lider['paises']} de {lider['de']} países{elegidos} "
+                f"({pct}%).{horas_del_lider}"
                 if es else
-                f"A single title occupies the Top 10 of {pct}% of"
-                f"{' the selected' if recortado else ''} countries: "
-                f"the week is dominated by the global catalogue."
+                f"**{lider['titulo']}** dominates the week: it is in the Top 10 "
+                f"of {lider['paises']} of {lider['de']}"
+                f"{' selected' if recortado else ''} countries "
+                f"({pct}%).{horas_del_lider}"
             ),
             "implicancia": (
                 "Una semana definida por un solo título mueve los promedios del "

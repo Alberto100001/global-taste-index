@@ -70,17 +70,15 @@ TEXTOS: dict[str, dict[str, str]] = {
                        "medida, lo que mira el resto del planeta. Argentina "
                        "queda en el puesto {puesto} de {total}.",
         "inicio_mapa_tit": "Dónde pasa",
-        "inicio_mapa": "El mismo índice, país por país. Cuanto más <b>ámbar</b>, "
-                       "más propio es el gusto; cuanto más <b>azul</b>, más se "
-                       "parece al del resto del mundo.",
-        # Medido preguntándole al mapa ya dibujado cuáles de los 93 no
-        # recibieron geometría: 88 se pintan. Los cinco que faltan tienen
-        # dato — decir que el gris es "sin dato" sería falso para ellos.
-        "inicio_mapa_pie": "Hong Kong, Singapur, Maldivas, Baréin y Malta "
-                           "tienen dato, pero son demasiado chicos para "
-                           "dibujarse a esta escala. El resto del gris no "
-                           "tiene semanas suficientes para entrar al ranking.",
-        "mapa_leyenda": "Índice",
+        "inicio_mapa": "El mismo índice, país por país. Cuanto más <b>intenso</b> "
+                       "el violeta, más propio es el gusto. Todos los países "
+                       "miden lo mismo: un cuadrado cada uno.",
+        "inicio_mapa_pie": "Pasá el mouse o tocá un cuadrado para ver el país "
+                           "y su índice. Un cuadrado hueco no tiene semanas "
+                           "suficientes para entrar al ranking.",
+        "mapa_menos": "Como el mundo",
+        "mapa_mas": "Más propio",
+        "mapa_sin_dato": "Sin semanas suficientes",
         "mapa_hover": "Gusto propio",
         "ambito_mundo": "todos los países con datos",
         "ambito_seleccion": "los países que elegiste",
@@ -524,7 +522,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "g_numero_uno": "Quién lidera en cada país",
         "g_numero_uno_sub": "Películas y series que fueron #1 en al menos un país esta semana. Cada país tiene dos: una por lista",
         "g_ranking_gusto": "Países ordenados por gusto propio",
-        "g_ranking_gusto_sub": "1 = ve lo que no ve nadie · 0 = ve exactamente lo global",
+        "g_ranking_gusto_sub": "1 = ve lo que no ve nadie · 0 = ve exactamente lo global. Los 12 de cada punta y, resaltado, tu mercado; el número es su puesto",
         "g_evolucion": "Cómo evolucionó el gusto propio",
         "g_evolucion_sub": "Promedio móvil de las semanas filtradas",
         "g_cuota_local": "Qué parte del Top 10 es contenido del propio país",
@@ -687,14 +685,16 @@ TEXTOS: dict[str, dict[str, str]] = {
                        "the planet watches. Argentina lands at number "
                        "{puesto} of {total}.",
         "inicio_mapa_tit": "Where it happens",
-        "inicio_mapa": "The same index, country by country. The more "
-                       "<b>amber</b>, the more distinct the taste; the more "
-                       "<b>blue</b>, the closer to the rest of the world.",
-        "inicio_mapa_pie": "Hong Kong, Singapore, the Maldives, Bahrain and "
-                           "Malta have data, but are too small to be drawn at "
-                           "this scale. The rest of the grey does not have "
-                           "enough weeks to enter the ranking.",
-        "mapa_leyenda": "Index",
+        "inicio_mapa": "The same index, country by country. The "
+                       "<b>stronger</b> the violet, the more distinct the "
+                       "taste. Every country is the same size: one square "
+                       "each.",
+        "inicio_mapa_pie": "Hover over or tap a square to see the country and "
+                           "its index. A hollow square does not have enough "
+                           "weeks to enter the ranking.",
+        "mapa_menos": "Like the world",
+        "mapa_mas": "More distinct",
+        "mapa_sin_dato": "Not enough weeks",
         "mapa_hover": "Distinct taste",
         "ambito_mundo": "every country with data",
         "ambito_seleccion": "the countries you picked",
@@ -1135,7 +1135,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "g_numero_uno": "Who leads in each country",
         "g_numero_uno_sub": "Films and series that were #1 in at least one country this week. Each country has two: one per list",
         "g_ranking_gusto": "Countries ranked by own taste",
-        "g_ranking_gusto_sub": "1 = watches what nobody else does · 0 = watches exactly the global list",
+        "g_ranking_gusto_sub": "1 = watches what nobody else does · 0 = watches exactly the global list. The 12 at each end and, highlighted, your market; the number is its rank",
         "g_evolucion": "How own taste evolved",
         "g_evolucion_sub": "Rolling average over the filtered weeks",
         "g_cuota_local": "How much of the Top 10 is home-grown",

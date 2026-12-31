@@ -118,7 +118,7 @@ def _enriquecer_titulos(ranking: pd.DataFrame, limite: int | None) -> tuple[pd.D
         stats.update({"modo": "sin_credencial", "cruzados": 0, "tasa_cruce": 0.0})
         for col in ("tmdb_id", "anio", "genero_principal", "generos",
                     "idioma_original", "pais_origen", "voto_promedio",
-                    "voto_cantidad", "poster_path"):
+                    "voto_cantidad", "poster_path", "poster_path_en"):
             base[col] = pd.NA
         return base, stats
 
@@ -153,7 +153,7 @@ def _enriquecer_titulos(ranking: pd.DataFrame, limite: int | None) -> tuple[pd.D
 
     campos = ("tmdb_id", "anio", "genero_principal", "generos", "idioma_original",
               "pais_origen", "voto_promedio", "voto_cantidad", "duracion_min",
-              "poster_path")
+              "poster_path", "poster_path_en")
     for col in campos:
         base[col] = pd.Series(
             {idx: det.get(col) for idx, det in enriquecidos.items()}, dtype="object"

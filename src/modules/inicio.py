@@ -229,12 +229,7 @@ def inicio_server(
         titulos = datos()[2]
         if b.empty or titulos is None or titulos.empty:
             return []
-        if "poster_path" not in titulos.columns:
-            return []
-        tapas = {
-            str(f.titulo): str(f.poster_path)
-            for f in titulos.dropna(subset=["poster_path"]).itertuples()
-        }
+        tapas = metrics.tapas_por_titulo(titulos, lang())
         if not tapas:
             return []
         ultima = b["semana"].max()
@@ -268,7 +263,11 @@ def inicio_server(
     # ------------------------------------------------------------------ #
     @render_plotly
     def mapa():
-        return charts.mapa_de_gusto(mapa_df(), tk(), lang())
+        return charts.mapa_de_gusto(
+            mapa_df(), tk(), lang(),
+            paises_total=base()["pais"].astype(str).unique().tolist()
+            if not base().empty else None,
+        )
 
     @render.ui
     def portada():
@@ -402,7 +401,8 @@ def inicio_server(
             ui.div(
                 ui.h2(t("inicio_mapa_tit", lg), class_="inicio-h2"),
                 ui.p(ui.HTML(t("inicio_mapa", lg)), class_="inicio-parrafo"),
-                output_widget("mapa", height="460px"),
+                ui.div(output_widget("mapa", height="100%"),
+                       class_="inicio-mapa-caja"),
                 ui.p(t("inicio_mapa_pie", lg), class_="inicio-nota"),
                 class_="inicio-bloque revelar",
             ),

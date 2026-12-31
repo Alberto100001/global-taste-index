@@ -47,11 +47,17 @@ def _cache_path(clave: str):
     return config.TMDB_CACHE_DIR / f"{h}.json"
 
 
-def _pedir(ruta: str, params: dict[str, Any], clave_cache: str) -> dict | None:
+def _pedir(
+    ruta: str, params: dict[str, Any], clave_cache: str,
+    solo: tuple[str, ...] | None = None,
+) -> dict | None:
     """GET cacheado contra TMDB. Devuelve None si la llamada falla.
 
     Que devuelva None y no una excepción es deliberado: una falla de TMDB tiene
     que degradar el enriquecimiento de *un* título, no tumbar el ETL de 14.000.
+
+    `solo` guarda nada más que esos campos: la caché viaja entera en cada
+    corrida del bot.
     """
     cache = _cache_path(clave_cache)
     if cache.exists():
@@ -71,6 +77,8 @@ def _pedir(ruta: str, params: dict[str, Any], clave_cache: str) -> dict | None:
         log.warning("TMDB %s falló: %s", ruta, exc.motivo)
         return None
 
+    if solo:
+        payload = {k: payload.get(k) for k in solo}
     cache.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
     return payload
 
@@ -138,6 +146,22 @@ def detalle(tmdb_id: int, tipo: str = "movie") -> dict | None:
         # elige quien la muestra (w185 en una ficha, w342 en una lámina).
         "poster_path": payload.get("poster_path") or None,
     }
+
+
+def poster_en_ingles(tmdb_id: int, tipo: str = "movie") -> str | None:
+    """El póster en inglés del mismo título.
+
+    Va en un pedido aparte y no cambiando el idioma de `detalle`: los géneros
+    se traducen desde su nombre en castellano, y pedirlos en inglés los
+    dejaba sin traducción en toda la app.
+    """
+    if not config.tmdb_disponible():
+        return None
+    payload = _pedir(
+        f"/{tipo}/{tmdb_id}", {"language": "en-US"},
+        f"poster-en::{tipo}::{tmdb_id}", solo=("poster_path",),
+    )
+    return (payload or {}).get("poster_path") or None
 
 
 def resenas(tmdb_id: int, tipo: str = "movie", limite: int = 12) -> list[dict]:
