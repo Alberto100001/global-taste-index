@@ -23,14 +23,13 @@ import pandas as pd
 from shiny import module, reactive, render, ui
 from shinywidgets import output_widget, render_plotly
 
-from src import charts, metrics, narrative
+from src import charts, config, metrics, narrative
 from src.i18n import pais_label, t
 
 # El umbral que separa "gusto propio alto" de "bajo" en el texto de la
 # portada. No es un número de industria: es la mediana observada, y por eso
 # la portada no lo dice como si fuera una ley, sino que muestra los dos
 # extremos y deja que el lector vea la distancia.
-_LATAM = ["Argentina", "Brazil", "Mexico", "Chile", "Colombia", "Peru", "Uruguay"]
 _POSTER = "https://image.tmdb.org/t/p/w342"
 
 
@@ -189,7 +188,7 @@ def inicio_server(
         g = metrics.ranking_paises_por_gusto(b)
         if g.empty:
             return {}
-        lat = g[g["pais"].isin(_LATAM)]
+        lat = g[g["pais"].isin(config.LATAM)]
         g2 = g.sort_values("indice_local", ascending=False).reset_index(drop=True)
         fila_ar = g2.index[g2["pais"] == "Argentina"]
         return {
@@ -380,7 +379,11 @@ def inicio_server(
                 ),
                 ui.p(
                     ui.HTML(t(
-                        "esc_lectura", lg,
+                        # "Todos por debajo" se comprueba, no se supone: con
+                        # 18 países, Bolivia queda a menos de una centésima.
+                        "esc_lectura"
+                        if (esc.get("latam_max") or 0) < (esc.get("promedio") or 0)
+                        else "esc_lectura_repartida", lg,
                         n=metrics.fmt_entero(esc.get("latam_n", 0), lg),
                         latam=_num(esc.get("latam"), lg),
                         prom=_num(esc.get("promedio"), lg),

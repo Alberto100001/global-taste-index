@@ -44,7 +44,24 @@ def test_mismas_columnas_en_pantalla_y_en_el_archivo(datos, lang):
 
     pantalla = _armar_tabla_titulos(datos, lang, limite=400, crudo=False)
     archivo = _armar_tabla_titulos(datos, lang, limite=None, crudo=True)
-    assert list(pantalla.columns) == list(archivo.columns)
+    # Mismas columnas y mismo orden. Las horas cambian de unidad, y el
+    # encabezado lo dice: en pantalla van en millones.
+    from src.i18n import t
+    esperadas = [t("eje_horas_millones", lang) if c == t("eje_horas", lang) else c
+                 for c in archivo.columns]
+    assert list(pantalla.columns) == esperadas
+
+
+def test_la_tabla_de_la_pantalla_ordena_por_numero(datos):
+    """Como texto, "9,8 M" quedaba después de "77,5 M"."""
+    from app import _armar_tabla_titulos
+    from src.i18n import t
+
+    con_horas = datos.assign(horas_vistas=[9.8e6, 77.5e6, None][:len(datos)])
+    pantalla = _armar_tabla_titulos(con_horas, "es", limite=400, crudo=False)
+    for clave in ("eje_alcance_pico", "eje_horas_millones", "eje_anio"):
+        columna = pantalla[t(clave, "es")]
+        assert pd.api.types.is_numeric_dtype(columna), (clave, columna.dtype)
 
 
 def test_el_archivo_lleva_todas_las_filas_y_la_pantalla_no(datos):
@@ -64,15 +81,12 @@ def test_los_numeros_del_archivo_son_numeros(datos):
     from src.i18n import t
 
     archivo = _armar_tabla_titulos(datos, "es", limite=None, crudo=True)
-    alcance = archivo[t("eje_alcance", "es")]
+    alcance = archivo[t("eje_alcance_pico", "es")]
     assert pd.api.types.is_numeric_dtype(alcance), alcance.dtype
     # Cuatro decimales: muy por debajo de 1/93 = 1,08%, que es lo más fino
     # que el dato puede distinguir, y sin los dieciséis dígitos del float.
     assert alcance.iloc[0] == pytest.approx(96.77, abs=0.01)
     assert len(str(alcance.iloc[0]).split(".")[-1]) <= 4
-
-    pantalla = _armar_tabla_titulos(datos, "es", limite=None, crudo=False)
-    assert isinstance(pantalla[t("eje_alcance", "es")].iloc[0], str)
 
 
 def test_un_csv_en_castellano_abre_en_columnas_y_con_acentos(datos):

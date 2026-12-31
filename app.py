@@ -49,13 +49,12 @@ log = logging.getLogger("app")
 # Selecciones rápidas de países. No son regiones geográficas sino grupos de
 # lectura: lo que alguien querría comparar de un saque.
 GRUPOS_PAISES = {
-    "hispano": ["Argentina", "Spain", "Mexico", "Chile", "Colombia", "Peru"],
+    "hispano": list(config.HISPANOHABLANTES),
     "g7": ["United States", "United Kingdom", "France", "Germany", "Italy",
            "Japan", "Canada"],
     "asia": ["Japan", "South Korea", "Taiwan", "Thailand", "India",
              "Indonesia", "Philippines"],
-    "latam": ["Argentina", "Brazil", "Mexico", "Chile", "Colombia", "Peru",
-              "Uruguay"],
+    "latam": list(config.LATAM),
 }
 
 
@@ -166,16 +165,17 @@ _REGLAS_CSS += """
            tres palabras de ancho. */
         .card-header:has(> .grafico-sub) { display: block; }
 
-        /* Plotly escribe las siglas del mapa en pixeles fijos y los cuadrados
-           se achican con la pantalla: en un celular se pisaban. */
-        @media (max-width: 767px) {
-          .js-plotly-plot text[style*="gti-sigla"] { font-size: 7.5px !important; }
-        }
         @media (max-width: 575px) {
+          /* Tres tarjetas una dentro de otra se comían 116 de los 375 px. */
+          .bslib-page-sidebar > .bslib-sidebar-layout > .main {
+            padding-left: .8rem; padding-right: .8rem; }
+          #actos > .card > .card-body { padding-left: .2rem;
+                                        padding-right: .2rem; }
+          .rec-ficha { align-items: flex-start !important; }
           .js-plotly-plot .ytick text { font-size: 11px !important; }
           .js-plotly-plot .legendtext { font-size: 11.5px !important; }
         }
-        .inicio-mapa-caja { height: 480px; }
+        .inicio-mapa-caja { height: 470px; }
         /* Sin esto Plotly no ve el alto de la caja y dibuja siempre 360 px: le
            sobraba lugar en el monitor y se cortaba en el celular. */
         .inicio-mapa-caja .js-plotly-plot { height: 100%; }
@@ -847,6 +847,10 @@ _REGLAS_CSS += """
         .fm-fila { display: flex; flex-wrap: wrap; gap: 1.1rem 2.2rem;
                    padding: .35rem 1rem .5rem; }
         .fm-dato { flex: 1 1 11rem; min-width: 10rem; }
+        .rec-ficha { display: flex; gap: 1.2rem; align-items: center;
+                     margin: .2rem 0 .8rem; }
+        .rec-ficha .fm-fila { flex: 1; }
+        .rec-tapa { width: 76px; border-radius: 4px; flex: 0 0 auto; }
         .fm-num { font-size: 1.62rem; font-weight: 600; line-height: 1.15;
                   color: var(--gti-principal); }
         .fm-rot { font-size: .7rem; letter-spacing: .055em; font-weight: 600;
@@ -1083,6 +1087,35 @@ _JS_REVELAR = """
 """
 
 _JS_TEMA = """
+// Traduce los filtros sin tocar lo elegido: cambia el texto de las opciones y
+// su orden, nunca el valor, y no avisa ningún cambio al servidor.
+Shiny.addCustomMessageHandler('retraducir-filtros', function(filtros) {
+  filtros.forEach(function(f) {
+    var el = document.getElementById(f.id);
+    if (!el) return;
+    var rotulo = document.getElementById(f.id + '-label');
+    if (rotulo && f.rotulo) rotulo.textContent = f.rotulo;
+    if (el.selectize) {
+      var s = el.selectize, texto = s.settings.labelField;
+      f.opciones.forEach(function(o, i) {
+        if (!s.options[o[0]]) return;
+        var nueva = Object.assign({}, s.options[o[0]], {$order: i + 1});
+        nueva[texto] = o[1];
+        s.updateOption(o[0], nueva);
+      });
+      if (f.ayuda) { s.settings.placeholder = f.ayuda; s.updatePlaceholder(); }
+      return;
+    }
+    var elegido = el.value;
+    f.opciones.forEach(function(o) {
+      var op = Array.prototype.find.call(el.options, function(x) {
+        return x.value === o[0];
+      });
+      if (op) { op.textContent = o[1]; el.appendChild(op); }
+    });
+    el.value = elegido;
+  });
+});
 Shiny.addCustomMessageHandler('set-theme', function(modo) {
   document.documentElement.setAttribute('data-bs-theme', modo);
 });
@@ -1331,7 +1364,8 @@ app_ui = ui.page_sidebar(
                 "paises", "",
                 choices=PAISES, multiple=True,
                 options={"placeholder": "Agregar un país…"},
-                width="22rem",
+                # Dieciocho países de LATAM en 22rem eran cinco renglones.
+                width="min(100%, 48rem)",
             ),
             class_="barra-controles",
         ),
@@ -1394,7 +1428,9 @@ def _armar_tabla_titulos(df, lg, limite=None, crudo=False):
     que alguien baja y la tabla que acaba de mirar podrían no coincidir, y
     nadie se enteraría hasta que alguien los comparara en una reunión.
 
-    `crudo=True` deja los números como números, para la planilla.
+    Los números son números en las dos: como texto, "9,8 M" ordenaba después
+    de "77,5 M" y el filtro de la columna no servía. En pantalla las horas van
+    en millones, para que se lean; en la planilla (`crudo=True`), enteras.
     """
     vista = df.sort_values("semanas", ascending=False)
     if limite:
@@ -1402,14 +1438,14 @@ def _armar_tabla_titulos(df, lg, limite=None, crudo=False):
 
     def pct(v):
         if pd.isna(v):
-            return None if crudo else "—"
+            return None
         # En el archivo van cuatro decimales, no uno como en pantalla ni los
         # dieciséis del float. El alcance es países sobre total: con 93
         # países lo más fino que puede distinguir es 1/93 = 1,08%, así que
         # «1,0752688172043012» no es precisión, es ruido de representación.
         # Cuatro decimales quedan muy por debajo de esa resolución y dejan
         # la celda legible.
-        return round(float(v) * 100, 4) if crudo else metrics.fmt_pct(v * 100, 1, lg)
+        return round(float(v) * 100, 4 if crudo else 1)
 
     salida = pd.DataFrame({
         t("eje_titulo", lg): vista["titulo"],
@@ -1417,33 +1453,48 @@ def _armar_tabla_titulos(df, lg, limite=None, crudo=False):
         t("eje_semanas", lg): vista["semanas"],
         t("eje_paises", lg): vista["paises"],
         t("eje_puesto", lg): vista["mejor_puesto"],
-        t("eje_alcance", lg): [pct(v) for v in vista["alcance"]],
+        t("eje_alcance_pico", lg): [pct(v) for v in vista["alcance"]],
     })
     if "horas_vistas" in vista.columns:
-        col = [
-            (None if pd.isna(v) else int(v)) if crudo
-            else (metrics.fmt_compacto(v, lg) if pd.notna(v) else "—")
-            for v in vista["horas_vistas"]
-        ]
-        # `Int64` y no float: con huecos, una columna de enteros se vuelve
-        # float y sale «221800000,0». Las horas vistas no tienen decimales,
-        # y ese «,0» en cada celda es ruido en la planilla de alguien.
-        salida[t("eje_horas", lg)] = pd.array(col, dtype="Int64") if crudo else col
+        if crudo:
+            # `Int64` y no float: con huecos, una columna de enteros se vuelve
+            # float y sale «221800000,0». Las horas vistas no tienen decimales,
+            # y ese «,0» en cada celda es ruido en la planilla de alguien.
+            salida[t("eje_horas", lg)] = pd.array(
+                [None if pd.isna(v) else int(v) for v in vista["horas_vistas"]],
+                dtype="Int64")
+        else:
+            salida[t("eje_horas_millones", lg)] = [
+                None if pd.isna(v) else round(float(v) / 1e6, 1)
+                for v in vista["horas_vistas"]
+            ]
     if "genero_principal" in vista.columns:
         salida[t("eje_genero", lg)] = [
             genero_label(g, lg) if pd.notna(g) else ("" if crudo else "—")
             for g in vista["genero_principal"]
         ]
     if "anio" in vista.columns:
-        col = [
-            (int(a) if pd.notna(a) else None) if crudo
-            else (str(int(a)) if pd.notna(a) else "—")
-            for a in vista["anio"]
-        ]
         # Un año escrito «2025,0» delata que la columna se volvió float por
-        # tener huecos. `Int64` admite el hueco sin dejar de ser entero.
-        salida[t("eje_anio", lg)] = pd.array(col, dtype="Int64") if crudo else col
+        # tener huecos. `Int64` admite el hueco sin dejar de ser entero. La
+        # grilla de la pantalla es al revés: escribe el hueco como "<NA>", y a
+        # un float sin decimales lo muestra entero.
+        anios = [int(a) if pd.notna(a) else None for a in vista["anio"]]
+        salida[t("eje_anio", lg)] = (
+            pd.array(anios, dtype="Int64") if crudo
+            else pd.Series(anios, index=vista.index, dtype="float64"))
     return salida
+
+
+def _nombres_de_paises(lang: str) -> dict[str, str]:
+    """país como viene en los datos → como se lee, en el orden de lectura."""
+    return dict(sorted(((p, pais_label(p, lang)) for p in PAISES),
+                       key=lambda par: _sin_tilde(par[1])))
+
+
+def _sin_tilde(texto: str) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", texto)
+                   if not unicodedata.combining(c)).lower()
 
 
 def server(input, output, session):
@@ -1483,10 +1534,10 @@ def server(input, output, session):
         """
         grupo = input.grupo()
         if grupo == "todos":
-            ui.update_selectize("paises", choices=PAISES, selected=[])
+            ui.update_selectize("paises", selected=[])
             return
         disponibles = [p for p in GRUPOS_PAISES.get(grupo, []) if p in PAISES]
-        ui.update_selectize("paises", choices=PAISES, selected=disponibles)
+        ui.update_selectize("paises", selected=disponibles)
 
     @reactive.calc
     def ventana_semanas() -> int:
@@ -1608,51 +1659,37 @@ def server(input, output, session):
     # Las etiquetas de los filtros se retraducen en vez de volver a crearse.
     # Armarlas dentro de un `render.ui` las dejaría bilingües o, peor, las
     # recrearía en cada cambio de idioma perdiendo la selección del usuario.
-    @reactive.effect
+    @reactive.effect(priority=10)
     @reactive.event(lang)
-    def _retraducir_filtros():
-        """Sólo al cambiar de idioma, y leyendo lo elegido SIN suscribirse.
+    async def _retraducir_filtros():
+        """Traduce los textos, y sólo los textos.
 
-        Sin el `reactive.event` este efecto dependía de todos los inputs que
-        lee. Elegir "LATAM" disparaba `_aplicar_grupo`, que escribe en
-        `paises`; eso cambiaba `input.paises()`, que volvía a disparar este
-        efecto, que reconstruía el selectize y **pisaba la selección recién
-        puesta**. Resultado: el selector rápido de Mercados no hacía nada —
-        ni un chip, ni un cambio en los gráficos. Es la queja de Alberto de
-        que "LATAM, todos, habla hispana debería filtrarse correctamente".
-
-        Dos efectos escribiendo el mismo widget en el mismo flush es una
-        carrera; se corta acá, aislando las lecturas, y no con un sleep ni
-        reordenando llamadas.
+        Con `ui.update_select` había que mandar también lo elegido, y Shiny
+        entrega esos mensajes recién cuando terminó de calcular los gráficos:
+        unos cinco segundos después. Si en ese rato alguien tocaba un filtro,
+        el mensaje viejo se lo pisaba: elegías LATAM y volvía solo a "Todos".
+        Un mensaje que no lleva la selección no puede pisarla.
         """
         lg = lang()
-        with reactive.isolate():
-            foco_actual = input.pais_foco()
-            ventana_actual = input.ventana()
-            cats_actual = input.categorias_sel()
-            grupo_actual = input.grupo()
-            paises_actual = list(input.paises() or [])
-        ui.update_select("pais_foco", label=t("f_mercado", lg),
-                         choices={p: pais_label(p, lg) for p in PAISES},
-                         selected=foco_actual)
-        ui.update_select("ventana", label=t("barra_periodo", lg),
-                         choices={k: v[0 if lg == "es" else 1]
-                                  for k, v in PERIODOS.items()},
-                         selected=ventana_actual)
-        ui.update_select("categorias_sel", label=t("barra_contenido", lg),
-                         choices={"ambos": t("cat_ambos", lg),
-                                  "Films": t("cat_solo_films", lg),
-                                  "TV": t("cat_solo_tv", lg)},
-                         selected=cats_actual)
-        ui.update_select("grupo", label=t("barra_mercados", lg),
-                         choices={"todos": t("f_paises_todos", lg),
-                                  "hispano": t("grupo_hispano", lg),
-                                  "latam": "LATAM", "g7": "G7",
-                                  "asia": t("grupo_asia", lg)},
-                         selected=grupo_actual)
-        ui.update_selectize("paises", label="", choices=PAISES,
-                            selected=paises_actual,
-                            options={"placeholder": t("f_paises_agregar", lg)})
+
+        def filtro(id_, rotulo, opciones, ayuda=""):
+            return {"id": id_, "rotulo": rotulo, "ayuda": ayuda,
+                    "opciones": [[k, v] for k, v in opciones.items()]}
+
+        await session.send_custom_message("retraducir-filtros", [
+            filtro("pais_foco", t("f_mercado", lg), _nombres_de_paises(lg)),
+            filtro("ventana", t("barra_periodo", lg),
+                   {k: v[0 if lg == "es" else 1] for k, v in PERIODOS.items()}),
+            filtro("categorias_sel", t("barra_contenido", lg),
+                   {"ambos": t("cat_ambos", lg), "Films": t("cat_solo_films", lg),
+                    "TV": t("cat_solo_tv", lg)}),
+            filtro("grupo", t("barra_mercados", lg),
+                   {"todos": t("f_paises_todos", lg),
+                    "hispano": t("grupo_hispano", lg), "latam": "LATAM",
+                    "g7": "G7", "asia": t("grupo_asia", lg)}),
+            filtro("paises", "", _nombres_de_paises(lg),
+                   ayuda=t("f_paises_agregar", lg)),
+        ])
 
     # Qué vista está arriba. Es un `reactive.value` y no `input.vista()`
     # porque el navset oculto no emite cambios cuando lo mueve el servidor:
@@ -2018,6 +2055,10 @@ def server(input, output, session):
     @render.ui
     def actos():
         lg = lang()
+        # Cambiar de idioma redibuja las pestañas: sin esto, volvía siempre a la
+        # primera a quien estaba leyendo otra.
+        with reactive.isolate():
+            abierta = input.acto() if "acto" in input else None
         return ui.navset_card_tab(
             ui.nav_panel(
                 _acto("tab_ahora"),
@@ -2046,12 +2087,6 @@ def server(input, output, session):
             ),
             ui.nav_panel(
                 _acto("tab_gusto"),
-                # Round 3: va ANTES del ranking, no después. El ranking dibuja
-                # doce arriba y doce abajo, así que un país del medio no está
-                # — y Argentina, que es el mercado por defecto, cae justo en
-                # el puesto 47 de 93. Quien abre esta pestaña buscando su
-                # mercado lo encontraba en ninguna parte.
-                ui.output_ui("ficha_mercado"),
                 ui.card(
                     _cabecera_grafico(t("g_ranking_gusto", lg),
                                       t("g_ranking_gusto_sub", lg)),
@@ -2062,13 +2097,41 @@ def server(input, output, session):
                     ui.card(
                         _cabecera_grafico(t("g_evolucion", lg),
                                           t("g_evolucion_sub", lg)),
-                        output_widget("g_evolucion", height="380px"),
+                        output_widget("g_evolucion", height="480px"),
                         full_screen=True,
                     ),
                     ui.card(
-                        _cabecera_grafico(t("g_cuota_local", lg),
-                                          t("g_cuota_local_sub", lg)),
-                        output_widget("g_cuota", height="380px"),
+                        ui.output_ui("cab_tipo"),
+                        output_widget("g_tipo", height="480px"),
+                        full_screen=True,
+                    ),
+                    col_widths={"md": 12, "xl": 6},
+                ),
+                ui.card(
+                    _cabecera_grafico(t("g_cuota_local", lg),
+                                      t("g_cuota_local_sub", lg)),
+                    output_widget("g_cuota", height="440px"),
+                    full_screen=True,
+                ),
+                value="gusto",
+            ),
+            # Todo lo que depende de "Mi mercado", junto. Estaba mezclado con lo
+            # del mundo, y ocho gráficos en una pestaña tardaban doce segundos:
+            # Shiny sólo calcula y dibuja lo de la pestaña que se mira.
+            ui.nav_panel(
+                _acto("tab_mercado"),
+                ui.output_ui("ficha_mercado"),
+                # De qué está hecho el Top 10 del mercado elegido: qué géneros
+                # y de qué países.
+                ui.layout_columns(
+                    ui.card(
+                        ui.output_ui("cab_generos"),
+                        output_widget("g_generos", height="480px"),
+                        full_screen=True,
+                    ),
+                    ui.card(
+                        ui.output_ui("cab_origen"),
+                        output_widget("g_origen", height="480px"),
                         full_screen=True,
                     ),
                     col_widths={"md": 12, "xl": 6},
@@ -2089,7 +2152,7 @@ def server(input, output, session):
                     ),
                     col_widths={"md": 12, "xl": 6},
                 ),
-                value="gusto",
+                value="mercado",
             ),
             ui.nav_panel(
                 _acto("tab_titulos"),
@@ -2115,6 +2178,12 @@ def server(input, output, session):
                     full_screen=True,
                 ),
                 ui.card(
+                    _cabecera_grafico(t("g_buscador", lg), t("g_buscador_sub", lg)),
+                    ui.output_ui("buscador"),
+                    ui.output_ui("ficha_titulo"),
+                    ui.output_ui("graficos_titulo"),
+                ),
+                ui.card(
                     ui.card_header(
                         ui.div(
                             ui.span(t("g_tabla_titulos", lg)),
@@ -2137,6 +2206,7 @@ def server(input, output, session):
                 value="calidad",
             ),
             id="acto",
+            selected=abierta,
         )
 
     # --- Figuras -------------------------------------------------------- #
@@ -2203,12 +2273,20 @@ def server(input, output, session):
         # gráfico recibe la serie y no sabe de qué ranking salió. Con esa
         # pertenencia pinta cada línea con la familia de color que le toca.
         altos: set[str] = set()
-        if not elegidos:
+        if not elegidos or len(elegidos) > 6:
             orden = metrics.ranking_paises_por_gusto(base)
+            if elegidos:
+                # Un grupo grande —LATAM son 18— es el mismo borrón: se
+                # muestran sus extremos, y el mercado de quien mira.
+                orden = orden[orden["pais"].isin(elegidos)]
             altos = set(orden.head(3)["pais"])
-            elegidos = list(altos) + orden.tail(3)["pais"].tolist()
+            muestra = list(altos) + orden.tail(3)["pais"].tolist()
+            if mercado() in elegidos and mercado() not in muestra:
+                muestra.append(mercado())
+            elegidos = muestra
         return charts.evolucion_gusto(
-            serie[serie["pais"].isin(elegidos)], tk(), lang(), grupo_alto=altos
+            serie[serie["pais"].isin(elegidos)], tk(), lang(), grupo_alto=altos,
+            foco=mercado(),
         )
 
     @render_plotly
@@ -2265,6 +2343,172 @@ def server(input, output, session):
         return charts.mercados_gemelos(
             metrics.mercados_gemelos(base, mercado()), tk(), lang()
         )
+
+    # --- De qué está hecho el Top 10 de un mercado ----------------------- #
+    @render.ui
+    def cab_generos():
+        lg = lang()
+        return _cabecera_grafico(
+            t("g_generos", lg, pais=pais_label(mercado(), lg)), t("g_generos_sub", lg))
+
+    @render_plotly
+    def g_generos():
+        return charts.generos_del_mercado(
+            metrics.generos_del_mercado(
+                ranking_sin_filtro_pais(), datos()[2], mercado()),
+            mercado(), tk(), lang(),
+        )
+
+    @render.ui
+    def cab_origen():
+        lg = lang()
+        return _cabecera_grafico(
+            t("g_origen", lg, pais=pais_label(mercado(), lg)), t("g_origen_sub", lg))
+
+    @render_plotly
+    def g_origen():
+        return charts.origen_de_lo_visto(
+            metrics.origen_de_lo_visto(
+                ranking_sin_filtro_pais(), datos()[2], mercado()),
+            tk(), lang(),
+        )
+
+    @reactive.calc
+    def por_tipo() -> pd.DataFrame:
+        return metrics.indice_por_tipo(ranking_sin_filtro_pais())
+
+    @render.ui
+    def cab_tipo():
+        lg = lang()
+        df = por_tipo()
+        return _cabecera_grafico(
+            t("g_tipo", lg),
+            t("g_tipo_sub", lg, n=int((df["diferencia"] > 0).sum()), total=len(df))
+            if len(df) else "",
+        )
+
+    @render_plotly
+    def g_tipo():
+        return charts.indice_por_tipo(por_tipo(), tk(), lang(), foco=mercado())
+
+    # --- El buscador de títulos ------------------------------------------ #
+    @reactive.calc
+    def opciones_de_titulo() -> dict[str, str]:
+        """«categoría|título» → lo que se lee en la lista, los conocidos primero."""
+        titulos = datos()[2]
+        if titulos.empty:
+            return {}
+        lg = lang()
+        orden = titulos.sort_values("apariciones", ascending=False)
+        return {
+            f"{c}|{n}": f"{n} · {categoria_label(c, lg)}"
+            for n, c in zip(orden["titulo"].astype(str), orden["categoria"].astype(str))
+        }
+
+    @render.ui
+    def buscador():
+        """El campo vacío; las opciones llegan después, desde el servidor.
+
+        Son 12.885 títulos: escritos en la página pesan más que el resto del
+        tablero junto. Con `server=True` el navegador pide sólo los que
+        coinciden con lo que se escribe.
+        """
+        lg = lang()
+        opciones = opciones_de_titulo()
+        with reactive.isolate():
+            try:
+                elegido = input.titulo_buscado()
+            except SilentException:
+                elegido = None
+            if elegido not in opciones:
+                lider = metrics.lider_de_la_semana(datos()[0])
+                elegido = next(
+                    (k for k in opciones if lider and k.split("|", 1)[1] == lider["titulo"]),
+                    None,
+                )
+
+        async def llenar():
+            ui.update_selectize("titulo_buscado", choices=opciones,
+                                selected=elegido, server=True)
+
+        # Después de que la página dibuje el campo: antes no hay a quién
+        # mandarle las opciones.
+        session.on_flushed(llenar, once=True)
+        return ui.input_selectize(
+            "titulo_buscado", None, choices=[], width="100%",
+            options={"placeholder": t("rec_elegir", lg)},
+        )
+
+    @reactive.calc
+    def recorrido() -> dict | None:
+        clave = input.titulo_buscado()
+        if not clave or "|" not in clave:
+            return None
+        categoria, titulo = clave.split("|", 1)
+        rec = metrics.recorrido_de_titulo(datos()[0], titulo, categoria, mercado())
+        return {**rec, "titulo": titulo, "categoria": categoria} if rec else None
+
+    @render.ui
+    def ficha_titulo():
+        rec = recorrido()
+        if not rec:
+            return None
+        lg = lang()
+        fecha = "%d/%m/%Y"
+        pais = pais_label(mercado(), lg)
+        titulos = datos()[2]
+        fila = titulos[(titulos["titulo"] == rec["titulo"])
+                       & (titulos["categoria"] == rec["categoria"])]
+        # Por la fila y no por el nombre: hay películas y series homónimas.
+        tapa = metrics.tapas_por_titulo(fila, lg).get(rec["titulo"])
+
+        def dato(valor, detalle):
+            return ui.div(ui.div(valor, class_="fm-num"),
+                          ui.div(detalle, class_="fm-det"), class_="fm-dato")
+
+        return ui.div(
+            (ui.img(src=f"https://image.tmdb.org/t/p/w185{tapa}",
+                    alt=rec["titulo"], class_="rec-tapa") if tapa else None),
+            ui.div(
+                dato(metrics.fmt_entero(rec["paises"], lg), t("rec_det_paises", lg)),
+                dato(metrics.fmt_entero(rec["semanas"], lg),
+                     t("rec_det_semanas", lg, desde=rec["desde"].strftime(fecha),
+                       hasta=rec["hasta"].strftime(fecha))),
+                dato(metrics.fmt_entero(rec["pico"], lg),
+                     t("rec_det_pico", lg, cuando=rec["pico_semana"].strftime(fecha))),
+                dato(metrics.fmt_entero(rec["paises_numero_uno"], lg),
+                     t("rec_det_uno", lg)),
+                dato(f"#{rec['mi_mejor']}" if rec["mi_mejor"] else "—",
+                     t("rec_det_mio", lg, pais=pais, n=rec["mis_semanas"])
+                     if rec["mi_mejor"] else t("rec_det_nunca", lg, pais=pais)),
+                class_="fm-fila",
+            ),
+            class_="rec-ficha",
+        )
+
+    @render.ui
+    def graficos_titulo():
+        if not recorrido():
+            return None
+        return ui.layout_columns(
+            output_widget("g_rec_semanal", height="340px"),
+            output_widget("g_rec_mapa", height="340px"),
+            col_widths={"md": 12, "xl": 6},
+        )
+
+    @render_plotly
+    def g_rec_semanal():
+        rec = recorrido()
+        if not rec:
+            return charts.vacio(tk(), lang(), 340)
+        return charts.recorrido_semanal(rec, rec["categoria"], mercado(), tk(), lang())
+
+    @render_plotly
+    def g_rec_mapa():
+        rec = recorrido()
+        if not rec:
+            return charts.vacio(tk(), lang(), 340)
+        return charts.recorrido_en_el_mapa(rec, rec["categoria"], tk(), lang())
 
     @render_plotly
     def g_curva_vida():

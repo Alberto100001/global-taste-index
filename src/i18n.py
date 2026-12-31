@@ -69,13 +69,16 @@ TEXTOS: dict[str, dict[str, str]] = {
                        "({latam} contra {prom}): la región mira, en buena "
                        "medida, lo que mira el resto del planeta. Argentina "
                        "queda en el puesto {puesto} de {total}.",
+        "esc_lectura_repartida": "Los <b>{n} países de LATAM</b> caen en una "
+                       "franja angosta, alrededor de {latam}, con el promedio "
+                       "mundial en {prom}. Argentina queda en el puesto "
+                       "{puesto} de {total}.",
         "inicio_mapa_tit": "Dónde pasa",
         "inicio_mapa": "El mismo índice, país por país. Cuanto más <b>intenso</b> "
-                       "el violeta, más propio es el gusto. Todos los países "
-                       "miden lo mismo: un cuadrado cada uno.",
-        "inicio_mapa_pie": "Pasá el mouse o tocá un cuadrado para ver el país "
-                           "y su índice. Un cuadrado hueco no tiene semanas "
-                           "suficientes para entrar al ranking.",
+                       "el violeta, más propio es el gusto. Los mercados "
+                       "que no se ven a esta escala van como un punto.",
+        "inicio_mapa_pie": "Pasá el mouse o tocá un país para ver su índice. "
+                           "En gris, donde Netflix no publica un Top 10.",
         "mapa_menos": "Como el mundo",
         "mapa_mas": "Más propio",
         "mapa_sin_dato": "Sin semanas suficientes",
@@ -343,7 +346,7 @@ TEXTOS: dict[str, dict[str, str]] = {
                          "puede tener un gusto propio que esto no captura.",
         "inicio_entrar_tit": "Cuatro formas de verlo",
         "inicio_puerta_pres": "Ver la presentación",
-        "inicio_puerta_pres_sub": "Ocho láminas con los hallazgos, para pasar "
+        "inicio_puerta_pres_sub": "Nueve láminas con los hallazgos, para pasar "
                                   "de corrido. Se descarga.",
         "rango_ok": "{n} semanas en el rango.",
         "rango_vacio": "No hay ninguna semana entre esas dos fechas. Ampliá el rango.",
@@ -401,7 +404,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "gr_mediana": "mediana {v}",
         "gr_con": "Lo tuvo #1",
         "mapa_sin_lugar": "⚠ {n} mercado(s) nuevo(s) sin lugar en el mapa "
-                          "— falta su casillero en src/geo.py",
+                          "— falta su código en src/geo.py",
         "origen_remoto": "Dato traído del paquete publicado, generado el {cuando}.",
         "origen_bundle": "Se está mostrando el dato que viajó con la app:",
         "gr_sin": "Tuvo otro #1",
@@ -416,6 +419,7 @@ TEXTOS: dict[str, dict[str, str]] = {
                            "es el que más mira lo suyo ({i_alto}) y {bajo} el "
                            "que menos ({i_bajo}).",
         "lam_2_entre_elegidos": "De los mercados que elegiste",
+        "fuente": "Fuente",
         "lam_2_entre_todos": "En todo el mundo",
         "lam_2_contra_quien": "Índice alto = ve cosas que casi nadie más ve. "
                               "Bajo = ve casi lo mismo que el resto del mundo. "
@@ -432,6 +436,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "lam_4_pie": "Es una decisión de compra: los mercados que comparten Top 10 se negocian como bloque, y los que no, por separado.",
         "lam_5_rotulo": "Cuánto dura el envión",
         "lam_5_titular": "El {s2} de los títulos que entran al Top 10 de {pais} sigue ahí en la semana 2. Solo el {s_fin} llega a la {n_fin}.",
+        "lam_5_titular_minimo": "El {s2} de los títulos que entran al Top 10 de {pais} sigue ahí en la semana 2. Menos del 1% llega a la {n_fin}.",
         "lam_5_pie": "Esto dice cuánto espacio de programación hay que reponer por mes. El eje no es el calendario: es la edad del título. <b>Es la curva de {pais}, no la del mundo</b>: en promedio, los países retienen {global_s2} a la semana 2.",
         "lam_6_rotulo": "Qué hacer con esto",
         "lam_6_titular": "Tres decisiones salen de estos datos.",
@@ -502,8 +507,10 @@ TEXTOS: dict[str, dict[str, str]] = {
         "tab_ahora_sub": "La foto de la última semana publicada",
         "tab_gusto": "Gusto global y gusto local",
         "tab_gusto_sub": "Cuánto se parece cada país al resto del mundo",
+        "tab_mercado": "Mi mercado por dentro",
+        "tab_mercado_sub": "Qué mira, de dónde viene y a quién se parece",
         "tab_titulos": "Vida de los títulos",
-        "tab_titulos_sub": "Cuánto duran, hasta dónde llegan y qué tan sólido es el dato",
+        "tab_titulos_sub": "Cuánto duran y hasta dónde llegan",
         "tab_calidad": "Calidad de datos",
 
         # --- KPIs ---
@@ -518,13 +525,13 @@ TEXTOS: dict[str, dict[str, str]] = {
 
         # --- Gráficos ---
         "g_top_global": "Top 10 global de la semana",
-        "g_top_global_sub": "Horas vistas, según el dato que publica Netflix",
+        "g_top_global_sub": "Por vistas: horas vistas sobre la duración, como lo ordena Netflix. Antes de junio de 2023, por horas",
         "g_numero_uno": "Quién lidera en cada país",
         "g_numero_uno_sub": "Películas y series que fueron #1 en al menos un país esta semana. Cada país tiene dos: una por lista",
         "g_ranking_gusto": "Países ordenados por gusto propio",
-        "g_ranking_gusto_sub": "1 = ve lo que no ve nadie · 0 = ve exactamente lo global. Los 12 de cada punta y, resaltado, tu mercado; el número es su puesto",
+        "g_ranking_gusto_sub": "1 = ve lo que no ve nadie · 0 = ve exactamente lo global. Las puntas del ranking y, resaltado, lo que elegiste; el número es su puesto",
         "g_evolucion": "Cómo evolucionó el gusto propio",
-        "g_evolucion_sub": "Promedio móvil de las semanas filtradas",
+        "g_evolucion_sub": "Promedio móvil. Con más de seis países, los tres más altos y los tres más bajos",
         "g_cuota_local": "Qué parte del Top 10 es contenido del propio país",
         "g_cuota_local_sub": "Requiere el cruce con TMDB; se calcula sobre lo cruzado",
         "g_permanencia": "Los títulos que más aguantaron",
@@ -532,6 +539,31 @@ TEXTOS: dict[str, dict[str, str]] = {
         "g_alcance_horas": "Alcance frente a horas vistas",
         "g_alcance_horas_sub": "Cada punto es un título. Escala logarítmica en horas",
         "g_tabla_titulos": "Todos los títulos del filtro",
+        "g_generos": "Qué géneros prefiere {pais}",
+        "g_generos_sub": "En qué parte de su Top 10 aparece cada género, contra el país promedio. Un título puede tener varios, así que suman más de 100%",
+        "g_origen": "De dónde viene lo que mira {pais}",
+        "g_origen_sub": "País de origen de lo que ocupa su Top 10, según TMDB. En violeta, lo propio",
+        "g_tipo": "El índice, por separado: películas y series",
+        "g_tipo_sub": "En {n} de {total} países las películas son más propias que las series. Acá, donde más se separan, y tu mercado",
+        "g_buscador": "Buscar un título",
+        "g_buscador_sub": "Su recorrido completo desde julio de 2021. No depende de los filtros",
+        "punto_mundo": "País promedio",
+        "eje_cuota_top10": "Parte del Top 10",
+        "origen_otros": "Otros {n} países",
+        "tipo_un_solo": "Para comparar hacen falta las dos listas:<br>elegí «Películas y series» en Contenido.",
+        "rec_elegir": "Escribí un título…",
+        "rec_paises": "Países con el título en su Top 10",
+        "rec_primeros": "Países donde fue #1",
+        "rec_en_mercado": "Semanas en el Top 10 de {pais}",
+        "rec_mapa_hover": "Semanas: {n} · Mejor puesto: #{mejor}",
+        "rec_semana_1": "1 semana",
+        "rec_semanas_n": "{n} semanas",
+        "rec_det_paises": "países lo tuvieron en su Top 10",
+        "rec_det_semanas": "semanas, entre {desde} y {hasta}",
+        "rec_det_pico": "países a la vez en su mejor semana ({cuando})",
+        "rec_det_uno": "países donde llegó al #1",
+        "rec_det_mio": "mejor puesto en {pais}, en {n} semanas",
+        "rec_det_nunca": "nunca entró al Top 10 de {pais}",
 
         # --- Ejes ---
         "eje_semana": "Semana",
@@ -543,7 +575,8 @@ TEXTOS: dict[str, dict[str, str]] = {
         "eje_indice": "Índice de gusto propio",
         "eje_paises": "Países",
         "eje_semanas": "Semanas",
-        "eje_alcance": "Alcance (% de países)",
+        "eje_alcance_pico": "Alcance en su mejor semana (% de países)",
+        "eje_horas_millones": "Horas vistas (millones)",
         "eje_categoria": "Tipo",
         "eje_genero": "Género",
         "eje_anio": "Año",
@@ -684,14 +717,16 @@ TEXTOS: dict[str, dict[str, str]] = {
                        "{prom}): the region largely watches what the rest of "
                        "the planet watches. Argentina lands at number "
                        "{puesto} of {total}.",
+        "esc_lectura_repartida": "The <b>{n} LATAM countries</b> fall in a "
+                       "narrow band around {latam}, with the world average at "
+                       "{prom}. Argentina lands at number {puesto} of {total}.",
         "inicio_mapa_tit": "Where it happens",
         "inicio_mapa": "The same index, country by country. The "
                        "<b>stronger</b> the violet, the more distinct the "
-                       "taste. Every country is the same size: one square "
-                       "each.",
-        "inicio_mapa_pie": "Hover over or tap a square to see the country and "
-                           "its index. A hollow square does not have enough "
-                           "weeks to enter the ranking.",
+                       "taste. Markets too small to see at this scale are "
+                       "drawn as a dot.",
+        "inicio_mapa_pie": "Hover over or tap a country to see its index. In "
+                           "grey, where Netflix does not publish a Top 10.",
         "mapa_menos": "Like the world",
         "mapa_mas": "More distinct",
         "mapa_sin_dato": "Not enough weeks",
@@ -956,7 +991,7 @@ TEXTOS: dict[str, dict[str, str]] = {
                          "this does not capture.",
         "inicio_entrar_tit": "Four ways to see it",
         "inicio_puerta_pres": "View the presentation",
-        "inicio_puerta_pres_sub": "Eight slides with the findings, made to be "
+        "inicio_puerta_pres_sub": "Nine slides with the findings, made to be "
                                   "walked through. Downloadable.",
         "rango_ok": "{n} weeks in range.",
         "rango_vacio": "No week falls between those two dates. Widen the range.",
@@ -1013,7 +1048,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "pantalla_completa": "Full screen",
         "gr_mediana": "median {v}",
         "gr_con": "Had it at #1",
-        "mapa_sin_lugar": "⚠ {n} new market(s) with no tile on the map "
+        "mapa_sin_lugar": "⚠ {n} new market(s) with no place on the map "
                           "— missing from src/geo.py",
         "origen_remoto": "Data pulled from the published package, generated {cuando}.",
         "origen_bundle": "Showing the data that shipped with the app:",
@@ -1029,6 +1064,7 @@ TEXTOS: dict[str, dict[str, str]] = {
                            "watches the most of its own ({i_alto}) and {bajo} "
                            "the least ({i_bajo}).",
         "lam_2_entre_elegidos": "Of the markets you selected",
+        "fuente": "Source",
         "lam_2_entre_todos": "Worldwide",
         "lam_2_contra_quien": "A high index = watches things almost nobody "
                               "else watches. Low = watches much the same as "
@@ -1045,6 +1081,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "lam_4_pie": "This is a buying decision: markets that share a Top 10 are negotiated as a block, and those that don't, separately.",
         "lam_5_rotulo": "How long the push lasts",
         "lam_5_titular": "{s2} of the titles entering {pais}'s Top 10 are still there in week 2. Only {s_fin} reach week {n_fin}.",
+        "lam_5_titular_minimo": "{s2} of the titles entering {pais}'s Top 10 are still there in week 2. Fewer than 1% reach week {n_fin}.",
         "lam_5_pie": "This tells you how much programming space to refill each month. The axis is not the calendar: it is the title's age. <b>This is {pais}'s curve, not the world's</b>: on average, countries keep {global_s2} in week 2.",
         "lam_6_rotulo": "What to do with this",
         "lam_6_titular": "Three decisions come out of this data.",
@@ -1115,8 +1152,10 @@ TEXTOS: dict[str, dict[str, str]] = {
         "tab_ahora_sub": "A snapshot of the latest published week",
         "tab_gusto": "Global taste and local taste",
         "tab_gusto_sub": "How closely each country tracks the rest of the world",
+        "tab_mercado": "Inside my market",
+        "tab_mercado_sub": "What it watches, where it comes from, who it resembles",
         "tab_titulos": "The life of a title",
-        "tab_titulos_sub": "How long they last, how far they travel, how solid the data is",
+        "tab_titulos_sub": "How long they last, how far they travel",
         "tab_calidad": "Data quality",
 
         # --- KPIs ---
@@ -1131,13 +1170,13 @@ TEXTOS: dict[str, dict[str, str]] = {
 
         # --- Charts ---
         "g_top_global": "Global Top 10 of the week",
-        "g_top_global_sub": "Hours viewed, as published by Netflix",
+        "g_top_global_sub": "By views: hours viewed over running time, the way Netflix ranks it. Before June 2023, by hours",
         "g_numero_uno": "Who leads in each country",
         "g_numero_uno_sub": "Films and series that were #1 in at least one country this week. Each country has two: one per list",
         "g_ranking_gusto": "Countries ranked by own taste",
-        "g_ranking_gusto_sub": "1 = watches what nobody else does · 0 = watches exactly the global list. The 12 at each end and, highlighted, your market; the number is its rank",
+        "g_ranking_gusto_sub": "1 = watches what nobody else does · 0 = watches exactly the global list. Both ends of the ranking and, highlighted, your selection; the number is its rank",
         "g_evolucion": "How own taste evolved",
-        "g_evolucion_sub": "Rolling average over the filtered weeks",
+        "g_evolucion_sub": "Rolling average. With more than six countries, the three highest and three lowest",
         "g_cuota_local": "How much of the Top 10 is home-grown",
         "g_cuota_local_sub": "Needs the TMDB match; computed on matched titles only",
         "g_permanencia": "The titles that lasted longest",
@@ -1145,6 +1184,31 @@ TEXTOS: dict[str, dict[str, str]] = {
         "g_alcance_horas": "Reach against hours viewed",
         "g_alcance_horas_sub": "Each dot is a title. Log scale on hours",
         "g_tabla_titulos": "Every title in the filter",
+        "g_generos": "Which genres {pais} prefers",
+        "g_generos_sub": "How much of its Top 10 carries each genre, against the average country. A title can have several, so they add up to more than 100%",
+        "g_origen": "Where what {pais} watches comes from",
+        "g_origen_sub": "Country of origin of what fills its Top 10, according to TMDB. In violet, its own",
+        "g_tipo": "The index, split: films and series",
+        "g_tipo_sub": "In {n} of {total} countries, films are more home-grown than series. Shown: where they part the most, and your market",
+        "g_buscador": "Find a title",
+        "g_buscador_sub": "Its full run since July 2021. Does not depend on the filters",
+        "punto_mundo": "Average country",
+        "eje_cuota_top10": "Share of the Top 10",
+        "origen_otros": "{n} other countries",
+        "tipo_un_solo": "Comparing takes both lists:<br>choose \"Films and TV\" under Content.",
+        "rec_elegir": "Type a title…",
+        "rec_paises": "Countries with the title in their Top 10",
+        "rec_primeros": "Countries where it was #1",
+        "rec_en_mercado": "Weeks in {pais}'s Top 10",
+        "rec_mapa_hover": "Weeks: {n} · Best rank: #{mejor}",
+        "rec_semana_1": "1 week",
+        "rec_semanas_n": "{n} weeks",
+        "rec_det_paises": "countries had it in their Top 10",
+        "rec_det_semanas": "weeks, between {desde} and {hasta}",
+        "rec_det_pico": "countries at once in its best week ({cuando})",
+        "rec_det_uno": "countries where it reached #1",
+        "rec_det_mio": "best rank in {pais}, over {n} weeks",
+        "rec_det_nunca": "never entered {pais}'s Top 10",
 
         # --- Axes ---
         "eje_semana": "Week",
@@ -1156,7 +1220,8 @@ TEXTOS: dict[str, dict[str, str]] = {
         "eje_indice": "Own-taste index",
         "eje_paises": "Countries",
         "eje_semanas": "Weeks",
-        "eje_alcance": "Reach (% of countries)",
+        "eje_alcance_pico": "Reach in its best week (% of countries)",
+        "eje_horas_millones": "Hours viewed (millions)",
         "eje_categoria": "Type",
         "eje_genero": "Genre",
         "eje_anio": "Year",
@@ -1267,6 +1332,44 @@ GENERO_EN = {
     "News": "News", "Reality": "Reality",
     "Sci-Fi & Fantasy": "Sci-Fi & Fantasy", "Soap": "Soap",
     "Talk": "Talk", "War & Politics": "War & Politics",
+    # Las familias de `metrics.FAMILIA_DE_GENERO`.
+    "Acción y aventura": "Action & Adventure",
+    "Ciencia ficción y fantasía": "Sci-Fi & Fantasy",
+    "Bélico y política": "War & Politics",
+    "Familiar e infantil": "Family & Kids",
+}
+
+# De dónde vienen los títulos que no vienen de un mercado con Top 10.
+ORIGEN_SIN_MERCADO = {
+    "CN": ("China", "China"),
+    "PR": ("Puerto Rico", "Puerto Rico"),
+    "XC": ("Checoslovaquia", "Czechoslovakia"),
+    "GH": ("Ghana", "Ghana"),
+    "NP": ("Nepal", "Nepal"),
+    "KH": ("Camboya", "Cambodia"),
+    "LY": ("Libia", "Libya"),
+    "CU": ("Cuba", "Cuba"),
+    "KZ": ("Kazajistán", "Kazakhstan"),
+    "NE": ("Níger", "Niger"),
+    "ZM": ("Zambia", "Zambia"),
+    "FO": ("Islas Feroe", "Faroe Islands"),
+    "MD": ("Moldavia", "Moldova"),
+    "PS": ("Palestina", "Palestine"),
+    "PW": ("Palaos", "Palau"),
+    "AZ": ("Azerbaiyán", "Azerbaijan"),
+    "BW": ("Botsuana", "Botswana"),
+    "GE": ("Georgia", "Georgia"),
+    "XI": ("Irlanda del Norte", "Northern Ireland"),
+    "BA": ("Bosnia y Herzegovina", "Bosnia and Herzegovina"),
+    "IR": ("Irán", "Iran"),
+    "CM": ("Camerún", "Cameroon"),
+    "MK": ("Macedonia del Norte", "North Macedonia"),
+    "SU": ("Unión Soviética", "Soviet Union"),
+    "MM": ("Birmania", "Myanmar"),
+    "BN": ("Brunéi", "Brunei"),
+    "MR": ("Mauritania", "Mauritania"),
+    "XG": ("Alemania Oriental", "East Germany"),
+    "IQ": ("Irak", "Iraq"),
 }
 
 # Nombres de países: Netflix los publica en inglés. Sólo se traducen los que
@@ -1355,6 +1458,17 @@ def pais_label(pais: str | None, lang: str = "es") -> str:
     if lang == "en":
         return str(pais)
     return PAIS_ES.get(str(pais), str(pais))
+
+
+def origen_label(iso2: str, lang: str = "es") -> str:
+    """El país de un código ISO de dos letras, que es lo que trae TMDB."""
+    from src.geo import SIGLAS
+
+    pais = next((p for p, s in SIGLAS.items() if s == iso2), None)
+    if pais:
+        return pais_label(pais, lang)
+    es_en = ORIGEN_SIN_MERCADO.get(str(iso2))
+    return es_en[0 if lang == "es" else 1] if es_en else str(iso2)
 
 
 def paso_label(clave: str, lang: str = "es") -> str:

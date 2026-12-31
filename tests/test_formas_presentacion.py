@@ -25,60 +25,52 @@ def ranking():
     return r[r["semana"].isin(sem)]
 
 
-# --- El mapa de mosaicos ---------------------------------------------------
-@pytest.mark.parametrize("tk", PALETAS)
-def test_el_mapa_dibuja_un_cuadrado_por_pais(tk):
-    """93 países son 93 cuadrados: ni uno más, ni uno menos."""
-    total = list(geo.CASILLEROS)[:93]
-    con = total[:64]
-    fig = charts.mapa_de_mosaicos(con, total, tk, "es")
-    cuadrados = [s for s in fig.layout.shapes if s.type == "rect"]
-    assert len(cuadrados) == 93, f"dibujó {len(cuadrados)} cuadrados de 93"
-    llenos = [s for s in cuadrados if s.fillcolor == tk["acento"]]
-    assert len(llenos) == 64
+# --- El mapamundi -----------------------------------------------------------
+def _pintados(fig):
+    """país (ISO-3) -> valor, de todas las trazas del planisferio."""
+    return {loc: z for tr in fig.data if tr.type == "choropleth"
+            for loc, z in zip(tr.locations, tr.z)}
 
 
 @pytest.mark.parametrize("tk", PALETAS)
-def test_el_mapa_dibuja_cuadrados_y_no_puntitos(tk):
-    """Un marcador de Plotly mide píxeles fijos y no crece con la lámina.
-
-    Era exactamente lo que se veía en producción: noventa y tres puntitos
-    perdidos en el medio de una lámina ancha. Una forma vive en
-    coordenadas de datos, así que el mapa llena el espacio que tenga.
-    """
-    total = list(geo.CASILLEROS)[:40]
-    fig = charts.mapa_de_mosaicos(total[:10], total, tk, "es")
-    assert len(fig.layout.shapes) == 40, (
-        "los cuadrados volvieron a ser marcadores de tamaño fijo"
-    )
+def test_el_mapa_pinta_a_todos_los_paises(tk):
+    """El titular dice "51 de 93": el mapa tiene que tener los 93."""
+    total = list(geo.ISO3)[:93]
+    con = total[:51]
+    pintados = _pintados(charts.mapa_de_lideres(con, total, tk, "es"))
+    assert len(pintados) == 93
+    assert sum(pintados.values()) == 51
 
 
 @pytest.mark.parametrize("tk", PALETAS)
-def test_cada_cuadrado_dice_que_pais_es(tk):
-    """Sin la sigla el mapa es decorativo: noventa y tres anónimos."""
-    total = ["Japan", "Brazil", "Chile", "France"]
-    fig = charts.mapa_de_mosaicos(["Japan"], total, tk, "es")
-    escritas = set()
-    for tr in fig.data:
-        if tr.mode == "text" and tr.text:
-            escritas.update(tr.text)
-    assert escritas == {"JP", "BR", "CL", "FR"}, escritas
+def test_los_paises_que_no_se_ven_van_tambien_como_punto(tk):
+    """Hong Kong o Martinica no tienen geometría a escala mundial: sin el
+    punto, el mapa se los come sin decirlo."""
+    total = ["Singapore", "Hong Kong", "Martinique", "Brazil"]
+    fig = charts.mapa_de_lideres(["Singapore"], total, tk, "es")
+    puntos = [tr for tr in fig.data if tr.type == "scattergeo" and tr.text]
+    assert len(puntos) == 1 and len(puntos[0].text) == 3
+    assert any("Singapur" in x for x in puntos[0].text)
 
 
-def test_toda_sigla_del_mapa_es_distinta():
-    """Dos países con la misma sigla son dos cuadrados indistinguibles."""
-    import collections
-    repetidas = [s for s, n in
-                 collections.Counter(geo.SIGLAS.values()).items() if n > 1]
-    assert not repetidas, f"siglas repetidas: {repetidas}"
-    sin_sigla = sorted(set(geo.CASILLEROS) - set(geo.SIGLAS))
-    assert not sin_sigla, f"sin sigla en src/geo.py: {sin_sigla}"
+def test_ningun_punto_se_pisa_con_otro():
+    """A escala mundial, dos puntos a menos de 2,5 grados son uno solo."""
+    from itertools import combinations
+    for (a, pa), (b, pb) in combinations(geo.PUNTOS.items(), 2):
+        assert math.dist(pa, pb) > 2.5, f"{a} y {b} se pisan"
+
+
+def test_los_codigos_no_se_repiten_y_estan_los_dos():
+    assert set(geo.ISO3) == set(geo.SIGLAS)
+    assert len(set(geo.ISO3.values())) == len(geo.ISO3)
+    assert len(set(geo.SIGLAS.values())) == len(geo.SIGLAS)
+    assert set(geo.PUNTOS) <= set(geo.ISO3)
 
 
 @pytest.mark.parametrize("tk", PALETAS)
 def test_el_mapa_distingue_los_dos_grupos_sin_el_color(tk):
     """Dos grupos y una leyenda: identificarlos sólo por color no alcanza."""
-    fig = charts.mapa_de_mosaicos(["Japan"], ["Japan", "Brazil"], tk, "es")
+    fig = charts.mapa_de_lideres(["Japan"], ["Japan", "Brazil"], tk, "es")
     assert fig.layout.showlegend, "el mapa tiene dos grupos y ninguna leyenda"
     en_leyenda = [tr for tr in fig.data if tr.showlegend]
     assert len(en_leyenda) == 2
@@ -86,38 +78,30 @@ def test_el_mapa_distingue_los_dos_grupos_sin_el_color(tk):
 
 
 def test_el_mapa_aguanta_que_no_haya_ninguno_marcado():
-    fig = charts.mapa_de_mosaicos([], ["Japan", "Brazil", "Chile"],
-                                  theme.OSCURO, "es")
-    assert len(fig.layout.shapes) == 3
+    fig = charts.mapa_de_lideres([], ["Japan", "Brazil", "Chile"],
+                                 theme.OSCURO, "es")
+    assert list(_pintados(fig).values()) == [0, 0, 0]
 
 
 def test_todo_pais_de_los_datos_tiene_lugar_en_el_mapa(ranking):
     """El que importa.
 
-    El mapa descarta en silencio al país que no esté en `geo.CASILLEROS`. Si
-    el ETL suma un mercado y nadie le pone coordenadas, la lámina dice "64
-    de 93" y dibuja 92 cuadrados, sin un solo error en el camino.
+    El mapa descarta en silencio al país que no esté en `geo.ISO3`. Si el ETL
+    suma un mercado y nadie le pone código, la lámina dice "64 de 93" y pinta
+    92, sin un solo error en el camino.
     """
     de_los_datos = {str(p) for p in ranking["pais"].unique()}
-    sin_lugar = sorted(de_los_datos - set(geo.CASILLEROS))
-    assert not sin_lugar, (
-        f"sin coordenadas en src/geo.py: {sin_lugar}. El mapa los va a "
-        f"dibujar de menos."
-    )
+    sin_lugar = sorted(de_los_datos - set(geo.ISO3))
+    assert not sin_lugar, f"sin código en src/geo.py: {sin_lugar}"
 
 
-def test_dos_paises_nunca_comparten_casillero():
-    """Si se pisan, el mapa muestra menos cuadrados que países."""
-    casillas = geo.mosaicos(list(geo.CASILLEROS))
-    assert len(set(casillas.values())) == len(geo.CASILLEROS)
-
-
-def test_el_mapa_no_se_reacomoda_segun_el_orden_de_llegada():
-    """El desempate tiene que ser estable: si dependiera del orden, el mapa
-    se redibujaría distinto cada vez que cambia un filtro."""
-    unos = list(geo.CASILLEROS)
-    otros = list(reversed(unos))
-    assert geo.mosaicos(unos) == geo.mosaicos(otros)
+# --- Los grupos de países ---------------------------------------------------
+def test_los_grupos_existen_en_los_datos(ranking):
+    """LATAM eran siete países de los dieciocho que hay."""
+    paises = {str(p) for p in ranking["pais"].unique()}
+    assert len(config.LATAM) == 18
+    assert set(config.LATAM) <= paises
+    assert set(config.HISPANOHABLANTES) <= paises
 
 
 # --- El enjambre de gusto --------------------------------------------------
@@ -201,24 +185,15 @@ def test_rendir_de_mas_es_del_mismo_color_en_el_tablero_y_en_la_lamina(tk):
     assert de_tablero == de_lamina == {"a": tk["propio"], "b": tk["comun"]}
 
 
-@pytest.mark.parametrize("tk", PALETAS)
-def test_la_sigla_se_lee_sobre_cualquier_paso_de_la_rampa(tk):
-    from tests.test_etl import _contraste
-    for k in range(21):
-        relleno = charts._en_rampa(k / 20, tk["rampa_propio"])
-        ratio = _contraste(charts._tinta_sobre(relleno), relleno)
-        assert ratio >= 4.5, f"{relleno}: {ratio:.2f}:1"
-
-
 def test_el_mapa_de_la_portada_no_confunde_un_valor_con_la_falta_de_dato():
     """Tailandia y Filipinas parecían vacías: el medio de la escala era gris."""
     gusto = pd.DataFrame({"pais": ["Japan", "Thailand"],
                           "indice_local": [0.87, 0.6]})
-    fig = charts.mapa_de_gusto(gusto, theme.OSCURO, "es",
-                               paises_total=["Japan", "Thailand", "Chile"])
-    rellenos = [s.fillcolor for s in fig.layout.shapes]
-    assert len(rellenos) == 3
-    assert rellenos.count("rgba(0,0,0,0)") == 1, "el hueco es sólo el sin dato"
+    for tk in PALETAS:
+        fig = charts.mapa_de_gusto(gusto, tk, "es",
+                                   paises_total=["Japan", "Thailand", "Chile"])
+        assert set(_pintados(fig)) == {"JPN", "THA", "CHL"}
+        assert not {tk["ausencia"], tk["grid"]} & set(tk["rampa_propio"])
 
 
 # --- El orden de las barras ------------------------------------------------
@@ -235,7 +210,7 @@ def test_dos_series_no_rompen_el_orden_de_las_barras():
 
 def test_mi_mercado_esta_en_el_ranking_aunque_caiga_en_el_medio():
     """Argentina es la 47 de 93 y el gráfico dibuja 12 y 12."""
-    paises = sorted(geo.CASILLEROS)[:60]
+    paises = sorted(geo.ISO3)[:60]
     df = pd.DataFrame({"pais": paises, "semanas": 52,
                        "indice_local": [1 - k / 60 for k in range(60)]})
     barras = charts.ranking_gusto(df, theme.OSCURO, "es",
@@ -284,7 +259,7 @@ def test_las_formas_nuevas_sobreviven_a_un_dataframe_vacio(tk):
     vacio = pd.DataFrame(columns=["titulo", "afinidad", "pais", "indice_local"])
     assert charts.afinidad_divergente(vacio, tk, "es") is not None
     assert charts.enjambre_de_gusto(vacio, tk, "es") is not None
-    assert charts.mapa_de_mosaicos([], [], tk, "es") is not None
+    assert charts.mapa_de_lideres([], [], tk, "es") is not None
 
 
 def test_el_enjambre_dice_donde_esta_la_mediana(ranking):
@@ -495,3 +470,187 @@ def test_el_encuadre_comprueba_que_llego():
     assert "'instant'" in fuente[i:i + 1800], (
         "el respaldo no está dentro de encuadrar()"
     )
+
+
+# ---------------------------------------------------------------------- #
+# Textos sueltos
+# ---------------------------------------------------------------------- #
+def test_ningun_texto_se_pide_con_una_clave_que_no_existe():
+    """El pie de cada lámina decía "⟨fuente⟩" y ningún test lo veía."""
+    import re
+    from pathlib import Path
+
+    from src.i18n import TEXTOS
+
+    raiz = Path(__file__).resolve().parents[1]
+    faltan = {
+        (archivo.name, clave, idioma)
+        for archivo in [raiz / "app.py", *(raiz / "src").rglob("*.py")]
+        for clave in re.findall(r"""\bt\(\s*["']([a-z0-9_]+)["']""",
+                                archivo.read_text(encoding="utf-8"))
+        for idioma in ("es", "en") if clave not in TEXTOS[idioma]
+    }
+    assert not faltan
+
+
+def test_la_portada_anuncia_las_laminas_que_hay():
+    from src.i18n import t
+    from src.modules.presentacion import TOTAL_LAMINAS
+
+    palabra = {8: ("Ocho", "Eight"), 9: ("Nueve", "Nine"), 10: ("Diez", "Ten")}
+    es, en = palabra[TOTAL_LAMINAS]
+    assert t("inicio_puerta_pres_sub", "es").startswith(es + " ")
+    assert t("inicio_puerta_pres_sub", "en").startswith(en + " ")
+
+
+def test_sin_filtro_nadie_eligio_mercados():
+    """Decía "De los mercados que elegiste" sin que hubiera uno elegido."""
+    import pandas as pd
+
+    from src.modules.presentacion import _extremos_nombrables
+
+    gusto = pd.DataFrame({"pais": ["Japan", "Argentina", "Uruguay", "Serbia"],
+                          "indice_local": [.8, .5, .45, .4]})
+    alto, bajo, del_filtro = _extremos_nombrables(gusto, [], "es", "Argentina")
+    assert (alto["crudo"], bajo["crudo"], del_filtro) == ("Japan", "Serbia", False)
+    alto, bajo, del_filtro = _extremos_nombrables(
+        gusto, ["Argentina", "Uruguay", "Serbia"], "es", "Argentina")
+    assert (alto["crudo"], bajo["crudo"], del_filtro) == ("Uruguay", "Serbia", True)
+    # Un solo elegido además del propio no alcanza para dar una escala.
+    alto, bajo, del_filtro = _extremos_nombrables(
+        gusto, ["Argentina", "Uruguay"], "es", "Argentina")
+    assert (alto["crudo"], bajo["crudo"], del_filtro) == ("Japan", "Serbia", False)
+
+
+# ---------------------------------------------------------------------- #
+# Lo que se agregó el 2026-12-31
+# ---------------------------------------------------------------------- #
+def test_un_grupo_grande_no_llena_el_ranking_de_renglones():
+    """Con los 18 de LATAM resaltados eran 42 barras en el mismo alto."""
+    paises = sorted(geo.ISO3)
+    df = pd.DataFrame({"pais": paises, "semanas": 52,
+                       "indice_local": [1 - k / 100 for k in range(len(paises))]})
+    barras = charts.ranking_gusto(df, theme.OSCURO, "es",
+                                  destacados=set(config.LATAM)).data[0]
+    assert len(barras.y) <= 28
+    marcadas = [c for c in barras.marker.color if c == theme.OSCURO["foco"]]
+    assert len(marcadas) == 18, "un país elegido no puede faltar"
+
+
+def test_el_top_10_ordena_por_vistas_y_cae_a_horas():
+    """Por horas, una serie larga le ganaba a una película ocho veces más vista."""
+    df = pd.DataFrame({"titulo": ["larga", "corta"], "tipo": ["TV", "Films"],
+                       "horas_vistas": [47e6, 33e6], "vistas": [2.5e6, 19.9e6]})
+    fig = charts.top_global(df, theme.OSCURO, "es")
+    assert fig.layout.yaxis.categoryarray[-1] == "corta"
+    fig = charts.top_global(df.assign(vistas=float("nan")), theme.OSCURO, "es")
+    assert fig.layout.yaxis.categoryarray[-1] == "larga"
+
+
+@pytest.fixture(scope="module")
+def titulos():
+    return pd.read_parquet(config.TITULOS_PARQUET)
+
+
+def test_la_barra_del_propio_pais_es_la_cuota_local(ranking, titulos):
+    """Dos gráficos de la misma pestaña no pueden dar dos números distintos."""
+    cuota = metrics.cuota_local(ranking, titulos).set_index("pais")["cuota_local"]
+    for pais in ("Argentina", "Japan", "France"):
+        o = metrics.origen_de_lo_visto(ranking, titulos, pais)
+        assert o["cuota"].sum() == pytest.approx(100)
+        assert o[o["es_local"]]["cuota"].iloc[0] == pytest.approx(cuota[pais])
+
+
+def test_el_genero_no_cuenta_dos_veces_la_misma_familia():
+    """"Acción, Aventura" es una vez "Acción y aventura", no dos."""
+    mundo = pd.DataFrame({"pais": ["A", "A", "B"], "titulo": ["x", "y", "x"],
+                          "categoria": "Films", "pais_iso2": "AA"})
+    tit = pd.DataFrame({"titulo": ["x", "y"], "categoria": "Films",
+                        "generos": ["Acción, Aventura", "Drama"]})
+    g = metrics.generos_del_mercado(mundo, tit, "A").set_index("genero")
+    assert g.loc["Acción y aventura", "cuota"] == 50
+    assert g.loc["Acción y aventura", "mundo"] == 75   # 50 en A, 100 en B
+
+
+def test_el_indice_por_tipo_promedia_el_indice_de_siempre(ranking):
+    por = metrics.indice_por_tipo(ranking).set_index("pais")
+    junto = metrics.ranking_paises_por_gusto(ranking).set_index("pais")["indice_local"]
+    for pais in ("Argentina", "Sri Lanka", "Japan"):
+        assert por.loc[pais, ["Films", "TV"]].mean() == pytest.approx(junto[pais], abs=.005)
+    una = ranking[ranking["categoria"] == "Films"]
+    assert metrics.indice_por_tipo(una).empty
+
+
+def test_el_recorrido_cuenta_paises_y_no_temporadas():
+    """Una serie con dos temporadas en la lista es un país, no dos."""
+    s1, s2 = pd.Timestamp("2026-01-04"), pd.Timestamp("2026-01-11")
+    r = pd.DataFrame({
+        "semana": [s1, s1, s1, s2], "pais": ["A", "A", "B", "B"],
+        "titulo": "x", "categoria": "TV", "puesto": [3, 1, 5, 2]})
+    rec = metrics.recorrido_de_titulo(r, "x", "TV", "A")
+    assert (rec["paises"], rec["semanas"], rec["pico"]) == (2, 2, 2)
+    assert (rec["mi_mejor"], rec["mis_semanas"], rec["paises_numero_uno"]) == (1, 1, 1)
+    assert metrics.recorrido_de_titulo(r, "x", "Films", "A") is None
+    nunca = metrics.recorrido_de_titulo(r, "x", "TV", "Z")
+    assert nunca["mi_mejor"] is None
+    for pais, dato in (("A", rec), ("Z", nunca)):
+        assert charts.recorrido_semanal(dato, "TV", pais, theme.OSCURO) is not None
+
+
+@pytest.mark.parametrize("lang", ["es", "en"])
+def test_todo_origen_de_los_datos_tiene_nombre(titulos, lang):
+    from src.i18n import origen_label
+    sin = {o for o in titulos["pais_origen"].dropna().astype(str).unique()
+           if origen_label(o, lang) == o}
+    # Uno o dos títulos de un país nuevo no rompen nada: se ve su código.
+    assert len(sin) <= 3, sin
+
+
+def test_la_presentacion_descargada_trae_el_mapa_adentro(monkeypatch):
+    """Promete abrirse en un avión: el mapa no puede depender de internet."""
+    import io
+    from src.modules import presentacion as p
+
+    p._bajar_geometria.cache_clear()
+    monkeypatch.setattr(p.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(
+        b'{"objects": {"countries": "</script>"}}'))
+    html = p._geometria_embebida()
+    assert "topojson:{world_110m:{" in html and html.count("</script>") == 1
+
+    # El nombre tiene que ser el que Plotly arma: alcance + resolución.
+    g = charts.mapa_de_lideres(["Japan"], ["Japan", "Chile"],
+                               theme.OSCURO, "es").layout.geo
+    assert f"{g.scope or 'world'}_{g.resolution or 110}m" == "world_110m"
+
+    def sin_red(*a, **k):
+        raise OSError("sin red")
+    p._bajar_geometria.cache_clear()
+    monkeypatch.setattr(p.urllib.request, "urlopen", sin_red)
+    assert p._geometria_embebida() == ""
+    p._bajar_geometria.cache_clear()
+
+
+def test_un_nombre_largo_se_parte_y_uno_corto_no():
+    assert charts._en_dos_renglones("Japón") == "Japón"
+    assert charts._en_dos_renglones("Emiratos Árabes Unidos") == "Emiratos<br>Árabes Unidos"
+    assert charts._en_dos_renglones("<b>Nueva Caledonia</b>") == "<b>Nueva<br>Caledonia</b>"
+
+
+def test_ninguna_pestania_del_tablero_junta_mas_de_cinco_graficos():
+    """Cada gráfico le cuesta casi un segundo al navegador: con ocho juntos, la
+    pestaña tardaba doce."""
+    import re
+    fuente = (config.APP_DIR / "app.py").read_text(encoding="utf-8")
+    actos = fuente[fuente.index("def actos():"):fuente.index('id="acto",')]
+    for panel in actos.split("ui.nav_panel(")[1:]:
+        cuantos = len(re.findall(r"output_widget\(", panel))
+        assert cuantos <= 5, panel[:60]
+
+
+def test_cambiar_de_idioma_no_reenvia_lo_elegido():
+    """El mensaje llegaba cinco segundos tarde y pisaba el filtro recién puesto."""
+    fuente = (config.APP_DIR / "app.py").read_text(encoding="utf-8")
+    cuerpo = fuente[fuente.index("async def _retraducir_filtros"):]
+    cuerpo = cuerpo[:cuerpo.index("# Qué vista está arriba")]
+    codigo = cuerpo.split('"""')[2]
+    assert "ui.update_select" not in codigo and "input." not in codigo

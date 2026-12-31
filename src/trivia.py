@@ -27,11 +27,10 @@ import random
 
 import pandas as pd
 
-from src import metrics
+from src import config, metrics
 from src.i18n import genero_label, pais_label, t
 
-LATAM = ["Argentina", "Brazil", "Mexico", "Chile",
-         "Colombia", "Peru", "Uruguay"]
+LATAM = list(config.LATAM)
 
 # Cuántas preguntas ve alguien de una sentada. Seis: suficiente para que
 # aparezca algo que sorprenda, poco para que un director no sienta que le

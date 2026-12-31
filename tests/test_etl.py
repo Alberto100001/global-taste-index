@@ -1145,3 +1145,12 @@ def test_la_tapa_sigue_al_idioma_y_cae_a_la_de_siempre():
     assert metrics.tapas_por_titulo(df, "es") == {"a": "/a_es", "b": "/b_es"}
     viejo = df.drop(columns="poster_path_en")
     assert metrics.tapas_por_titulo(viejo, "en")["a"] == "/a_es"
+
+
+@pytest.mark.parametrize("lang,frase", [("es", "20,9 M de vistas"), ("en", "20.9M views")])
+def test_lo_mas_visto_se_dice_en_vistas(lang, frase):
+    """El gráfico ordena por vistas; el texto coronaba a otro, por horas."""
+    h = {"mas_visto": {"titulo": "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH",
+                       "vistas": 20_900_000, "horas": 50_800_000}}
+    textos = [x["texto"] for g in narrative.vinetas(h, lang).values() for x in g]
+    assert any(frase in x and "The Further" in x for x in textos), textos

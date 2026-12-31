@@ -1,6 +1,6 @@
 """Módulo Shiny: el tablero contado como presentación.
 
-Ocho láminas con el mismo dato que el tablero, no una copia exportada. Cada
+Nueve láminas con el mismo dato que el tablero, no una copia exportada. Cada
 titular se arma con las cifras del filtro activo, así que cambiar el período,
 el mercado o el idioma reescribe la presentación entera. Es la diferencia
 entre una presentación que se actualiza y una que se rehace a mano cada
@@ -35,7 +35,10 @@ competiría con lo único que uno quiere que quede: qué hacer con esto.
 """
 from __future__ import annotations
 
+import functools
 import html as _html
+import json
+import urllib.request
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -229,8 +232,8 @@ def laminas_ui():
         ui.div(
             ui.output_ui("encabezado"),
             ui.output_ui("fichas"),
-            # El widget es **uno solo** y cambia de contenido. Ocho widgets,
-            # uno por lámina, obligarían a calcular los ocho gráficos para
+            # El widget es **uno solo** y cambia de contenido. Nueve widgets,
+            # uno por lámina, obligarían a calcular los nueve gráficos para
             # mostrar el primero.
             ui.div(output_widget("figura", height="100%"), class_="lam-figura"),
             ui.output_ui("cierre"),
@@ -658,8 +661,11 @@ def _extremos_nombrables(
     # Si lo filtrado no deja a nadie con datos suficientes —o deja uno
     # solo—, se nombran los extremos del mundo antes que no decir nada,
     # pero la frase tiene que avisar que ya no está hablando del filtro.
-    del_filtro = len(recorte) >= 2
-    if not del_filtro:
+    #
+    # Sin nada filtrado, el recorte es el mundo entero: ahí tampoco se puede
+    # decir "de los mercados que elegiste", porque no eligió ninguno.
+    del_filtro = bool(elegidos) and len(recorte) >= 2
+    if elegidos and not del_filtro:
         recorte = gusto
         if excluir:
             recorte = recorte[recorte["pais"].astype(str) != str(excluir)]
@@ -811,9 +817,8 @@ def _construir(
                             else t("ambito_mundo", lg)))
             ),
             # Catorce barras iguales para un titular que habla de UN
-            # título. La grilla dice "64 de 93" sin leer un número: los
-            # cuadrados que faltan se cuentan solos.
-            figura=charts.mapa_de_mosaicos(
+            # título. El planisferio dice hasta dónde llegó sin leer un número.
+            figura=charts.mapa_de_lideres(
                 sorted(primeros[primeros["titulo"] == lider_tt]["pais"]
                        .astype(str).unique()),
                 sorted(primeros["pais"].astype(str).unique()),
@@ -876,7 +881,7 @@ def _construir(
         # Los dos extremos salen del MISMO ranking que dibuja el enjambre.
         #
         # Antes venían de `hallazgos`, que los calcula sobre el ranking
-        # filtrado. Con "LATAM" elegido eso son 7 países, y el índice pasa a
+        # filtrado. Con "LATAM" elegido eran 7 países, y el índice pasa a
         # medir otra cosa —"no aparece en ningún otro país de LATAM" en vez
         # de "del mundo"— así que daba números mucho más chicos. El titular
         # decía que Brasil estaba en 0,234 mientras su punto, dibujado desde
@@ -1040,7 +1045,10 @@ def _construir(
         return Lamina(
             rotulo=_numerar(i, t("lam_5_rotulo", lg)),
             titular=(
-                t("lam_5_titular", lg, pais=pais, s2=_pct(s2, lg),
+                # "Solo el <1%" no es una frase.
+                t("lam_5_titular_minimo"
+                  if 0 < float(fin["supervivencia"]) < 1 else "lam_5_titular",
+                  lg, pais=pais, s2=_pct(s2, lg),
                   s_fin=_pct(float(fin["supervivencia"]), lg),
                   n_fin=int(fin["semana_de_vida"]))
                 if fin is not None else t("lam_sin_datos", lg)
@@ -1122,6 +1130,34 @@ def _construir(
 # ---------------------------------------------------------------------- #
 # La exportación
 # ---------------------------------------------------------------------- #
+# Las formas de los países no vienen dentro de plotly.js: las pide a esta
+# dirección, la misma que usa el navegador cuando se mira la app.
+GEOMETRIA_URL = "https://cdn.plot.ly/un/world_110m.json"
+
+
+@functools.lru_cache(maxsize=1)
+def _bajar_geometria() -> str:
+    with urllib.request.urlopen(GEOMETRIA_URL, timeout=6) as r:
+        crudo = r.read().decode("utf-8")
+    if "objects" not in json.loads(crudo):
+        raise ValueError("no es un topojson")
+    return crudo.replace("</", "<\\/")
+
+
+def _geometria_embebida() -> str:
+    """El mapamundi adentro del archivo, para que se vea sin internet.
+
+    Si no se puede bajar, el archivo sale igual: el navegador la pide solo al
+    abrirlo, y lo único que se pierde es verla sin conexión. Un fallo no queda
+    en la memoria de `lru_cache`: la próxima descarga lo vuelve a intentar.
+    """
+    try:
+        return ("<script>window.PlotlyGeoAssets={topojson:{world_110m:"
+                f"{_bajar_geometria()}}}}};</script>")
+    except (OSError, ValueError):
+        return ""
+
+
 def _exportar_html(laminas, lg, paleta, sem) -> str:
     """Un archivo solo, que se abre con doble clic y se imprime a PDF.
 
@@ -1244,7 +1280,6 @@ def _exportar_html(laminas, lg, paleta, sem) -> str:
          un deck de verdad. */
       @media (max-width:600px) {{
         .lamina {{ padding:24px 16px 18px; }}
-        .js-plotly-plot text[style*="gti-sigla"] {{ font-size:7.5px !important; }}
       }}
       @media print {{
         body {{ background:#fff; }}
@@ -1258,5 +1293,6 @@ def _exportar_html(laminas, lg, paleta, sem) -> str:
         f'<html lang="{esc(lg)}"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width,initial-scale=1">'
         f'<title>{esc(t("app_titulo", lg))} — {esc(theme.AUTOR)}</title>'
-        f"<style>{estilo}</style></head><body>{''.join(cuerpo)}</body></html>"
+        f"<style>{estilo}</style>{_geometria_embebida()}</head>"
+        f"<body>{''.join(cuerpo)}</body></html>"
     )

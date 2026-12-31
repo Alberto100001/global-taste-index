@@ -2,8 +2,8 @@
 
 ### ▶ **[Ver el tablero en vivo](https://albertofrancoprusza.shinyapps.io/produccion/)**
 
-Tablero sobre el **Top 10 oficial de Netflix**: 94 países, 285 semanas de
-historia y 12.791 títulos, para contestar una sola pregunta.
+Tablero sobre el **Top 10 oficial de Netflix**: 93 países, 287 semanas de
+historia y 12.885 títulos, para contestar una sola pregunta.
 
 > ¿Cuánto del catálogo que ve un país lo ve también el resto del mundo, y
 > cuánto es suyo?
@@ -11,15 +11,19 @@ historia y 12.791 títulos, para contestar una sola pregunta.
 Hecho con **Shiny para Python**. Bilingüe (español / inglés), con modo oscuro y
 un panel de calidad de datos que declara de dónde sale cada número.
 
+El dato **se actualiza solo todos los miércoles**. Las cifras de este README
+son del 31/12/2026 (última semana: 27/12/2026); las de hoy están en
+[`DATO.md`](DATO.md) y en el tablero.
+
 Cinco vistas:
 
 | | Qué es |
 |---|---|
 | **Portada** | De qué va esto, para quien llega sin contexto. |
-| **Tablero** | Los datos, con filtros de país, período y formato. |
-| **Presentación** | Nueve láminas que se pasan, con los hallazgos. Se descarga como HTML. |
+| **Tablero** | Los datos, con filtros de país, período y formato: qué se ve, cuánto se parece cada país al mundo, un mercado por dentro (géneros, origen, vecinos) y un buscador con el recorrido de cada título. |
+| **Presentación** | Nueve láminas que se pasan, con los hallazgos. Se descarga como un HTML que abre sin internet (las tapas sí la necesitan). |
 | **El modelo** | Un predictor de permanencia con sus diagnósticos: AUC, Brier, pseudo-R², calibración, coeficientes con p-valores. |
-| **Seis preguntas** | Una trivia generada del dato. Ninguna respuesta está escrita a mano. |
+| **Doce preguntas** | Una trivia generada del dato. Ninguna respuesta está escrita a mano. |
 
 ---
 
@@ -36,20 +40,22 @@ un país pone primero define su gusto más que lo que pone décimo.
 - **0** = ese país ve exactamente lo que ve el mundo.
 - **1** = ese país ve cosas que no ve nadie más.
 
-El denominador son **los países con datos esa semana**, no 94: Netflix fue
-sumando países con el tiempo, y dividir siempre por 94 inventaría una caída que
-nunca ocurrió.
+El denominador son **los países con datos esa semana**, no un número fijo. La
+historia tiene 94 países, pero Rusia dejó de publicarse en febrero de 2022 y hoy
+son 93: dividir siempre por 94 inventaría una caída que nunca ocurrió.
 
-Medido sobre las 285 semanas completas:
+Medido sobre las 287 semanas completas:
 
 | Gusto más propio | | Gusto más global | |
 |---|---|---|---|
-| Japón | 0,814 | Croacia | 0,388 |
-| Corea del Sur | 0,765 | Bélgica | 0,388 |
-| Taiwán | 0,693 | Suiza | 0,383 |
-| Indonesia | 0,672 | Portugal | 0,382 |
+| Japón | 0,815 | Serbia | 0,364 |
+| Corea del Sur | 0,765 | Luxemburgo | 0,375 |
+| Taiwán | 0,693 | Bulgaria | 0,379 |
+| Indonesia | 0,674 | Hungría | 0,379 |
 
-Argentina 0,455 · España 0,464 · México 0,463 · Brasil 0,456 · EE.UU. 0,548.
+Argentina 0,455 · España 0,464 · México 0,463 · Brasil 0,457 · EE.UU. 0,548.
+
+El tablero abre con las últimas 52 semanas, así que ahí los números son otros.
 
 Que los mercados asiáticos con industria audiovisual propia queden arriba y los
 países europeos chicos abajo no estaba programado: sale del dato. Es la prueba
@@ -62,16 +68,16 @@ un tablero.
 
 | Fuente | Qué aporta | Es imprescindible |
 |---|---|---|
-| **Netflix Tudum** — `all-weeks-countries.tsv` | Top 10 semanal por país. 530.800 filas, 94 países, 285 semanas (04/07/2021 → 13/12/2026) | **Sí.** Es la espina dorsal |
-| **Netflix Tudum** — `all-weeks-global.tsv` | Ranking global **con horas vistas y vistas**. 11.400 filas, 199.852.920.000 horas acumuladas | No: sin esto hay orden pero no magnitud |
-| **TMDB** | Género, año, idioma original, país de origen, reseñas | No: sólo agrega adjetivos |
+| **Netflix Tudum** — `all-weeks-countries.tsv` | Top 10 semanal por país. 534.520 filas, 94 países, 287 semanas (04/07/2021 → 27/12/2026) | **Sí.** Es la espina dorsal |
+| **Netflix Tudum** — `all-weeks-global.tsv` | Ranking global **con horas vistas y vistas**. 11.480 filas, 201.212.420.000 horas acumuladas | No: sin esto hay orden pero no magnitud |
+| **TMDB** | Género, año, idioma original, país de origen y póster (en español y en inglés) | No: sólo agrega adjetivos |
 
 El diseño sigue una regla: **un eje, un reloj, una geografía**. Netflix define
 el grano (título × país × semana), el reloj (semanal) y la geografía (el país
 es una columna, no una segunda fuente). TMDB entra después y es descartable: si
 falla, el tablero cuenta la misma historia sin los géneros.
 
-Netflix publica los martes. Último archivo leído: `Last-Modified` del 15/12/2026.
+Netflix publica los martes. Último archivo leído: `Last-Modified` del 29/12/2026.
 
 **Lo que hay que saber antes de leer el tablero:** es el Top 10, no el catálogo
 entero; Netflix no detalla su metodología de "vistas"; y es Netflix, no
@@ -101,11 +107,18 @@ Tests:
 .\.venv\Scripts\python.exe -m pytest tests/ -q
 ```
 
-### Cómo actualizar los datos
+### Cómo se actualizan los datos
 
-El ETL baja tres archivos y cruza los títulos contra TMDB. El cruce está
-cacheado en `data/raw/tmdb/`, así que la primera corrida tarda varios minutos y
-las siguientes son casi instantáneas.
+No hay que hacer nada: un [workflow de GitHub Actions](.github/workflows/actualizar-datos.yml)
+corre el ETL los miércoles a las 12:00 UTC, compara el resultado contra lo que
+ya está publicado y lo sube a un Release. La app lo baja al arrancar y, si algo
+falla, sigue con el dato que trae adentro y lo dice en el panel de calidad. El
+diseño y sus modos de falla están en
+[`docs/actualizacion-automatica.md`](docs/actualizacion-automatica.md).
+
+En la propia máquina, el ETL baja los archivos de Netflix y cruza los títulos
+contra TMDB. El cruce está cacheado en `data/raw/tmdb/`, así que la primera
+corrida tarda varios minutos y las siguientes, mucho menos.
 
 Para iterar rápido sin esperar el cruce completo:
 
@@ -120,12 +133,12 @@ casi siempre.
 
 ## Cobertura del cruce con TMDB
 
-Medido el 2026-12-16 sobre dos muestras de 120 títulos:
+Medido el 31/12/2026 sobre los 12.885 títulos:
 
-| Muestra | Cruce |
+| Títulos | Cruce |
 |---|---|
-| Los 120 títulos más frecuentes | **98,3%** |
-| 120 al azar del resto | **93,3%** |
+| Los 120 más frecuentes | **98,3%** |
+| Todos | **92,4%** |
 
 Los fallos que quedan son variantes de numeración (*Ice Age 4: Continental
 Drift*) y títulos de catálogo regional muy chico. El tablero muestra la
@@ -163,6 +176,8 @@ cobertura real en el panel de calidad en vez de disimularla.
 
 ## Documentos
 
+- [`docs/actualizacion-automatica.md`](docs/actualizacion-automatica.md) — cómo
+  se actualiza el dato solo y qué pasa cuando algo falla.
 - [`docs/focus-groups.md`](docs/focus-groups.md) — nueve rondas de focus group
   simulados sobre lectura de datos, usabilidad y look and feel.
 - [`docs/correlacion-que-no-sobrevivio.md`](docs/correlacion-que-no-sobrevivio.md)

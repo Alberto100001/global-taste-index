@@ -124,6 +124,18 @@ DATOS_REMOTOS = _flag("GTI_DATOS_REMOTOS", por_defecto=bool(DATOS_URL))
 
 MARCA_AGUA = os.getenv("GTI_MARCA_AGUA") or "Alberto Franco Prusza"
 
+# --- Grupos de países -------------------------------------------------------
+# Los 18 de América Latina que publica Netflix. Eran siete elegidos a mano y
+# escritos en tres archivos: "LATAM" dejaba afuera a Ecuador, a Bolivia y a
+# toda Centroamérica.
+LATAM = (
+    "Argentina", "Bolivia", "Brazil", "Chile", "Colombia", "Costa Rica",
+    "Dominican Republic", "Ecuador", "El Salvador", "Guatemala", "Honduras",
+    "Mexico", "Nicaragua", "Panama", "Paraguay", "Peru", "Uruguay", "Venezuela",
+)
+# La misma región sin Brasil, más España.
+HISPANOHABLANTES = tuple(p for p in LATAM if p != "Brazil") + ("Spain",)
+
 # --- Umbrales de las señales ------------------------------------------------
 # Ninguno es un número de industria inventado: o sale del propio dato, o es una
 # convención declarada en la portada del tablero.

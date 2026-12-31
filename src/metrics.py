@@ -10,6 +10,7 @@ que poder reproducirla con el parquet y una planilla.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import pandas as pd
@@ -64,6 +65,31 @@ def fmt_pct(valor, decimales: int = 1, lang: str = "es") -> str:
 # --------------------------------------------------------------------------- #
 # Alcance: cuántos países vieron lo mismo
 # --------------------------------------------------------------------------- #
+def sin_gritar(titulo: str) -> str:
+    """Un título largo publicado todo en mayúsculas, en altas y bajas.
+
+    "THE FURTHER MIS-ADVENTURES OF CLIFF BOOTH" se llevaba la mitad del ancho
+    del gráfico. Los cortos se dejan: "ONE PIECE" se llama así.
+    """
+    if titulo.isupper() and len(titulo) > 18:
+        return re.sub(r"[^\W\d_]+(?:['’][^\W\d_]+)?",
+                      lambda m: m.group().capitalize(), titulo)
+    return titulo
+
+
+def medida_de_volumen(semana: pd.DataFrame) -> str:
+    """Con qué se ordena "lo más visto": vistas si las hay, si no horas.
+
+    Netflix define las vistas como horas sobre duración, y ordena su propio
+    Top 10 así desde junio de 2023. Por horas gana lo largo: la semana del
+    27/12, una serie de 18 horas y 2,5 M de vistas quedaba arriba de una
+    película con 19,9 M. Antes de esa fecha el dato no trae vistas.
+    """
+    if "vistas" in semana.columns and semana["vistas"].notna().any():
+        return "vistas"
+    return "horas_vistas"
+
+
 def alcance_por_titulo(ranking: pd.DataFrame) -> pd.DataFrame:
     """Para cada (semana, categoría, título): en qué proporción de países entró.
 
@@ -746,3 +772,175 @@ def dominio_semanal(ranking: pd.DataFrame) -> pd.DataFrame:
     serie["de"] = serie["de"].astype(int)
     serie["share"] = serie["paises"] / serie["de"]
     return serie
+
+
+# --------------------------------------------------------------------------- #
+# Qué mira un mercado: géneros, orígenes, y películas contra series
+# --------------------------------------------------------------------------- #
+# TMDB clasifica películas y series con dos listas distintas: lo que del lado
+# del cine es "Acción" y "Aventura", del lado de las series es "Action &
+# Adventure". Sin juntarlas, un país que mira más series parecería tener otros
+# gustos.
+FAMILIA_DE_GENERO = {
+    "Acción": "Acción y aventura", "Aventura": "Acción y aventura",
+    "Action & Adventure": "Acción y aventura",
+    "Ciencia ficción": "Ciencia ficción y fantasía",
+    "Fantasía": "Ciencia ficción y fantasía",
+    "Sci-Fi & Fantasy": "Ciencia ficción y fantasía",
+    "Bélica": "Bélico y política", "Guerra": "Bélico y política",
+    "War & Politics": "Bélico y política",
+    "Familia": "Familiar e infantil", "Kids": "Familiar e infantil",
+    "Suspenso": "Suspense",
+}
+
+
+def _apariciones(ranking: pd.DataFrame) -> pd.DataFrame:
+    """Cuántos puestos de Top 10 ocupó cada título en cada país."""
+    return (
+        ranking.groupby(["pais", "titulo", "categoria"], observed=True)
+        .size().rename("veces").reset_index()
+        .astype({"pais": str, "titulo": str, "categoria": str})
+    )
+
+
+def _cuotas_contra_el_mundo(
+    marcadas: pd.DataFrame, base: pd.Series, columna: str, pais: str,
+) -> pd.DataFrame:
+    """La cuota de cada `columna` en un país, y el promedio de los países.
+
+    El promedio es de países y no de filas: un mercado, un voto. `base` es
+    cuántos puestos con dato tiene cada país, que es el denominador.
+    """
+    tabla = (
+        marcadas.groupby([columna, "pais"], observed=True)["veces"].sum()
+        .unstack("pais").reindex(columns=base.index).fillna(0.0)
+        .div(base, axis=1) * 100
+    )
+    salida = pd.DataFrame({"cuota": tabla[pais], "mundo": tabla.mean(axis=1)})
+    salida["diferencia"] = salida["cuota"] - salida["mundo"]
+    return salida.reset_index().sort_values(
+        "cuota", ascending=False).reset_index(drop=True)
+
+
+def generos_del_mercado(
+    mundo: pd.DataFrame, titulos: pd.DataFrame, pais: str
+) -> pd.DataFrame:
+    """En qué parte de su Top 10 aparece cada género, contra el promedio.
+
+    Se cuentan **todos** los géneros de un título y no sólo el primero de la
+    lista: TMDB no los ordena por importancia. Por eso los porcentajes suman
+    más de cien. El denominador son los puestos cuyo título tiene género.
+    """
+    vacio = pd.DataFrame(columns=["genero", "cuota", "mundo", "diferencia"])
+    if mundo.empty or titulos.empty or "generos" not in titulos.columns:
+        return vacio
+    mapa = titulos.dropna(subset=["generos"])[["titulo", "categoria", "generos"]]
+    mapa = mapa.astype(str).drop_duplicates(["titulo", "categoria"])
+    datos = _apariciones(mundo).merge(mapa, on=["titulo", "categoria"])
+    if pais not in set(datos["pais"]):
+        return vacio
+    base = datos.groupby("pais")["veces"].sum()
+    sueltos = datos.assign(genero=datos["generos"].str.split(", ")).explode("genero")
+    sueltos["genero"] = sueltos["genero"].replace(FAMILIA_DE_GENERO)
+    # Una película de "Acción, Aventura" es una sola vez "Acción y aventura".
+    sueltos = sueltos.drop_duplicates(["pais", "titulo", "categoria", "genero"])
+    return _cuotas_contra_el_mundo(sueltos, base, "genero", pais)
+
+
+def origen_de_lo_visto(
+    mundo: pd.DataFrame, titulos: pd.DataFrame, pais: str
+) -> pd.DataFrame:
+    """De qué país viene lo que ocupa el Top 10 de un mercado.
+
+    Mismo denominador que `cuota_local`: los puestos cuyo título tiene origen
+    conocido. Así la barra del propio país da exactamente la cuota local.
+    """
+    vacio = pd.DataFrame(
+        columns=["origen", "cuota", "mundo", "diferencia", "es_local"])
+    if mundo.empty or titulos.empty or "pais_origen" not in titulos.columns:
+        return vacio
+    mapa = titulos.dropna(subset=["pais_origen"])[
+        ["titulo", "categoria", "pais_origen"]]
+    mapa = mapa.astype(str).drop_duplicates(["titulo", "categoria"])
+    datos = _apariciones(mundo).merge(mapa, on=["titulo", "categoria"])
+    if pais not in set(datos["pais"]):
+        return vacio
+    base = datos.groupby("pais")["veces"].sum()
+    salida = _cuotas_contra_el_mundo(
+        datos.rename(columns={"pais_origen": "origen"}), base, "origen", pais)
+    propio = mundo.loc[mundo["pais"].astype(str) == pais, "pais_iso2"]
+    salida["es_local"] = salida["origen"] == (
+        str(propio.iloc[0]) if len(propio) else "")
+    return salida
+
+
+def indice_por_tipo(mundo: pd.DataFrame) -> pd.DataFrame:
+    """El índice de cada país, por separado para películas y para series.
+
+    El número único es el promedio de los dos, y puede esconder dos países
+    distintos: Sri Lanka mira películas propias y las series de todo el mundo.
+    """
+    columnas = ["pais", "Films", "TV", "diferencia"]
+    idx = indice_gusto_local(mundo)
+    if idx.empty or idx["categoria"].nunique() < 2:
+        return pd.DataFrame(columns=columnas)
+    por = idx.groupby(["pais", "categoria"], observed=True).agg(
+        indice=("indice_local", "mean"), semanas=("semana", "nunique"),
+    ).reset_index()
+    por = por[por["semanas"] >= config.SENAL_MIN_SEMANAS_PAIS]
+    if por.empty:
+        return pd.DataFrame(columns=columnas)
+    por = por.astype({"pais": str, "categoria": str})
+    tabla = por.pivot(index="pais", columns="categoria", values="indice").dropna()
+    if not {"Films", "TV"} <= set(tabla.columns):
+        return pd.DataFrame(columns=columnas)
+    tabla["diferencia"] = tabla["Films"] - tabla["TV"]
+    return (
+        tabla.reset_index()[columnas]
+        .sort_values("diferencia", key=abs, ascending=False)
+        .reset_index(drop=True)
+    )
+
+
+# --------------------------------------------------------------------------- #
+# El recorrido de un título
+# --------------------------------------------------------------------------- #
+def recorrido_de_titulo(
+    ranking: pd.DataFrame, titulo: str, categoria: str, pais: str
+) -> dict | None:
+    """Por dónde pasó un título: semana a semana y país por país.
+
+    `ranking` es la serie entera, sin filtros: quien busca un título quiere su
+    historia, no el pedazo que cae en el período elegido.
+    """
+    if ranking.empty:
+        return None
+    r = ranking[(ranking["titulo"] == titulo) & (ranking["categoria"] == categoria)]
+    if r.empty:
+        return None
+    r = r.assign(pais=r["pais"].astype(str))
+    # Una serie puede ocupar dos puestos la misma semana, con dos temporadas:
+    # es un país, y vale su mejor puesto.
+    r = r.groupby(["semana", "pais"], observed=True)["puesto"].min().reset_index()
+    semanal = r.groupby("semana").agg(
+        paises=("pais", "nunique"), primeros=("puesto", lambda s: int((s == 1).sum())),
+    ).reset_index()
+    mio = r[r["pais"] == pais].set_index("semana")["puesto"]
+    semanal["mi_puesto"] = semanal["semana"].map(mio)
+    por_pais = r.groupby("pais").agg(
+        semanas=("semana", "nunique"), mejor=("puesto", "min"),
+    ).reset_index().sort_values(["semanas", "mejor"], ascending=[False, True])
+    pico = semanal.loc[semanal["paises"].idxmax()]
+    return {
+        "semanal": semanal,
+        "por_pais": por_pais.reset_index(drop=True),
+        "paises": int(len(por_pais)),
+        "semanas": int(len(semanal)),
+        "desde": semanal["semana"].min(),
+        "hasta": semanal["semana"].max(),
+        "pico": int(pico["paises"]),
+        "pico_semana": pico["semana"],
+        "paises_numero_uno": int((por_pais["mejor"] == 1).sum()),
+        "mis_semanas": int(len(mio)),
+        "mi_mejor": int(mio.min()) if len(mio) else None,
+    }

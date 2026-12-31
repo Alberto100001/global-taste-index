@@ -168,9 +168,13 @@ def hallazgos(
         semana_glob = glob[glob["semana"] == glob["semana"].max()]
         if not semana_glob.empty:
             h["horas_semana"] = int(semana_glob["horas_vistas"].sum(skipna=True))
-            tope = semana_glob.sort_values("horas_vistas", ascending=False).iloc[0]
+            # La misma medida que ordena el gráfico de al lado: por horas el
+            # texto coronaba a un título y las barras a otro.
+            medida = metrics.medida_de_volumen(semana_glob)
+            tope = semana_glob.sort_values(medida, ascending=False).iloc[0]
             h["mas_visto"] = {
                 "titulo": str(tope["titulo"]),
+                "vistas": int(tope["vistas"]) if medida == "vistas" else None,
                 "horas": int(tope["horas_vistas"]) if pd.notna(tope["horas_vistas"]) else None,
             }
 
@@ -194,6 +198,16 @@ def hallazgos(
 # --------------------------------------------------------------------------- #
 # Viñetas por reglas
 # --------------------------------------------------------------------------- #
+def _volumen(mas_visto: dict | None, lang: str) -> str:
+    """"20,9 M de vistas" o, en semanas sin ese dato, "77,5 M de horas"."""
+    for clave, es, en in (("vistas", "vistas", "views"), ("horas", "horas", "hours")):
+        valor = (mas_visto or {}).get(clave)
+        if valor:
+            cifra = metrics.fmt_compacto(valor, lang)
+            return f"{cifra} de {es}" if lang == "es" else f"{cifra} {en}"
+    return ""
+
+
 def _escala(gusto: dict, lang: str = "es", de_quien: str = "") -> str:
     """La referencia del índice, para que la cifra signifique algo.
 
@@ -261,12 +275,11 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
     mas_visto = h.get("mas_visto")
     domina = bool(lider and lider["alcance"] >= config.SENAL_ALCANCE_GLOBAL)
     horas_del_lider = ""
-    if (lider and mas_visto and mas_visto.get("horas")
-            and mas_visto["titulo"] == lider["titulo"]):
-        horas = metrics.fmt_compacto(mas_visto["horas"], lang)
+    volumen = _volumen(mas_visto, lang)
+    if lider and volumen and mas_visto["titulo"] == lider["titulo"]:
         horas_del_lider = (
-            f" También fue lo más visto, con {horas} de horas." if es else
-            f" It was also the most-watched, with {horas} hours."
+            f" También fue lo más visto, con {volumen}." if es else
+            f" It was also the most-watched, with {volumen}."
         )
         mas_visto = None
     if lider and not domina:
@@ -290,16 +303,16 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
             ),
         })
 
-    if mas_visto and mas_visto.get("horas"):
-        horas = metrics.fmt_compacto(mas_visto["horas"], lang)
+    if mas_visto and volumen:
+        nombre = metrics.sin_gritar(mas_visto["titulo"])
         mejor.append({
             "acto": ACTO_AHORA,
             "texto": (
-                f"Lo más visto de la semana fue **{mas_visto['titulo']}**, "
-                f"con {horas} de horas."
+                f"Lo más visto de la semana fue **{nombre}**, "
+                f"con {volumen}."
                 if es else
-                f"The week's most-watched was **{mas_visto['titulo']}**, "
-                f"with {horas} hours."
+                f"The week's most-watched was **{nombre}**, "
+                f"with {volumen}."
             ),
             "implicancia": (
                 "Es volumen, no alcance: sirve para dimensionar la demanda, no "
