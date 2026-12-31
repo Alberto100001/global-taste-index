@@ -92,7 +92,9 @@ def alcance_por_titulo(ranking: pd.DataFrame) -> pd.DataFrame:
     return conteo
 
 
-def indice_gusto_local(ranking: pd.DataFrame) -> pd.DataFrame:
+def indice_gusto_local(
+    ranking: pd.DataFrame, mundo: pd.DataFrame | None = None
+) -> pd.DataFrame:
     """Cuánto se despega el Top 10 de un país de lo que ve el resto del mundo.
 
     Definición, en una frase: **uno menos el alcance promedio ponderado de los
@@ -106,9 +108,21 @@ def indice_gusto_local(ranking: pd.DataFrame) -> pd.DataFrame:
     No hay umbral de industria acá: el índice se compara contra sí mismo en el
     tiempo y contra los otros países, que es lo único honesto que se puede
     hacer con una métrica inventada para este tablero.
+
+    `mundo` es el ranking de la misma ventana con **todos** los países. Hace
+    falta siempre que `ranking` venga recortado por mercado: el filtro elige
+    de quién se habla, no contra quién se compara. Sin él, con LATAM elegido
+    el alcance se medía sobre siete países y Argentina daba 0,183 en vez de
+    0,479 —otro número con el mismo nombre—.
     """
     if ranking.empty:
         return pd.DataFrame(columns=["semana", "pais", "categoria", "indice_local"])
+
+    if mundo is not None and not mundo.empty:
+        todos = indice_gusto_local(mundo)
+        return todos[todos["pais"].isin(ranking["pais"].unique())].reset_index(
+            drop=True
+        )
 
     alc = alcance_por_titulo(ranking)
     datos = ranking.merge(alc, on=["semana", "categoria", "titulo"], how="left")
@@ -127,9 +141,15 @@ def indice_gusto_local(ranking: pd.DataFrame) -> pd.DataFrame:
     return agregado.drop(columns=["aporte", "peso"])
 
 
-def ranking_paises_por_gusto(ranking: pd.DataFrame) -> pd.DataFrame:
-    """Un número por país: qué tan propio es su gusto en el período filtrado."""
-    idx = indice_gusto_local(ranking)
+def ranking_paises_por_gusto(
+    ranking: pd.DataFrame, mundo: pd.DataFrame | None = None
+) -> pd.DataFrame:
+    """Un número por país: qué tan propio es su gusto en el período filtrado.
+
+    Con `mundo`, el recorte de `ranking` decide qué países salen y el índice
+    se sigue midiendo contra todos. Ver `indice_gusto_local`.
+    """
+    idx = indice_gusto_local(ranking, mundo)
     if idx.empty:
         return pd.DataFrame(columns=["pais", "indice_local", "semanas"])
     out = (
@@ -268,8 +288,14 @@ def kpis(
     glob: pd.DataFrame,
     previo: pd.DataFrame | None = None,
     lang: str = "es",
+    mundo: pd.DataFrame | None = None,
+    mundo_previo: pd.DataFrame | None = None,
 ) -> list[Kpi]:
-    """Las cinco tarjetas del encabezado, con variación contra la ventana previa."""
+    """Las cinco tarjetas del encabezado, con variación contra la ventana previa.
+
+    `mundo` y `mundo_previo` son las mismas dos ventanas sin filtro de país:
+    el índice se mide contra ellas. Ver `indice_gusto_local`.
+    """
     from src.i18n import t
 
     if ranking.empty:
@@ -284,12 +310,12 @@ def kpis(
     titulos = ranking["titulo"].nunique()
     semanas = ranking["semana"].nunique()
     horas = glob["horas_vistas"].sum(skipna=True) if not glob.empty else None
-    idx = indice_gusto_local(ranking)
+    idx = indice_gusto_local(ranking, mundo)
     gusto = float(idx["indice_local"].mean()) if not idx.empty else None
 
     prev_paises = _val(prev, lambda d: d["pais"].nunique())
     prev_titulos = _val(prev, lambda d: d["titulo"].nunique())
-    prev_idx = _val(prev, lambda d: indice_gusto_local(d))
+    prev_idx = _val(prev, lambda d: indice_gusto_local(d, mundo_previo))
     prev_gusto = (
         float(prev_idx["indice_local"].mean())
         if prev_idx is not None and not prev_idx.empty
@@ -489,6 +515,13 @@ def curva_de_vida(ranking: pd.DataFrame, semanas: int = 12) -> pd.DataFrame:
     `semanas_en_top10` viene de la fuente, así que esto es un conteo y no una
     reconstrucción: no hay que adivinar cuándo debutó nada.
 
+    **Se cuentan pares título × país, no títulos.** Con varios países a la
+    vez, contar títulos únicos daba por vivo al que se había caído en 92 y
+    aguantaba en uno: el mundo retenía "71%" a la semana 2 cuando el país
+    medio retiene cerca de 60%, y Argentina, con 65%, parecía retener menos
+    que el resto cuando retiene más. Con un solo país las dos cuentas son la
+    misma.
+
     Ojo con el borde: un título que ya estaba en el Top 10 cuando arranca la
     ventana entra con su edad real, no con 1. Es lo correcto —su edad no se
     reinicia porque nosotros hayamos empezado a mirar— pero significa que la
@@ -504,8 +537,9 @@ def curva_de_vida(ranking: pd.DataFrame, semanas: int = 12) -> pd.DataFrame:
         return pd.DataFrame(columns=["semana_de_vida", "titulos", "supervivencia"])
 
     conteo = (
-        base.groupby("_edad", observed=True)["clave"]
-        .nunique()
+        base[["_edad", "pais", "clave"]].dropna().drop_duplicates()
+        .groupby("_edad", observed=True)
+        .size()
         .rename("titulos")
         .reset_index()
         .rename(columns={"_edad": "semana_de_vida"})
@@ -646,25 +680,35 @@ def ficha_mercado(
 def dominio_semanal(ranking: pd.DataFrame) -> pd.DataFrame:
     """Por semana: el título más extendido en el puesto 1, y hasta dónde llegó.
 
-    Devuelve `semana`, `titulo`, `paises`, `de` y `share`. El denominador es
+    Devuelve `semana`, `categoria`, `titulo`, `paises`, `de` y `share`. El
+    denominador es
     **el padrón de esa semana**, no el de hoy: el número de países con datos
     cambia a lo largo de la serie, y mezclarlos daría cosas como «número uno
     en 94 de 93 países».
 
-    `share == 1` es un barrido completo: ningún país puso otra cosa primero.
+    Netflix publica **dos** listas por país —películas y series—, cada una
+    con su puesto 1. `share == 1` es un barrido completo **de una de ellas**:
+    ningún país puso otro título primero en esa lista. En la otra podía haber
+    veinte distintos, y los hubo.
     """
-    vacia = pd.DataFrame(columns=["semana", "titulo", "paises", "de", "share"])
+    vacia = pd.DataFrame(
+        columns=["semana", "categoria", "titulo", "paises", "de", "share"]
+    )
     if ranking.empty or "puesto" not in ranking.columns:
         return vacia
 
-    por_semana = ranking.groupby("semana", observed=True)["pais"].nunique()
     primeros = ranking[ranking["puesto"] == 1]
     if primeros.empty:
         return vacia
+    padron = (
+        ranking.groupby(["semana", "categoria"], observed=True)["pais"]
+        .nunique().rename("de").reset_index()
+    )
 
     serie = (
-        primeros.groupby(["semana", "titulo"], observed=True)["pais"]
+        primeros.groupby(["semana", "categoria", "titulo"], observed=True)["pais"]
         .nunique().rename("paises").reset_index()
+        .merge(padron, on=["semana", "categoria"], how="left")
         # Empate dentro de una semana: gana el que ordene primero por
         # nombre, para que la serie sea estable entre corridas.
         .sort_values(["paises", "titulo"], ascending=[False, True])
@@ -673,6 +717,6 @@ def dominio_semanal(ranking: pd.DataFrame) -> pd.DataFrame:
         .reset_index(drop=True)
     )
     serie["titulo"] = serie["titulo"].astype(str)
-    serie["de"] = serie["semana"].map(por_semana).astype(int)
+    serie["de"] = serie["de"].astype(int)
     serie["share"] = serie["paises"] / serie["de"]
     return serie

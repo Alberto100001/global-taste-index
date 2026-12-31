@@ -72,6 +72,47 @@ def test_un_titulo_corto_no_coincide_por_contencion():
     assert match._coincide(largo, "Narnia", "movie") is True
 
 
+def _peli(id_, titulo, anio, votos=500):
+    return {"id": id_, "title": titulo, "original_title": titulo,
+            "release_date": f"{anio}-06-01", "vote_count": votos}
+
+
+@pytest.mark.parametrize(("resultados", "buscado", "debut", "esperado"), [
+    # Nada puede estar en el Top 10 antes de estrenarse.
+    ([_peli(1, "Minions", 2026), _peli(2, "Minions", 2015)], "Minions", 2021, 2),
+    ([_peli(1, "Minions", 2026)], "Minions", 2021, None),
+    # El nombre igual le gana al contenido, aunque venga después.
+    ([_peli(1, "Minions Forever", 2016), _peli(2, "Minions", 2015)],
+     "Minions", 2021, 2),
+    # Entre iguales, el del año del debut; salvo que no lo haya visto nadie.
+    ([_peli(1, "Persuasion", 1995), _peli(2, "Persuasion", 2022)],
+     "Persuasion", 2022, 2),
+    ([_peli(1, "The Proposal", 2009), _peli(2, "The Proposal", 2024, votos=1)],
+     "The Proposal", 2024, 1),
+    # Sin año de debut manda la relevancia, como antes.
+    ([_peli(1, "Hustle", 2004), _peli(2, "Hustle", 2022)], "Hustle", None, 1),
+])
+def test_el_cruce_no_confunde_homonimos(resultados, buscado, debut, esperado):
+    c = match._elegir(resultados, buscado, "movie", debut)
+    assert (c or {}).get("id") == esperado
+
+
+def test_un_derivado_no_le_saca_el_lugar_al_original(monkeypatch):
+    """"Love Is Blind: Brazil" salió el año del debut, pero es otra serie."""
+    def serie(id_, nombre, anio):
+        return {"id": id_, "name": nombre, "original_name": nombre,
+                "first_air_date": f"{anio}-01-01", "vote_count": 300}
+
+    original, derivado = serie(1, "Love Is Blind", 2020), serie(
+        2, "Love Is Blind: Brazil", 2021)
+    posterior = serie(3, "Love Is Blind: Italy", 2025)
+    monkeypatch.setattr(
+        match.tmdb, "buscar",
+        lambda titulo, tipo, anio=None: [derivado] if anio else [original, posterior])
+    monkeypatch.setattr(match.tmdb, "detalle", lambda id_, tipo: {"tmdb_id": id_})
+    assert match.cruzar("Love Is Blind", "TV", 2021)["tmdb_id"] == 1
+
+
 # --------------------------------------------------------------------------- #
 # Lectura del TSV de Netflix
 # --------------------------------------------------------------------------- #
@@ -611,7 +652,7 @@ def test_el_recorte_del_ranking_deja_las_puntas_y_el_mercado_propio():
 
 
 @pytest.mark.parametrize("clave", [
-    "lam_0_pie", "lam_1_titular", "lam_1_pie", "lam_2_titular", "lam_2_pie",
+    "lam_0_pie", "lam_1_titular_films", "lam_1_titular_tv", "lam_1_pie", "lam_2_titular", "lam_2_pie",
     "lam_3_rotulo", "lam_3_titular", "lam_4_titular", "lam_5_titular",
     "lam_6_p1", "lam_6_p1_mismo", "lam_6_p2", "lam_6_p3", "lam_6_pie",
 ])
@@ -1014,3 +1055,62 @@ def test_ninguna_lamina_imprime_el_signo_de_porcentaje_dos_veces():
                 sucias.append(f"lámina {i}, punto")
 
     assert not sucias, f"signo de porcentaje duplicado en: {sucias}"
+
+
+# --------------------------------------------------------------------------- #
+# El filtro de mercados elige de quién se habla, no contra quién se compara
+# --------------------------------------------------------------------------- #
+@pytest.fixture(scope="module")
+def mundo_y_latam():
+    from src import config
+
+    if not config.RANKING_PARQUET.exists():
+        pytest.skip("todavía no corrió el ETL")
+    r = pd.read_parquet(config.RANKING_PARQUET)
+    mundo = r[r["semana"].isin(sorted(r["semana"].unique())[-20:])]
+    return mundo, mundo[mundo["pais"].isin(["Argentina", "Brazil", "Chile", "Mexico"])]
+
+
+def test_el_indice_no_cambia_al_filtrar_mercados(mundo_y_latam):
+    """Con LATAM elegido, Argentina pasaba de 0,479 a 0,183."""
+    mundo, latam = mundo_y_latam
+    entero = metrics.ranking_paises_por_gusto(mundo).set_index("pais")["indice_local"]
+    recorte = metrics.ranking_paises_por_gusto(latam, mundo).set_index("pais")
+    assert len(recorte) == 4
+    for pais, fila in recorte.iterrows():
+        assert fila["indice_local"] == pytest.approx(entero[pais]), pais
+    # Y que el test pruebe algo: sin `mundo` el número es otro.
+    solo = metrics.ranking_paises_por_gusto(latam).set_index("pais")["indice_local"]
+    assert abs(solo["Argentina"] - entero["Argentina"]) > 0.05
+
+
+def test_los_hallazgos_filtrados_usan_el_indice_del_mundo(mundo_y_latam):
+    from src import narrative
+
+    mundo, latam = mundo_y_latam
+    h = narrative.hallazgos(latam, pd.DataFrame(), pd.DataFrame(), "es", mundo=mundo)
+    entero = metrics.ranking_paises_por_gusto(mundo)["indice_local"]
+    assert h["gusto"]["mas_propio"]["indice"] in set(entero.round(4))
+    assert h["gusto"]["recortado"] is True
+    textos = [v["texto"] for g in narrative.vinetas(h, "es").values() for v in g]
+    assert any("Entre los mercados elegidos" in x for x in textos)
+
+
+def test_no_viajar_es_no_entrar_a_ningun_otro_top_10():
+    """Ser #1 en un solo país no alcanza: B fue #1 sólo en Y, y está en X."""
+    from src import narrative
+
+    filas = [("X", 1, "A"), ("X", 2, "B"), ("Y", 1, "B"), ("Y", 2, "C"),
+             ("Z", 1, "D"), ("Z", 2, "C")]
+    r = pd.DataFrame(filas, columns=["pais", "puesto", "titulo"])
+    r["semana"], r["categoria"] = pd.Timestamp("2026-01-04"), "Films"
+    r["clave"], r["semanas_en_top10"] = r["titulo"], 1
+    h = narrative.hallazgos(r, pd.DataFrame(), pd.DataFrame(), "es")
+    assert (h["lideres_de_un_pais"], h["lideres_que_no_viajan"]) == (3, 2)
+
+
+def test_la_supervivencia_cuenta_titulo_por_pais():
+    """Un título que aguanta en un país y se cae en tres retiene 25%, no 100%."""
+    filas = [(p, "A", 1) for p in "WXYZ"] + [("W", "A", 2)]
+    r = pd.DataFrame(filas, columns=["pais", "clave", "semanas_en_top10"])
+    assert float(metrics.curva_de_vida(r).iloc[1]["supervivencia"]) == 25.0

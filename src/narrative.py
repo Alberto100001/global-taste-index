@@ -64,14 +64,22 @@ def hallazgos(
     glob: pd.DataFrame,
     titulos: pd.DataFrame,
     lang: str = "es",
+    mundo: pd.DataFrame | None = None,
 ) -> dict:
     """Agrega el filtro activo a un puñado de números.
+
+    `mundo` es la misma ventana sin filtro de país. El filtro elige de qué
+    mercados se habla; el índice y la pregunta "¿viajó?" se contestan siempre
+    contra todos. Sin `mundo`, se asume que `ranking` ya es el mundo.
 
     Esto es lo único que ve el modelo. Todo lo que no esté acá, no puede
     aparecer en el resumen.
     """
     if ranking.empty:
         return {"vacio": True}
+
+    if mundo is None or mundo.empty:
+        mundo = ranking
 
     h: dict = {"vacio": False}
     ultima = ranking["semana"].max()
@@ -89,14 +97,24 @@ def hallazgos(
         lider = metrics.lider_de_la_semana(ranking, ultima)
         if lider:
             h["lider"] = {k: lider[k] for k in ("titulo", "paises", "de", "alcance")}
-        # Los que fueron #1 en un solo país: la cola local de la semana.
+        # Los que fueron #1 en un solo país. Se cuentan las dos listas que
+        # publica Netflix, películas y series.
         numeros_uno = foto[foto["puesto"] == 1]
         conteo_uno = numeros_uno.groupby("titulo", observed=True)["pais"].nunique()
         h["lideres_distintos"] = int(len(conteo_uno))
-        h["lideres_de_un_pais"] = int((conteo_uno == 1).sum())
+        solitarios = conteo_uno[conteo_uno == 1].index
+        h["lideres_de_un_pais"] = int(len(solitarios))
+        # Ser #1 en un solo país no es no haber viajado: la mitad de ellos
+        # está en el Top 10 de cinco países o más. No viajó el que no entró
+        # al Top 10 de ningún otro, y eso se mira contra el mundo entero.
+        foto_mundo = mundo[mundo["semana"] == ultima]
+        alcance_mundo = foto_mundo.groupby("titulo", observed=True)["pais"].nunique()
+        h["lideres_que_no_viajan"] = int(
+            (alcance_mundo.reindex(solitarios).fillna(0) <= 1).sum()
+        )
 
     # --- El índice de gusto, que es la métrica propia ---------------------
-    por_pais = metrics.ranking_paises_por_gusto(ranking)
+    por_pais = metrics.ranking_paises_por_gusto(ranking, mundo)
     if not por_pais.empty:
         arriba = por_pais.iloc[0]
         abajo = por_pais.iloc[-1]
@@ -111,10 +129,14 @@ def hallazgos(
                 "indice": round(float(abajo["indice_local"]), 4),
             },
             "paises_comparables": int(len(por_pais)),
+            # Con un filtro de mercados, los extremos son los de la selección
+            # y la frase lo tiene que decir: Brasil es el más propio de LATAM,
+            # no del mundo.
+            "recortado": bool(ranking["pais"].nunique() < mundo["pais"].nunique()),
         }
 
         # Cuánto se movió: primera mitad del período contra la segunda.
-        evolucion = metrics.indice_gusto_local(ranking)
+        evolucion = metrics.indice_gusto_local(ranking, mundo)
         if evolucion["semana"].nunique() >= 4:
             corte = evolucion["semana"].median()
             antes = evolucion[evolucion["semana"] <= corte]["indice_local"].mean()
@@ -228,6 +250,8 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
         return {"mejor": mejor, "alerta": alerta}
 
     es = lang == "es"
+    recortado = bool((h.get("gusto") or {}).get("recortado"))
+    elegidos = " elegidos" if recortado else ""
 
     lider = h.get("lider")
     if lider:
@@ -236,10 +260,10 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
             "acto": ACTO_AHORA,
             "texto": (
                 f"**{lider['titulo']}** entró al Top 10 de {lider['paises']} de "
-                f"{lider['de']} países ({pct}%)."
+                f"{lider['de']} países{elegidos} ({pct}%)."
                 if es else
                 f"**{lider['titulo']}** charted in {lider['paises']} of "
-                f"{lider['de']} countries ({pct}%)."
+                f"{lider['de']}{' selected' if recortado else ''} countries ({pct}%)."
             ),
             "implicancia": (
                 "Con un título ocupando casi todos los mercados, la ventana de "
@@ -272,6 +296,8 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
         })
 
     gusto = h.get("gusto") or {}
+    entre = ("Entre los mercados elegidos, " if es else
+             "Among the selected markets, ") if recortado else ""
     if gusto.get("mas_propio"):
         p = gusto["mas_propio"]
         # "0,866 sobre 1" no dice nada: nadie sabe si 0,866 es mucho. La
@@ -280,18 +306,28 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
         mejor.append({
             "acto": ACTO_GUSTO,
             "texto": (
-                f"**{p['pais']}** es el país con el gusto más propio: "
+                f"{entre}**{p['pais']}** es el país con el gusto más propio: "
                 f"{_dec(p['indice'], lang, 3)}{_escala(gusto, lang, p['pais'])}."
                 if es else
-                f"**{p['pais']}** has the most distinctive taste: "
+                f"{entre}**{p['pais']}** has the most distinctive taste: "
                 f"{_dec(p['indice'], lang, 3)}{_escala(gusto, lang, p['pais'])}."
             ),
             "implicancia": (
-                "Un mercado así no se programa con el catálogo global: lo que "
-                "funciona ahí hay que comprarlo o producirlo cerca."
-                if es else
-                "A market like this is not programmed from the global "
-                "catalogue: what works there has to be bought or made nearby."
+                # Ser el más propio de un grupo chico no alcanza para decir
+                # que no se programa con catálogo global: Brasil lo es en
+                # LATAM y está por debajo del promedio del mundo.
+                ("De los elegidos, es donde más rinde mirar catálogo propio "
+                 "antes que repetir la lista global."
+                 if es else
+                 "Of the ones selected, it is where own catalogue is most "
+                 "worth a look before repeating the global list.")
+                if recortado else
+                ("Un mercado así no se programa con el catálogo global: lo "
+                 "que funciona ahí hay que comprarlo o producirlo cerca."
+                 if es else
+                 "A market like this is not programmed from the global "
+                 "catalogue: what works there has to be bought or made "
+                 "nearby.")
             ),
         })
 
@@ -343,10 +379,11 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
         alerta.append({
             "acto": ACTO_AHORA,
             "texto": (
-                f"Un solo título ocupa el Top 10 del {pct}% de los países: la "
+                f"Un solo título ocupa el Top 10 del {pct}% de los países{elegidos}: la "
                 f"semana está dominada por el catálogo global."
                 if es else
-                f"A single title occupies the Top 10 of {pct}% of countries: "
+                f"A single title occupies the Top 10 of {pct}% of"
+                f"{' the selected' if recortado else ''} countries: "
                 f"the week is dominated by the global catalogue."
             ),
             "implicancia": (
@@ -358,17 +395,20 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
             ),
         })
 
-    if h.get("lideres_de_un_pais"):
-        n = h["lideres_de_un_pais"]
+    if h.get("lideres_que_no_viajan"):
+        n = h["lideres_que_no_viajan"]
         total = h.get("lideres_distintos", n)
         alerta.append({
             "acto": ACTO_AHORA,
             "texto": (
-                f"{n} de {total} títulos que llegaron al #1 lo hicieron en un "
-                f"solo país: son éxitos que no viajan."
+                f"{n} de {total} títulos que llegaron al #1 "
+                f"{_plural(n, 'no entró', 'no entraron')} al Top 10 de "
+                f"ningún otro país: "
+                f"{_plural(n, 'es un éxito que no viaja', 'son éxitos que no viajan')}."
                 if es else
-                f"{n} of {total} titles that reached #1 did so in a single "
-                f"country: hits that do not travel."
+                f"{n} of {total} titles that reached #1 charted in no other "
+                f"country's Top 10: {_plural(n, 'a hit that does', 'hits that do')}"
+                f" not travel."
             ),
             "implicancia": (
                 "Son títulos con techo: rinden donde se produjeron y no "
@@ -384,13 +424,11 @@ def vinetas(h: dict, lang: str = "es") -> dict[str, list[dict]]:
         alerta.append({
             "acto": ACTO_GUSTO,
             "texto": (
-                f"**{p['pais']}** es el que menos se despega de lo global "
-                f"({_dec(p['indice'], lang, 3)}{_escala(gusto, lang, p['pais'])}): casi no "
-                f"aporta gusto propio."
+                f"{entre}**{p['pais']}** es el que menos se despega de lo global "
+                f"({_dec(p['indice'], lang, 3)}{_escala(gusto, lang, p['pais'])})."
                 if es else
-                f"**{p['pais']}** drifts least from the global list "
-                f"({_dec(p['indice'], lang, 3)}{_escala(gusto, lang, p['pais'])}): almost "
-                f"no local taste."
+                f"{entre}**{p['pais']}** drifts least from the global list "
+                f"({_dec(p['indice'], lang, 3)}{_escala(gusto, lang, p['pais'])})."
             ),
             "implicancia": (
                 "Se puede programar con catálogo global, pero es también el "

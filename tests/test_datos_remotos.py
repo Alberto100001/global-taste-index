@@ -82,6 +82,34 @@ def test_un_paquete_bueno_pasa(sin_piso):
     assert man["generado_en"].startswith("2026-12-18")
 
 
+_MODELO = {c: [] for c in datos_remotos.CLAVES_MODELO}
+
+
+def test_el_modelo_viaja_con_el_dato(sin_piso, monkeypatch, tmp_path):
+    """El bot lo reentrenaba cada semana y la app mostraba el del deploy."""
+    monkeypatch.setattr(config, "REMOTO_DIR", tmp_path / "remoto")
+    crudo = _paquete(**{"modelo.json": json.dumps(_MODELO).encode("utf-8")})
+    datos_remotos.verificar(crudo)
+    datos_remotos._guardar(crudo, config.REMOTO_DIR)
+    ruta = datos_remotos.rutas(datos_remotos.Origen(fuente="remoto"))["modelo.json"]
+    assert ruta == config.REMOTO_DIR / "modelo.json" and ruta.exists()
+
+
+def test_un_paquete_sin_modelo_sigue_sirviendo(sin_piso, monkeypatch, tmp_path):
+    """Los publicados antes no lo traen: se usa el del bundle."""
+    monkeypatch.setattr(config, "REMOTO_DIR", tmp_path / "remoto")
+    datos_remotos.verificar(_paquete())
+    datos_remotos._guardar(_paquete(), config.REMOTO_DIR)
+    ruta = datos_remotos.rutas(datos_remotos.Origen(fuente="remoto"))["modelo.json"]
+    assert ruta == config.PROCESSED_DIR / "modelo.json"
+
+
+@pytest.mark.parametrize("malo", [b"{no es json", b"[]", b'{"variables": []}'])
+def test_un_modelo_roto_se_rechaza(sin_piso, malo):
+    with pytest.raises(datos_remotos.DatoInvalido, match="modelo"):
+        datos_remotos.verificar(_paquete(**{"modelo.json": malo}))
+
+
 # --------------------------------------------------------------------------- #
 # Lo que NO tiene que pasar
 # --------------------------------------------------------------------------- #

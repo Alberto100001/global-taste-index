@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import json
 import logging
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -414,8 +415,13 @@ def guardar(modelo: dict) -> None:
     log.info("Modelo guardado en %s", destino)
 
 
-def cargar() -> dict:
-    ruta = config.PROCESSED_DIR / "modelo.json"
+def cargar(ruta: Path | None = None) -> dict:
+    """El modelo entrenado. Sin `ruta`, el que viaja en el bundle.
+
+    La app le pasa la ruta que resolvió `datos_remotos`: si el dato vino del
+    paquete publicado, el modelo tiene que ser el que se entrenó con ese dato.
+    """
+    ruta = ruta or config.PROCESSED_DIR / "modelo.json"
     if not ruta.exists():
         return {}
     try:

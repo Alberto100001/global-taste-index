@@ -34,6 +34,11 @@ _NO_ALFANUM = re.compile(r"[^a-z0-9]+")
 _COLA_IDIOMA = re.compile(r"\s*\((?:[A-Z][a-z]+)\)\s*$")
 
 
+# Votos mínimos en TMDB para preferir al homónimo del año del debut. Sin piso,
+# un corto de 2024 con un voto le ganaba a "The Proposal" (2009, 7.969 votos).
+VOTOS_MINIMOS_HOMONIMO = 25
+
+
 def normalizar(texto: str | None) -> str:
     """Minúsculas, sin acentos y sin puntuación. Para comparar, no para mostrar."""
     if not texto:
@@ -79,12 +84,80 @@ def _coincide(candidato: dict, buscado: str, tipo: str) -> bool:
     return False
 
 
-def cruzar(titulo: str, categoria: str | None) -> dict | None:
+def _anio_de(candidato: dict, tipo: str) -> int | None:
+    """El año de estreno según TMDB, o None si no lo publica."""
+    fecha = str(
+        candidato.get("release_date" if tipo == "movie" else "first_air_date") or ""
+    )
+    return int(fecha[:4]) if fecha[:4].isdigit() else None
+
+
+def _elegir(
+    resultados: list[dict], buscado: str, tipo: str, anio_debut: int | None
+) -> dict | None:
+    """El mejor candidato entre los primeros resultados, o None.
+
+    Dos reglas, en este orden:
+
+    1. **Nada puede estar en el Top 10 antes de estrenarse.** Si TMDB dice que
+       salió después de la primera semana en que Netflix lo listó, es otra
+       obra con el mismo nombre. Sin esto, 206 títulos llevaban la tapa, el
+       género y el país de un homónimo: "Perfect Match", el reality de 2023,
+       figuraba como un drama chino. Un candidato sin fecha no se descarta:
+       no hay con qué decir que está mal.
+    2. **El nombre igual le gana al nombre contenido.** Buscando "Minions", la
+       película se prefiere a cualquier otra que lleve la palabra adentro.
+    3. **Entre nombres iguales, el estrenado el año del debut.** "ONE PIECE"
+       debutó en 2023: es la serie de ese año, no el anime de 1999. Sólo si
+       tiene votos suficientes, para no preferir a un homónimo que nadie vio.
+
+    Si no se decide ahí, manda el orden de relevancia de TMDB.
+    """
+    validos = []
+    # Se miran sólo los primeros. Si el título correcto está en el puesto 15,
+    # es que la búsqueda falló.
+    for c in resultados[:5]:
+        if not _coincide(c, buscado, tipo):
+            continue
+        anio = _anio_de(c, tipo)
+        if anio_debut and anio and anio > anio_debut:
+            continue
+        validos.append(c)
+    exactos = [c for c in validos if _mismo_nombre(c, buscado, tipo)]
+    for c in exactos:
+        if _es_del_debut(c, tipo, anio_debut):
+            return c
+    return (exactos or validos or [None])[0]
+
+
+def _mismo_nombre(candidato: dict, buscado: str, tipo: str) -> bool:
+    """Igual, no contenido: "Love Is Blind" no es "Love Is Blind: Brazil"."""
+    nombres = (
+        ("title", "original_title") if tipo == "movie" else ("name", "original_name")
+    )
+    objetivo = normalizar(buscado)
+    return any(normalizar(candidato.get(n)) == objetivo for n in nombres)
+
+
+def _es_del_debut(candidato: dict, tipo: str, anio_debut: int | None) -> bool:
+    return bool(
+        anio_debut
+        and _anio_de(candidato, tipo) == anio_debut
+        and (candidato.get("vote_count") or 0) >= VOTOS_MINIMOS_HOMONIMO
+    )
+
+
+def cruzar(
+    titulo: str, categoria: str | None, anio_debut: int | None = None
+) -> dict | None:
     """Devuelve el detalle de TMDB para un título de Netflix, o None.
 
     `categoria` es la que publica Netflix ("Films" / "TV"). Si no se reconoce,
     se prueban las dos superficies: es preferible una llamada de más a perder
     el título.
+
+    `anio_debut` es el año en que el título apareció por primera vez en un
+    Top 10. Descarta homónimos posteriores; ver `_elegir`.
     """
     buscado = titulo_de_busqueda(titulo)
     if not buscado:
@@ -97,13 +170,29 @@ def cruzar(titulo: str, categoria: str | None) -> dict | None:
         resultados = tmdb.buscar(buscado, tipo=t)
         if not resultados:
             continue
-        # TMDB ordena por relevancia; se recorren sólo los primeros. Si el
-        # título correcto está en el puesto 15, es que la búsqueda falló.
-        for candidato in resultados[:5]:
-            if _coincide(candidato, buscado, t):
-                det = tmdb.detalle(candidato["id"], tipo=t)
-                if det:
-                    det["titulo_netflix"] = titulo
-                    det["coincidencia"] = "exacta"
-                    return det
+        elegido = _elegir(resultados, buscado, t, anio_debut)
+        if anio_debut and any(
+            _coincide(c, buscado, t) and (_anio_de(c, t) or 0) > anio_debut
+            for c in resultados[:5]
+        ) and (elegido is None or _anio_de(elegido, t) != anio_debut):
+            # Había un homónimo posterior. TMDB ordena por popularidad del
+            # momento, así que el estreno nuevo tapa al que se busca y lo que
+            # queda puede ser una tercera obra: "Hunger", la tailandesa de
+            # 2023, caía en una de 2012. Se pregunta de nuevo, acotando al
+            # año en que debutó.
+            del_anio = _elegir(
+                tmdb.buscar(buscado, tipo=t, anio=anio_debut), buscado, t, anio_debut
+            )
+            if del_anio and (elegido is None or (
+                _mismo_nombre(del_anio, buscado, t)
+                and _es_del_debut(del_anio, t, anio_debut)
+            )):
+                elegido = del_anio
+        if elegido is None:
+            continue
+        det = tmdb.detalle(elegido["id"], tipo=t)
+        if det:
+            det["titulo_netflix"] = titulo
+            det["coincidencia"] = "exacta"
+            return det
     return None

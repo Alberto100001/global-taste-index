@@ -670,7 +670,7 @@ def curva_de_vida(df: pd.DataFrame, tk: dict, lang: str = "es") -> go.Figure:
         hovertemplate=(
             f"{t('eje_semana_vida', lang)} %{{x}}<br>"
             f"{t('eje_supervivencia', lang)}: %{{y:.0f}}%"
-            f"<br>{t('cv_titulos', lang)}: %{{customdata[0]}}<extra></extra>"
+            f"<br>{t('cv_titulos', lang)}: %{{customdata[0]:,}}<extra></extra>"
         ),
     )
     fig.update_xaxes(title_text=t("eje_semana_vida", lang), dtick=1)

@@ -286,7 +286,8 @@ TEXTOS: dict[str, dict[str, str]] = {
                          "número uno en más países a la vez?",
         "triv_cumbre_pleno": "«{titulo}». Fue número uno en <b>los {total} "
                              "países</b> que tenían datos esa semana, la del "
-                             "{fecha}: ni uno solo miró otra cosa primero. "
+                             "{fecha}: ni uno solo puso otro título primero en "
+                             "esa lista. "
                              "Es el momento más global que registran estos "
                              "datos.",
         "triv_cumbre_dato": "«{titulo}», número uno en {paises} de {total} "
@@ -302,13 +303,14 @@ TEXTOS: dict[str, dict[str, str]] = {
         # --- Lámina: los barridos completos ------------------------------
         "lam_barr_rotulo": "Cuando el mundo entero mira lo mismo",
         "lam_barr_titular": "En {semanas} semanas de datos, el planeta se "
-                            "puso de acuerdo {veces} veces. Dos títulos, "
-                            "nada más: {titulos}.",
+                            "puso de acuerdo {veces} veces: {titulos}.",
         "lam_barr_ninguno": "En {semanas} semanas de datos no hubo una sola "
                             "en que todos los países pusieran lo mismo "
                             "primero.",
-        "lam_barr_pie": "Un barrido es que <b>ningún</b> país haya puesto "
-                        "otra cosa en el primer puesto. Lo más cerca que se "
+        "lam_barr_pie": "Netflix publica dos listas por país, películas y "
+                        "series. Un barrido es que <b>ningún</b> país haya "
+                        "puesto otro título primero en una de ellas; en la "
+                        "otra, cada cual siguió en lo suyo. Lo más cerca que se "
                         "estuvo sin lograrlo fue «{titulo}», el {fecha}: le "
                         "faltó {falta} de {de} países. Ese país fue "
                         "<b>Dinamarca</b>, que esa semana estaba mirando "
@@ -399,15 +401,16 @@ TEXTOS: dict[str, dict[str, str]] = {
         "lam_1_rotulo": "Lo que el mundo mira a la vez",
         "pantalla_completa": "Pantalla completa",
         "gr_mediana": "mediana {v}",
-        "gr_con": "Lo tuvo en su Top 10",
+        "gr_con": "Lo tuvo #1",
         "mapa_sin_lugar": "⚠ {n} mercado(s) nuevo(s) sin lugar en el mapa "
                           "— falta su casillero en src/geo.py",
         "origen_remoto": "Dato traído del paquete publicado, generado el {cuando}.",
         "origen_bundle": "Se está mostrando el dato que viajó con la app:",
-        "gr_sin": "No lo tuvo",
+        "gr_sin": "Tuvo otro #1",
         "eje_veces_esperable": "Veces lo esperable (1× = lo esperable)",
-        "lam_1_titular": "«{titulo}» fue el título más visto en {paises} de los {total} países.",
-        "lam_1_pie": "Pero no todo viaja: esta semana, de {distintos} títulos que llegaron al #1 en alguna parte, {de_uno} lo hicieron en un solo país. El catálogo global domina la foto y tapa esa otra mitad. Esta lámina es la foto de la última semana publicada, así que estos dos números no cambian con el período.",
+        "lam_1_titular_films": "«{titulo}» fue la película más vista en {paises} de los {total} países.",
+        "lam_1_titular_tv": "«{titulo}» fue la serie más vista en {paises} de los {total} países.",
+        "lam_1_pie": "Pero no todo viaja. Netflix publica dos listas por país, películas y series: entre las dos, {distintos} títulos llegaron al #1 en alguna parte esta semana, {de_uno} de ellos en un solo país. Los que no entraron al Top 10 de ningún otro: {no_viajan}. Esta lámina es la foto de la última semana publicada, así que estos números no cambian con el período.",
         "lam_2_rotulo": "Pero cada país mira lo suyo",
         "lam_2_titular": "{alto} {g_alto}: su índice es {i_alto} sobre 1. {bajo} {g_bajo}: {i_bajo}.",
         "lam_2_titular_mi": "{mercado} está en {i_mio} sobre 1: el puesto "
@@ -431,7 +434,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "lam_4_pie": "Es una decisión de compra: los mercados que comparten Top 10 se negocian como bloque, y los que no, por separado.",
         "lam_5_rotulo": "Cuánto dura el envión",
         "lam_5_titular": "El {s2} de los títulos que entran al Top 10 de {pais} sigue ahí en la semana 2. Solo el {s_fin} llega a la {n_fin}.",
-        "lam_5_pie": "Esto dice cuánto espacio de programación hay que reponer por mes. El eje no es el calendario: es la edad del título. <b>Es la curva de {pais}, no la global</b>: la global retiene {global_s2} a la semana 2.",
+        "lam_5_pie": "Esto dice cuánto espacio de programación hay que reponer por mes. El eje no es el calendario: es la edad del título. <b>Es la curva de {pais}, no la del mundo</b>: en promedio, los países retienen {global_s2} a la semana 2.",
         "lam_6_rotulo": "Qué hacer con esto",
         "lam_6_titular": "Tres decisiones salen de estos datos.",
         "lam_6_p1": "<b>Catálogo propio donde el gusto se despega.</b> {pais} no se programa con la lista global; en {mercado}, «{titulo}» es la clase de título que rinde acá y no afuera.",
@@ -453,7 +456,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "g_curva_vida_sub": "De cada 100 títulos que entran al Top 10, cuántos siguen ahí N semanas después. El eje no es el calendario: es la edad del título.",
         "eje_semana_vida": "Semana desde que entró",
         "eje_supervivencia": "Siguen en el Top 10",
-        "cv_titulos": "Títulos",
+        "cv_titulos": "Casos (título × país)",
         "aviso_horas_globales": "Las horas vistas son el dato global que publica Netflix. No se desagregan por país y no responden al filtro.",
         "aviso_ranking": "El Top 10 es un puesto, no un volumen: el #1 de Uruguay y el #1 de Estados Unidos no son la misma cantidad de nada.",
         "meta_publicado": "Publicado",
@@ -471,13 +474,13 @@ TEXTOS: dict[str, dict[str, str]] = {
         # --- Tacómetros ---
         "tablero_senales": "Tablero de señales",
         "med_gusto": "Gusto propio",
-        "med_alcance": "Alcance del #1",
+        "med_alcance": "Título más extendido",
         "med_rotacion": "Rotación del Top 10",
         "med_cobertura": "Cobertura del dato",
         "medidores_pie": (
             "Gusto propio: cuánto se despega el Top 10 de lo que ve el mundo · "
-            "Alcance del #1: en qué porcentaje de países lideró el título más "
-            "extendido · Rotación: títulos nuevos respecto de la semana anterior · "
+            "Título más extendido: en qué porcentaje de países entró al Top 10, "
+            "no en cuántos fue #1 · Rotación: títulos nuevos respecto de la semana anterior · "
             "Cobertura: filas del ranking con género conocido"
         ),
     "lam_4_referencia": (
@@ -519,7 +522,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "g_top_global": "Top 10 global de la semana",
         "g_top_global_sub": "Horas vistas, según el dato que publica Netflix",
         "g_numero_uno": "Quién lidera en cada país",
-        "g_numero_uno_sub": "Títulos que fueron #1 en al menos un país esta semana",
+        "g_numero_uno_sub": "Películas y series que fueron #1 en al menos un país esta semana. Cada país tiene dos: una por lista",
         "g_ranking_gusto": "Países ordenados por gusto propio",
         "g_ranking_gusto_sub": "1 = ve lo que no ve nadie · 0 = ve exactamente lo global",
         "g_evolucion": "Cómo evolucionó el gusto propio",
@@ -896,8 +899,8 @@ TEXTOS: dict[str, dict[str, str]] = {
                          "one in the most countries at once?",
         "triv_cumbre_pleno": "“{titulo}”. It was number one in <b>all "
                              "{total} countries</b> with data that week, "
-                             "{fecha}: not one of them put anything else "
-                             "first. It is the most global moment in this "
+                             "{fecha}: not one of them put another title "
+                             "first on that list. It is the most global moment in this "
                              "data.",
         "triv_cumbre_dato": "“{titulo}”, number one in {paises} of {total} "
                             "countries in the same week, {fecha}. It is the "
@@ -912,12 +915,13 @@ TEXTOS: dict[str, dict[str, str]] = {
         # --- Slide: the clean sweeps --------------------------------------
         "lam_barr_rotulo": "When the whole world watches the same thing",
         "lam_barr_titular": "In {semanas} weeks of data, the planet agreed "
-                            "{veces} times. Two titles, and only two: "
-                            "{titulos}.",
+                            "{veces} times: {titulos}.",
         "lam_barr_ninguno": "In {semanas} weeks of data there was never one "
                             "where every country put the same thing first.",
-        "lam_barr_pie": "A sweep means <b>no</b> country put anything else "
-                        "at number one. The closest miss was “{titulo}” on "
+        "lam_barr_pie": "Netflix publishes two lists per country, films and "
+                        "series. A sweep means <b>no</b> country put another "
+                        "title first on one of them; on the other, each went "
+                        "its own way. The closest miss was “{titulo}” on "
                         "{fecha}, short by {falta} of {de} countries. That "
                         "country was <b>Denmark</b>, which was watching "
                         "<i>The Chestnut Man</i>, a Danish series, that "
@@ -1008,15 +1012,16 @@ TEXTOS: dict[str, dict[str, str]] = {
         "lam_1_rotulo": "What the world watches at once",
         "pantalla_completa": "Full screen",
         "gr_mediana": "median {v}",
-        "gr_con": "Had it in their Top 10",
+        "gr_con": "Had it at #1",
         "mapa_sin_lugar": "⚠ {n} new market(s) with no tile on the map "
                           "— missing from src/geo.py",
         "origen_remoto": "Data pulled from the published package, generated {cuando}.",
         "origen_bundle": "Showing the data that shipped with the app:",
-        "gr_sin": "Did not",
+        "gr_sin": "Had another #1",
         "eje_veces_esperable": "Times expected (1x = as expected)",
-        "lam_1_titular": "\"{titulo}\" was the most-watched title in {paises} of the {total} countries.",
-        "lam_1_pie": "But not everything travels: this week, of {distintos} titles that reached #1 somewhere, {de_uno} did so in a single country. The global catalogue dominates the snapshot and hides that other half. This slide is the snapshot of the latest published week, so these two numbers do not move with the period.",
+        "lam_1_titular_films": "\"{titulo}\" was the most-watched film in {paises} of the {total} countries.",
+        "lam_1_titular_tv": "\"{titulo}\" was the most-watched series in {paises} of the {total} countries.",
+        "lam_1_pie": "But not everything travels. Netflix publishes two lists per country, films and series: across both, {distintos} titles reached #1 somewhere this week, {de_uno} of them in a single country. Those that charted in no other country's Top 10: {no_viajan}. This slide is the snapshot of the latest published week, so these numbers do not move with the period.",
         "lam_2_rotulo": "Yet each country watches its own",
         "lam_2_titular": "{alto} {g_alto}: its index is {i_alto} out of 1. {bajo} {g_bajo}: {i_bajo}.",
         "lam_2_titular_mi": "{mercado} sits at {i_mio} out of 1: rank "
@@ -1040,7 +1045,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "lam_4_pie": "This is a buying decision: markets that share a Top 10 are negotiated as a block, and those that don't, separately.",
         "lam_5_rotulo": "How long the push lasts",
         "lam_5_titular": "{s2} of the titles entering {pais}'s Top 10 are still there in week 2. Only {s_fin} reach week {n_fin}.",
-        "lam_5_pie": "This tells you how much programming space to refill each month. The axis is not the calendar: it is the title's age. <b>This is {pais}'s curve, not the global one</b>: globally {global_s2} are still there in week 2.",
+        "lam_5_pie": "This tells you how much programming space to refill each month. The axis is not the calendar: it is the title's age. <b>This is {pais}'s curve, not the world's</b>: on average, countries keep {global_s2} in week 2.",
         "lam_6_rotulo": "What to do with this",
         "lam_6_titular": "Three decisions come out of this data.",
         "lam_6_p1": "<b>Own catalogue where taste drifts.</b> {pais} cannot be programmed off the global list; in {mercado}, \"{titulo}\" is the kind of title that works here and not elsewhere.",
@@ -1062,7 +1067,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "g_curva_vida_sub": "Of every 100 titles entering the Top 10, how many are still there N weeks later. The axis is not the calendar: it is the title's age.",
         "eje_semana_vida": "Week since entering",
         "eje_supervivencia": "Still in the Top 10",
-        "cv_titulos": "Titles",
+        "cv_titulos": "Cases (title × country)",
         "aviso_horas_globales": "Hours viewed is the global figure Netflix publishes. It is not broken down by country and does not respond to the filter.",
         "aviso_ranking": "The Top 10 is a rank, not a volume: #1 in Uruguay and #1 in the United States are not the same amount of anything.",
         "meta_publicado": "Published",
@@ -1080,13 +1085,13 @@ TEXTOS: dict[str, dict[str, str]] = {
         # --- Gauges ---
         "tablero_senales": "Signal board",
         "med_gusto": "Own taste",
-        "med_alcance": "Reach of the #1",
+        "med_alcance": "Most widespread title",
         "med_rotacion": "Top 10 turnover",
         "med_cobertura": "Data coverage",
         "medidores_pie": (
             "Own taste: how far a Top 10 drifts from what the world watches · "
-            "Reach of the #1: share of countries led by the most widespread "
-            "title · Turnover: titles new since last week · Coverage: ranking "
+            "Most widespread title: share of countries where it charted, not "
+            "where it was #1 · Turnover: titles new since last week · Coverage: ranking "
             "rows with a known genre"
         ),
     "lam_4_referencia": (
@@ -1128,7 +1133,7 @@ TEXTOS: dict[str, dict[str, str]] = {
         "g_top_global": "Global Top 10 of the week",
         "g_top_global_sub": "Hours viewed, as published by Netflix",
         "g_numero_uno": "Who leads in each country",
-        "g_numero_uno_sub": "Titles that were #1 in at least one country this week",
+        "g_numero_uno_sub": "Films and series that were #1 in at least one country this week. Each country has two: one per list",
         "g_ranking_gusto": "Countries ranked by own taste",
         "g_ranking_gusto_sub": "1 = watches what nobody else does · 0 = watches exactly the global list",
         "g_evolucion": "How own taste evolved",

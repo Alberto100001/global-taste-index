@@ -1478,7 +1478,7 @@ def server(input, output, session):
         return df
 
     @reactive.calc
-    def ranking_previo() -> pd.DataFrame:
+    def ranking_previo_sin_filtro_pais() -> pd.DataFrame:
         """La misma cantidad de semanas, inmediatamente antes de la ventana.
 
         Es lo que hace comparable el delta de los KPIs. Si no hay suficientes
@@ -1506,8 +1506,14 @@ def server(input, output, session):
         cats = categorias_filtro()
         if cats:
             df = df[df["categoria"].isin(cats)]
+        return df
+
+    @reactive.calc
+    def ranking_previo() -> pd.DataFrame:
+        """La ventana previa, con el filtro de mercados aplicado."""
+        df = ranking_previo_sin_filtro_pais()
         elegidos = list(input.paises() or [])
-        if elegidos:
+        if elegidos and not df.empty:
             df = df[df["pais"].isin(elegidos)]
         return df
 
@@ -1667,7 +1673,11 @@ def server(input, output, session):
                  f"{t('meta_datos_al', lg)} · {t('meta_cierre_semana', lg)}"),
             ]
 
-        lider = metrics.lider_de_la_semana(ranking) if not ranking.empty else None
+        # La frase dice "el mundo": se calcula sobre el mundo, aunque el
+        # filtro de mercados esté puesto. Con LATAM decía "7 de los 7 países
+        # con datos, el 100% del mapa".
+        mundo = ranking_sin_filtro_pais()
+        lider = metrics.lider_de_la_semana(mundo) if not mundo.empty else None
         frase = (
             t("banda_frase", lg, titulo=lider["titulo"], paises=lider["paises"],
               total=lider["de"], pct=metrics.fmt_pct(lider["alcance"] * 100, 0, lg))
@@ -1813,7 +1823,9 @@ def server(input, output, session):
     @reactive.calc
     def lista_kpis():
         return metrics.kpis(
-            ranking_filtrado(), global_filtrado(), ranking_previo(), lang()
+            ranking_filtrado(), global_filtrado(), ranking_previo(), lang(),
+            mundo=ranking_sin_filtro_pais(),
+            mundo_previo=ranking_previo_sin_filtro_pais(),
         )
 
     kpis_server("kpis", lista_kpis, tk, lang)
@@ -1832,11 +1844,14 @@ def server(input, output, session):
         ranking = ranking_filtrado()
         if ranking.empty:
             return {}
-        idx = metrics.indice_gusto_local(ranking)
+        idx = metrics.indice_gusto_local(ranking, ranking_sin_filtro_pais())
         gusto = float(idx["indice_local"].mean()) if not idx.empty else None
 
         previo = ranking_previo()
-        idx_prev = metrics.indice_gusto_local(previo) if not previo.empty else None
+        idx_prev = (
+            metrics.indice_gusto_local(previo, ranking_previo_sin_filtro_pais())
+            if not previo.empty else None
+        )
         gusto_prev = (
             float(idx_prev["indice_local"].mean())
             if idx_prev is not None and not idx_prev.empty
@@ -1913,7 +1928,8 @@ def server(input, output, session):
     @reactive.calc
     def hallazgos_calc():
         return narrative.hallazgos(
-            ranking_filtrado(), global_filtrado(), datos()[2], lang()
+            ranking_filtrado(), global_filtrado(), datos()[2], lang(),
+            mundo=ranking_sin_filtro_pais(),
         )
 
     narrativa_server("narrativa", hallazgos_calc, lang)
@@ -2267,7 +2283,9 @@ def server(input, output, session):
         pais = mercado()
         if not pais:
             return None
-        f = metrics.ficha_mercado(ranking_filtrado(), datos()[2], pais)
+        # Contra todos los países, aunque haya un filtro de mercados: el
+        # puesto es entre 93, y el gemelo se busca en el mundo.
+        f = metrics.ficha_mercado(ranking_sin_filtro_pais(), datos()[2], pais)
         if not f:
             return None
 

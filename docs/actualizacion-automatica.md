@@ -273,7 +273,9 @@ uno o dos.
 
 ### Ya está
 - `actualizar.ps1` — corre el ETL, verifica el resultado contra el anterior
-  y arma `data/publicar/gti-datos.zip` con **exactamente cuatro archivos**,
+  y arma `data/publicar/gti-datos.zip` con **cuatro archivos y el modelo**
+  (`modelo.json`, desde el 2026-12-30: antes el bot lo reentrenaba y la app
+  seguía mostrando el del último deploy; si falta, usa el del bundle),
   por lista explícita y no por barrido de carpeta (un barrido es como
   viajó el `.env` la otra vez).
 - El aviso en pantalla del mercado sin casillero (4.4).

@@ -20,7 +20,7 @@ import pandas as pd
 from shiny import module, reactive, render, ui
 from shinywidgets import output_widget, render_plotly
 
-from src import charts, metrics, modelo
+from src import charts, datos_remotos, metrics, modelo
 from src.i18n import pais_label, t
 
 
@@ -54,7 +54,8 @@ def modelo_server(input, output, session, datos, mercado, lang, tk, activa):
 
     @reactive.calc
     def m() -> dict:
-        return modelo.cargar()
+        # El que se entrenó con el dato que está en pantalla, no el del deploy.
+        return modelo.cargar(datos_remotos.rutas(datos()[4])["modelo.json"])
 
     @reactive.calc
     def prediccion() -> pd.DataFrame:

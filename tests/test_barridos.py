@@ -42,7 +42,8 @@ def test_el_titulo_de_cada_semana_es_el_que_mas_paises_tuvo(ranking):
     assert muestra
     for s in muestra:
         w = ranking[(ranking["semana"] == s) & (ranking["puesto"] == 1)]
-        real = w.groupby("titulo", observed=True)["pais"].nunique().max()
+        # Por lista: Netflix publica una de películas y otra de series.
+        real = w.groupby(["categoria", "titulo"], observed=True)["pais"].nunique().max()
         assert int(serie.loc[s, "paises"]) == int(real), f"semana {s}"
 
 

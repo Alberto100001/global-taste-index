@@ -83,7 +83,11 @@ def filas_locales() -> int:
 
 
 def empaquetar(destino: Path = DESTINO_POR_DEFECTO) -> Path:
-    """Escribe el zip con **exactamente** los cuatro archivos, por nombre.
+    """Escribe el zip con los cuatro archivos y el modelo, por nombre.
+
+    El modelo viaja con el dato con el que se entrenó. Hasta el 2026-12-30 no
+    viajaba: el bot lo reentrenaba cada semana y la app seguía mostrando el
+    del último deploy. Es opcional porque su ajuste es degradable en el ETL.
 
     La lista es explícita y no un barrido de carpeta. El 2026-12-17 un barrido
     mandó el `.env` al servidor: 24.385 archivos en vez de 29, con las claves
@@ -100,6 +104,11 @@ def empaquetar(destino: Path = DESTINO_POR_DEFECTO) -> Path:
     with zipfile.ZipFile(destino, "w", zipfile.ZIP_DEFLATED) as z:
         for nombre in datos_remotos.ESPERADOS:
             z.write(config.PROCESSED_DIR / nombre, nombre)
+        for nombre in datos_remotos.OPCIONALES:
+            if (config.PROCESSED_DIR / nombre).exists():
+                z.write(config.PROCESSED_DIR / nombre, nombre)
+            else:
+                log.warning("El paquete va sin %s: la app usa el del bundle.", nombre)
     return destino
 
 

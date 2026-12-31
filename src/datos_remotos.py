@@ -17,7 +17,8 @@ LA REGLA DE ORO
 
 QUÉ SE VERIFICA, Y POR QUÉ CADA COSA
     1. Que sea un zip                 un HTML de error también devuelve 200
-    2. Que traiga esos cuatro nombres y ninguno más, ni rutas  (zip-slip)
+    2. Que traiga esos cuatro nombres, a lo sumo el modelo, y ninguno más,
+       ni rutas  (zip-slip)
     3. Que descomprimido no reviente  (zip bomb: 128 MB de techo)
     4. Que el manifest se entienda    sin él no hay con qué comparar
     5. Que no tenga MENOS filas       el histórico de Netflix sólo crece;
@@ -60,6 +61,15 @@ ESPERADOS = (
     "titulos.parquet",
     "manifest.json",
 )
+
+# Los que pueden venir y no son motivo de rechazo si faltan. El modelo es
+# degradable en el ETL —si el ajuste falla, el dato se publica igual—, así que
+# acá también: sin él se usa el del bundle.
+OPCIONALES = ("modelo.json",)
+
+# Lo que la vista del modelo lee sin preguntar. Un modelo sin esto la rompe.
+CLAVES_MODELO = ("variables", "medias", "desvios", "beta", "coeficientes",
+                 "entrenamiento", "prueba")
 
 # Columnas que la app usa de cada tabla. No es el esquema completo: es el
 # mínimo sin el cual algún gráfico se cae.
@@ -148,12 +158,12 @@ def verificar(crudo: bytes) -> dict:
         # La lista de nombres es blanca, no negra: tiene que estar exactamente
         # esto y nada más. Es lo que hace imposible el zip-slip sin un control
         # aparte — un `../../app.py` no está en ESPERADOS, así que ni se mira,
-        # y `_guardar` escribe sólo con esos cuatro nombres literales.
+        # y `_guardar` escribe sólo con esos nombres literales.
         nombres = z.namelist()
         faltan = [n for n in ESPERADOS if n not in nombres]
         if faltan:
             raise DatoInvalido("faltan en el zip: " + ", ".join(faltan))
-        sobran = [n for n in nombres if n not in ESPERADOS]
+        sobran = [n for n in nombres if n not in ESPERADOS + OPCIONALES]
         if sobran:
             raise DatoInvalido("el zip trae de más: " + ", ".join(sobran))
         if sum(i.file_size for i in z.infolist()) > TECHO_DESCOMPRIMIDO:
@@ -174,6 +184,14 @@ def verificar(crudo: bytes) -> dict:
                 f"trae {filas} filas y el bundle tiene {piso}: el histórico de "
                 "Netflix sólo crece, así que esto es una corrida rota"
             )
+
+        if "modelo.json" in nombres:
+            try:
+                mod = json.loads(z.read("modelo.json").decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise DatoInvalido(f"el modelo no se entiende: {exc}") from exc
+            if not isinstance(mod, dict) or any(c not in mod for c in CLAVES_MODELO):
+                raise DatoInvalido("el modelo vino incompleto")
 
         import pyarrow.parquet as pq
 
@@ -200,15 +218,16 @@ def verificar(crudo: bytes) -> dict:
 # Sincronización
 # --------------------------------------------------------------------------- #
 def _guardar(crudo: bytes, destino: Path) -> None:
-    """Escribe los cuatro archivos. Primero al costado, después de una."""
+    """Escribe los archivos del paquete. Primero al costado, después de una."""
     taller = destino.parent / (destino.name + ".parcial")
     if taller.exists():
         shutil.rmtree(taller, ignore_errors=True)
     taller.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(io.BytesIO(crudo)) as z:
-        for nombre in ESPERADOS:
+        presentes = set(z.namelist())
+        for nombre in ESPERADOS + tuple(n for n in OPCIONALES if n in presentes):
             (taller / nombre).write_bytes(z.read(nombre))
-    # Recién acá, con los cuatro ya escritos, se reemplaza la carpeta buena.
+    # Recién acá, con todos ya escritos, se reemplaza la carpeta buena.
     # Si el proceso se muere a mitad de la escritura, lo que queda a medias es
     # `.parcial`, que nadie lee.
     if destino.exists():
@@ -251,9 +270,13 @@ def sincronizar() -> Origen:
 
 
 def rutas(origen: Origen) -> dict[str, Path]:
-    """Los cuatro archivos que la app tiene que leer, según el origen."""
+    """Los archivos que la app tiene que leer, según el origen."""
     base = config.REMOTO_DIR if origen.es_remoto else config.PROCESSED_DIR
-    return {n: base / n for n in ESPERADOS}
+    salida = {n: base / n for n in ESPERADOS}
+    for n in OPCIONALES:
+        # Un paquete anterior a que el modelo viajara no lo trae.
+        salida[n] = base / n if (base / n).exists() else config.PROCESSED_DIR / n
+    return salida
 
 
 def preparar() -> tuple[dict[str, Path], Origen]:
@@ -266,7 +289,7 @@ def preparar() -> tuple[dict[str, Path], Origen]:
     origen = sincronizar()
     if origen.es_remoto:
         destino = rutas(origen)
-        if not all(p.exists() for p in destino.values()):
+        if not all(destino[n].exists() for n in ESPERADOS):
             log.warning("El dato remoto se verificó pero no está en disco.")
             origen = replace(origen, fuente="bundle",
                              motivo="se verificó pero no quedó en disco")

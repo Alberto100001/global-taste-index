@@ -378,7 +378,9 @@ def laminas_server(
         ranking = ranking_filtrado()
         if ranking.empty:
             return {"vacio": True}
-        return narrative.hallazgos(ranking, datos()[1], datos()[2], lang())
+        return narrative.hallazgos(
+            ranking, datos()[1], datos()[2], lang(), mundo=base()
+        )
 
     @reactive.calc
     def afinidad_df() -> pd.DataFrame:
@@ -395,14 +397,16 @@ def laminas_server(
         Dos mesas del Round 6 encontraron, por separado, que ésta era la
         única lámina de un deck armado alrededor de "mi mercado" que
         ignoraba el selector. Y al filtrarla aparece un hallazgo que la
-        global tapaba: Argentina retiene 65% a la semana 2 contra 71% global.
+        global tapaba: Argentina retiene 65% a la semana 2 contra 61% del
+        país medio.
         """
         propio = base()[base()["pais"] == mercado()]
-        return metrics.curva_de_vida(propio if not propio.empty else ranking_filtrado())
+        return metrics.curva_de_vida(propio if not propio.empty else base())
 
     @reactive.calc
     def curva_global_df() -> pd.DataFrame:
-        return metrics.curva_de_vida(ranking_filtrado())
+        """El país medio del mundo, no el de la selección."""
+        return metrics.curva_de_vida(base())
 
     @reactive.calc
     def seleccion() -> list[str]:
@@ -777,25 +781,31 @@ def _construir(
             recorte = primeros[primeros["pais"].astype(str).isin(seleccion)]
             if not recorte.empty:
                 primeros = recorte
+        # Hay dos #1 por país, uno por lista. Se elige el más extendido de las
+        # dos y desde ahí la lámina habla sólo de su lista: la frase dice si
+        # es película o serie, y el total es el de los países con esa lista.
         conteo = (
-            primeros.groupby("titulo", observed=True)["pais"]
+            primeros.groupby(["categoria", "titulo"], observed=True)["pais"]
             .nunique().sort_values(ascending=False)
         )
         if not len(conteo):
             return Lamina(_numerar(i, t("lam_1_rotulo", lg)), t("lam_sin_datos", lg), "")
-        lider_tt = str(conteo.index[0])
+        lista, lider_tt = (str(x) for x in conteo.index[0])
+        primeros = primeros[primeros["categoria"] == lista]
         return Lamina(
             rotulo=_numerar(i, t("lam_1_rotulo", lg)),
             # El total tiene que salir del MISMO frame que el numerador.
             # Con el recorte por selección decía "1 de los 93 países": la
             # cuenta de arriba filtrada y la de abajo del mundo entero.
-            titular=t("lam_1_titular", lg, titulo=lider_tt,
+            titular=t("lam_1_titular_films" if lista == "Films"
+                      else "lam_1_titular_tv", lg, titulo=lider_tt,
                       paises=int(conteo.iloc[0]),
                       total=int(primeros["pais"].nunique())),
             pie=(
                 (t("lam_1_pie", lg,
                    distintos=h.get("lideres_distintos"),
-                   de_uno=h.get("lideres_de_un_pais"))
+                   de_uno=h.get("lideres_de_un_pais"),
+                   no_viajan=h.get("lideres_que_no_viajan", 0))
                  if h.get("lideres_distintos") and h.get("lideres_de_un_pais")
                  else "")
                 + t("lam_1_alcance", lg,

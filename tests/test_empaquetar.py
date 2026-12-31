@@ -62,6 +62,13 @@ def test_empaqueta_cuando_el_dato_crecio(procesados, monkeypatch, tmp_path):
              "ranking_paises.parquet", "titulos.parquet"])
 
 
+def test_el_modelo_va_en_el_paquete(procesados, tmp_path):
+    procesados(10)
+    (config.PROCESSED_DIR / "modelo.json").write_text("{}", encoding="utf-8")
+    with zipfile.ZipFile(empaquetar.empaquetar(tmp_path / "x.zip")) as z:
+        assert "modelo.json" in z.namelist()
+
+
 def test_se_niega_si_el_dato_encogio(procesados, monkeypatch, tmp_path):
     """El caso que importa: un ETL cortado a la mitad.
 

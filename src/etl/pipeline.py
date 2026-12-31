@@ -130,7 +130,10 @@ def _enriquecer_titulos(ranking: pd.DataFrame, limite: int | None) -> tuple[pd.D
     hechos = 0
     with futures.ThreadPoolExecutor(max_workers=8) as pool:
         pendientes = {
-            pool.submit(match.cruzar, fila.titulo, fila.categoria): fila.Index
+            pool.submit(
+                match.cruzar, fila.titulo, fila.categoria,
+                int(fila.primera_semana.year),
+            ): fila.Index
             for fila in objetivo.itertuples(index=True)
         }
         for fut in futures.as_completed(pendientes):

@@ -7,7 +7,7 @@
 # QUE HACE
 #   1. Corre el ETL (Netflix Tudum + TMDB)        ~47 s con la cache caliente
 #   2. Verifica el resultado contra el anterior   el historico solo crece
-#   3. Arma data\publicar\gti-datos.zip           cuatro archivos, por nombre
+#   3. Arma data\publicar\gti-datos.zip           cuatro archivos y el modelo, por nombre
 #
 # QUE NO HACE
 #   No publica en shinyapps.io. Con la arquitectura de Drive
@@ -16,7 +16,7 @@
 # POR QUE LA LISTA DE ARCHIVOS ES EXPLICITA
 #   El 2026-12-17 un barrido de carpeta mando el .env al servidor: 24.385
 #   archivos en vez de 29, con las claves de TMDB y Gemini adentro, y sin un
-#   solo error. Aca se nombran los cuatro archivos que viajan. Lo que no
+#   solo error. Aca se nombran los archivos que viajan. Lo que no
 #   esta en la lista no se sube, aunque este en la carpeta.
 
 $ErrorActionPreference = "Stop"
