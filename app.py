@@ -2877,27 +2877,29 @@ def _pagina_inicio() -> str:
     datos = 'data-netflix="./?ver=netflix"'
     if config.HAY_COCINA:
         datos += ' data-cocina="./?ver=cocina"'
+    if config.HAY_ESCUELAS:
+        datos += ' data-escuelas="./?ver=escuelas"'
     return html.replace("<body", f"<body {datos}", 1)
 
 
-def _pagina_cocina() -> str:
-    """La cocina, con sus archivos en `cocina/` y los precios al día.
+def _pagina_proyecto(carpeta, ruta: str, sitio: str) -> str:
+    """La cocina o las escuelas, con sus archivos en `<ruta>/` y los datos al día.
 
     Los datos se leen de GitHub, donde los actualiza su robot: así no hay que
     volver a publicar esta app cada semana. Si GitHub no contesta, se usa la
     copia que viajó con la última publicación.
     """
-    html = (config.CARPETA_COCINA / "index.html").read_text(encoding="utf-8")
+    html = (carpeta / "index.html").read_text(encoding="utf-8")
     # Las opiniones que esperan permiso son para mirar en la PC: acá no van.
     html = re.sub(r"<script>/\*.*?</script>\n?", "", html, flags=re.S)
-    html = re.sub(r'(href|src)="(?!https?:|#|data:)', r'\1="cocina/', html)
+    html = re.sub(r'(href|src)="(?!https?:|#|data:)', rf'\1="{ruta}/', html)
     html = re.sub(
-        r'<script src="(cocina/datos\.js[^"]*)"></script>',
-        lambda m: (f'<script src="{config.SITIO_COCINA}datos.js"></script>\n'
+        rf'<script src="({ruta}/datos\.js[^"]*)"></script>',
+        lambda m: (f'<script src="{sitio}datos.js"></script>\n'
                    "<script>window.DATOS || document.write('<script src=\""
                    + m.group(1) + "\"><\\/script>')</script>"),
         html, count=1)
-    return html.replace("<body", '<body data-ruta="cocina/" data-inicio="./?" '
+    return html.replace("<body", f'<body data-ruta="{ruta}/" data-inicio="./?" '
                                  'data-netflix="./?ver=netflix&amp;"', 1)
 
 
@@ -2906,8 +2908,8 @@ class _Sitio(App):
 
     Lo pidió el 2026-12-31: su link de producción abre el inicio y los
     proyectos son secciones. `/` muestra el inicio, `/?ver=netflix` este
-    tablero y `/?ver=cocina` la cocina. El inicio y la cocina son páginas
-    fijas: no abren una sesión de Shiny.
+    tablero, `/?ver=cocina` la cocina y `/?ver=escuelas` las escuelas. Salvo
+    el tablero, son páginas fijas: no abren una sesión de Shiny.
     """
 
     async def __call__(self, scope, receive, send):
@@ -2918,8 +2920,12 @@ class _Sitio(App):
         ):
             ver = parse_qs(scope["query_string"].decode()).get("ver", [""])[0]
             if ver != "netflix":
-                pagina = (_pagina_cocina() if ver == "cocina" and config.HAY_COCINA
-                          else _pagina_inicio())
+                if ver == "cocina" and config.HAY_COCINA:
+                    pagina = _pagina_proyecto(config.CARPETA_COCINA, "cocina", config.SITIO_COCINA)
+                elif ver == "escuelas" and config.HAY_ESCUELAS:
+                    pagina = _pagina_proyecto(config.CARPETA_ESCUELAS, "escuelas", config.SITIO_ESCUELAS)
+                else:
+                    pagina = _pagina_inicio()
                 await HTMLResponse(pagina)(scope, receive, send)
                 return
         await super().__call__(scope, receive, send)
@@ -2930,5 +2936,7 @@ if config.HAY_INICIO:
     _ESTATICOS["/"] = config.CARPETA_INICIO
 if config.HAY_COCINA:
     _ESTATICOS["/cocina"] = config.CARPETA_COCINA
+if config.HAY_ESCUELAS:
+    _ESTATICOS["/escuelas"] = config.CARPETA_ESCUELAS
 
 app = _Sitio(app_ui, server, static_assets=_ESTATICOS or None)

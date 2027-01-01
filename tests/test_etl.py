@@ -830,8 +830,8 @@ def test_el_bundle_real_sale_sin_el_env():
 
     filtrados = [a for a in archivos if ".env" in a or a.startswith("data/raw")]
     assert not filtrados, f"el bundle real lleva archivos que no debe: {filtrados[:3]}"
-    # 29 contra 24.385: si se dispara, algun -x dejo de aplicarse.
-    assert len(archivos) < 100, f"el bundle tiene {len(archivos)} archivos"
+    # Cerca de 100 con el inicio, la cocina y las escuelas, contra 24.385: si se dispara, algun -x dejo de aplicarse.
+    assert len(archivos) < 150, f"el bundle tiene {len(archivos)} archivos"
 
 
 def test_el_etl_viene_apagado_de_fabrica():

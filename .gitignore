@@ -16,6 +16,7 @@ data/remoto/
 # El inicio y la cocina: se editan en su propio repositorio y `publicar.ps1` los copia
 /inicio/
 /cocina/
+/escuelas/
 
 # Varios
 .pytest_cache/

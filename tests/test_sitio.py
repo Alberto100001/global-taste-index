@@ -39,6 +39,7 @@ def con_inicio(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "CARPETA_INICIO", tmp_path)
     monkeypatch.setattr(config, "HAY_INICIO", True)
     monkeypatch.setattr(config, "HAY_COCINA", False)
+    monkeypatch.setattr(config, "HAY_ESCUELAS", False)
 
 
 @pytest.mark.parametrize("raiz", ["", "/produccion"])
@@ -78,6 +79,19 @@ def test_la_cocina_tambien_esta_adentro(con_inicio, tmp_path, monkeypatch):
     assert 'href="cocina/estilo.css?v=1"' in html and 'href="#/datos"' in html
     # los precios del robot primero, la copia después
     assert html.index("que-cocino/datos.js") < html.index("cocina/datos.js")
+
+
+def test_las_escuelas_tambien_estan_adentro(con_inicio, tmp_path, monkeypatch):
+    assert "data-escuelas" not in _pedir("/")[1]
+    carpeta = tmp_path / "escuelas"
+    carpeta.mkdir()
+    (carpeta / "index.html").write_text(COCINA.replace("COCINA", "AULA"), encoding="utf-8")
+    monkeypatch.setattr(config, "CARPETA_ESCUELAS", carpeta)
+    monkeypatch.setattr(config, "HAY_ESCUELAS", True)
+    assert 'data-escuelas="./?ver=escuelas"' in _pedir("/")[1]
+    html = _pedir("/", "ver=escuelas&lang=es")[1]
+    assert "AULA" in html and 'src="escuelas/app.js?v=1"' in html and 'data-inicio="./?"' in html
+    assert html.index("github.io/escuelas/datos.js") < html.index('"escuelas/datos.js')
 
 
 def test_las_opiniones_sin_permiso_no_salen_de_la_pc(con_inicio, tmp_path, monkeypatch):

@@ -178,3 +178,6 @@ CARPETA_COCINA = APP_DIR / "cocina"
 HAY_COCINA = HAY_INICIO and (CARPETA_COCINA / "index.html").exists()
 SITIO_INICIO_GITHUB = "https://alberto100001.github.io/"
 SITIO_COCINA = "https://alberto100001.github.io/que-cocino/"
+CARPETA_ESCUELAS = APP_DIR / "escuelas"
+HAY_ESCUELAS = HAY_INICIO and (CARPETA_ESCUELAS / "index.html").exists()
+SITIO_ESCUELAS = "https://alberto100001.github.io/escuelas/"

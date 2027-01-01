@@ -77,6 +77,17 @@ if (Test-Path (Join-Path $destino "muestra.js")) {
 }
 Write-Host "Cocina copiada." -ForegroundColor Cyan
 
+# Las escuelas: solo la carpeta web. Los archivos del INDEC y las cuentas no viajan.
+$origen  = Join-Path (Split-Path -Parent $raiz) "escuelas\web"
+$destino = Join-Path $raiz "escuelas"
+if (-not (Test-Path (Join-Path $origen "index.html"))) {
+    Write-Host "No encuentro las escuelas en $origen" -ForegroundColor Red
+    exit 1
+}
+New-Item -ItemType Directory -Force $destino | Out-Null
+Copy-Item (Join-Path $origen "*") $destino -Recurse -Force
+Write-Host "Escuelas copiadas." -ForegroundColor Cyan
+
 $args = @("deploy", "shiny", $raiz,
           "--name", "albertofrancoprusza",
           "--app-id", "18447765",
